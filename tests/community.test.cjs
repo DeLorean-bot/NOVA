@@ -92,6 +92,34 @@ test('the server rejects invalid scores and duplicate votes in the same installa
   assert.equal((await vote(token, 1, [{ id: 42, value: 7 }])).status, 200);
 });
 
+test('restart keeps sharing enabled and retries only unsent rating changes', async t => {
+  const origin = 'https://ratings.example.com';
+  let saved = { origin, consent: true, invited: true, token: 'c'.repeat(64), revision: 3, synced: 3 };
+  const uploads = [];
+  const makeClient = () => createCommunity({
+    origin, scores: () => ({ 42: { movie: { id: 42 }, value: 9 } }),
+    storage: { read: async () => saved, write: async value => { saved = value; } },
+    fetch: async (_url, options) => {
+      uploads.push(JSON.parse(options.body));
+      return Response.json({ ok: true });
+    },
+  });
+  let client = makeClient();
+  t.after(() => client.close());
+  await client.load();
+  await client.flush();
+  assert.equal(client.state.consent, true);
+  assert.deepEqual(uploads, []);
+  client.close();
+
+  saved = { ...saved, revision: 4 };
+  client = makeClient();
+  await client.load();
+  await client.flush();
+  assert.deepEqual(uploads, [{ revision: 4, scores: [{ id: 42, value: 9 }] }]);
+  assert.equal(client.state.pending, false);
+});
+
 test('GitHub can enable community ratings later without rerouting votes to another origin', async () => {
   let saved, remoteOrigin = null;
   const requests = [];

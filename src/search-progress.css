@@ -1,0 +1,20 @@
+.search-progress {
+  display: flex; align-items: center; min-height: 26px; padding: 4px 15px;
+  color: var(--search-progress-ink); font-size: 12px; font-weight: 550; line-height: 18px;
+  --search-progress-ink: var(--secondary);
+  --search-progress-glow: #a5b9ff;
+}
+:root[data-theme=light] .search-progress {
+  --search-progress-ink: #242939;
+  --search-progress-glow: #1746c5;
+  font-weight: 650;
+}
+.search-progress-label {
+  color: transparent; background: linear-gradient(110deg,var(--search-progress-ink) 36%,var(--search-progress-glow) 50%,var(--search-progress-ink) 64%) 100% 0 / 250% 100%;
+  background-clip: text; animation: search-label-sheen 1.8s linear infinite;
+}
+@keyframes search-label-sheen { to { background-position: 0 0; } }
+:root[data-motion=off] .search-progress-label { animation: none; color: inherit; background: none; }
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
+  .search-progress-label { animation: none; color: inherit; background: none; }
+}

@@ -11,6 +11,8 @@
 - **NOVA logo artwork**, supplied by the project owner. The mark is extracted from the reference and a monochrome variant is used for each theme.
 - **Electron**, OpenJS Foundation and contributors. Electron and Chromium notices are included in the packaged runtime.
 - **nspell**, Titus Wormer, MIT, and **dictionary-ru**, Russian Hunspell dictionary from LibreOffice, BSD-3-Clause. The packaged dependencies include their original licenses. Used for spelling alternatives in plot search.
+- **node-qrcode**, Ryan Day and contributors, MIT. Generates pairing QR codes on Windows. The original license is in `licenses/node-qrcode-MIT.txt`.
+- **jsQR**, Cosmo Wolfe and contributors, Apache-2.0. Decodes pairing QR codes on Android. The original license is in `licenses/jsQR-Apache-2.0.txt` and the Android APK.
 
 Unmodified dependency licenses remain in the respective packages. The source archive includes the application source, copied ABP runtime source, filter snapshots and build configuration.
 

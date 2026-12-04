@@ -83,18 +83,26 @@ function createGistCommunity({ clientId, publicKey, fetch, storage, publish }) {
   async function writeScores(scores) {
     if (!session?.token) throw new Error('GitHub sign-in required');
     const { account, token } = session;
+    async function expireSession() {
+      if (session?.token !== token) return;
+      const expired = { account, token: '' };
+      await storage.write(expired);
+      session = expired;
+      publish();
+    }
     const owned = [];
-    for await (const comment of listComments(fetch)) {
-      if (comment.user?.id === account && Number.isSafeInteger(comment.id) &&
-          typeof comment.body === 'string' && comment.body.startsWith(ballotPrefix)) owned.push(comment.id);
+    try {
+      for await (const comment of listComments(fetch, token)) {
+        if (comment.user?.id === account && Number.isSafeInteger(comment.id) &&
+            typeof comment.body === 'string' && comment.body.startsWith(ballotPrefix)) owned.push(comment.id);
+      }
+    } catch (error) {
+      if (error.status === 401) await expireSession();
+      throw error;
     }
     async function mutate(url, method, body) {
       const result = await gistRequest(fetch, url, token, { method, ...(body && { body: JSON.stringify({ body }) }) });
-      if (result.status === 401) {
-        session = { account, token: '' };
-        await storage.write(session);
-        publish();
-      }
+      if (result.status === 401) await expireSession();
       if (!result.ok && !(method === 'DELETE' && result.status === 404)) throw new Error(`Gist write failed (${result.status})`);
     }
     if (scores.length) {

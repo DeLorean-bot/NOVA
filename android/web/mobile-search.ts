@@ -1,0 +1,70 @@
+import { externalTitle, metadataPage } from '../../electron/library-source.cjs'
+import { findPlotMovies, plotWords } from '../../electron/plot-lookup.cjs'
+import { getContent, searchMovies } from '../../src/search'
+import type { Movie, SearchPhase } from '../../src/types'
+import { request } from './catalog'
+
+function getMetadata(params: Record<string, string>, page: number, signal: AbortSignal) {
+  return request('metadata', { ...params, page: String(page) }, signal).then(result => metadataPage(result, page))
+}
+
+export async function movieDetails(id: number, signal: AbortSignal) {
+  const { movies } = await getMetadata({ kp: String(id) }, 1, signal)
+  return movies.find(movie => movie.id === id)
+}
+
+const titleKey = (text?: string) => (text || '').toLocaleLowerCase('ru').replace(/ё/g, 'е').replace(/[^\p{L}\p{N}]+/gu, '')
+
+export async function findMovies(text: string, page: number, signal: AbortSignal,
+  showTitles: (movies: Movie[]) => void, report: (phase: SearchPhase) => void) {
+  const content = getContent(text)
+  const external = externalTitle(text)
+  const kp = content?.id ?? (/^[1-9]\d{0,11}$/.test(text) ? Number(text) : undefined)
+  if (kp) return { movies: [await movieDetails(kp, signal)].filter((movie): movie is Movie => !!movie), nextPage: null }
+  if (external) {
+    const result = await getMetadata(external.imdb ? { imdb: external.imdb } : { tmdb: external.tmdb! }, 1, signal)
+    return { movies: result.movies.filter(movie => !external.type || movie.type === external.type), nextPage: null }
+  }
+  const empty = { movies: [] as Movie[], nextPage: null }
+  if (/^https?:\/\//i.test(text)) return empty
+  const titles = text.length <= 250 ? await getMetadata({ name: text }, page, signal) : empty
+  if (page > 1) return titles
+  showTitles(titles.movies)
+  const words = plotWords(text)
+  if (titles.movies.some(movie => [movie.title, movie.original].some(name => titleKey(name) === titleKey(text)))) return titles
+  if (words.length < 2) {
+    if (titles.movies.length || !/^[\p{L}]{7,40}$/u.test(text)) return titles
+    const abbreviated = await getMetadata({ name: text.slice(0, -2) }, 1, signal)
+    return { movies: searchMovies(abbreviated.movies, text), nextPage: null }
+  }
+  if (titles.movies.length && words.length < 4) return titles
+
+  const described = await findPlotMovies(text, async address => {
+    const url = new URL(address)
+    const ids = url.searchParams.get('ids')
+    const body = await request('plot', ids ? { ids } : {
+      language: url.hostname === 'ru.wikipedia.org' ? 'ru' : 'en',
+      text: url.searchParams.get('gsrsearch') || '',
+    }, signal)
+    if (body.error) throw new Error('Plot search failed')
+    return body
+  }, async candidate => {
+    const movie = candidate.id ? await movieDetails(candidate.id, signal).catch(() => undefined) : undefined
+    if (movie) return movie
+    for (const [kind, value] of [['imdb', candidate.imdb], ['tmdb', candidate.tmdb]] as const) {
+      if (!value) continue
+      const { movies } = await getMetadata({ [kind]: value }, 1, signal).catch(() => ({ movies: [] }))
+      const match = movies.find(item => (!candidate.type || item.type === candidate.type) &&
+        (kind === 'imdb' ? item.imdbId === value : item.tmdbId === value))
+      if (match) return match
+    }
+    if (!candidate.title || !candidate.year) return
+    const { movies } = await getMetadata({ name: candidate.title.slice(0, 250) }, 1, signal)
+    return movies.find(item => item.year === candidate.year && (!candidate.type || candidate.type === item.type) &&
+      [item.title, item.original].some(name => titleKey(name) === titleKey(candidate.title)))
+  }, report).catch(error => {
+    if (titles.movies.length) return []
+    throw error
+  })
+  return { movies: [...new Map([...described, ...titles.movies].map(movie => [movie.id, movie])).values()], nextPage: titles.nextPage }
+}

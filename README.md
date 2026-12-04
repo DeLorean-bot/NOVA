@@ -5,14 +5,15 @@
   </picture>
 </h1>
 
-<p align="center">An open-source movie and TV catalog for Windows.</p>
+<p align="center">An open-source movie and TV catalog for Windows and Android.</p>
 
 <p align="center">
   <a href="https://github.com/DeLorean-bot/NOVA/releases/latest"><img src="docs/download-en.png" width="208" alt="Download NOVA for Windows"></a>
+  <br><a href="https://github.com/DeLorean-bot/NOVA/releases/tag/android-v0.1.7">Download the Android preview</a>
 </p>
 
 <p align="center">
-  <a href="https://delorean-bot.github.io/NOVA/?lang=en">Website</a> · <a href="#install">Install or run from ZIP</a> · <a href="#screenshots">Screenshots</a> · <a href="#project-activity">Activity</a> · <a href="#contribute">Contribute</a> · <a href="docs/support.md">Support NOVA</a> · <a href="README.ru.md">Русский</a>
+  <a href="https://delorean-bot.github.io/NOVA/?lang=en">Website</a> · <a href="#install">Install or run from ZIP</a> · <a href="#screenshots">Screenshots</a> · <a href="#project-activity">Activity</a> · <a href="#community-ports">Android TV</a> · <a href="#contribute">Contribute</a> · <a href="docs/support.md">Support NOVA</a> · <a href="README.ru.md">Русский</a>
 </p>
 
 [![NOVA home screen with a featured film and a recommendation shelf. Click to enlarge.](docs/screenshots/overview-dark.png)](docs/screenshots/overview-dark.png)
@@ -20,6 +21,8 @@
 ## Install
 
 Open the [latest Windows x64 release](https://github.com/DeLorean-bot/NOVA/releases/latest) and choose a download under **Assets**.
+
+The [Android preview](https://github.com/DeLorean-bot/NOVA/releases/tag/android-v0.1.7) supports Android 8 and later. Its build and local network sync instructions are in the [Android project guide](android/README.md).
 
 | Download | How to start |
 | --- | --- |
@@ -62,7 +65,11 @@ The chart uses daily GitHub snapshots. Downloads count the Windows installer and
 
 ## Contribute
 
-NOVA is in active development. Windows is the current platform, and support for more devices is planned. [Report a bug](https://github.com/DeLorean-bot/NOVA/issues/new?template=bug.yml) · [Suggest a feature](https://github.com/DeLorean-bot/NOVA/issues/new?template=feature.yml) · [Support development](docs/support.md)
+NOVA for Windows is in active development. [Report a bug](https://github.com/DeLorean-bot/NOVA/issues/new?template=bug.yml) · [Suggest a feature](https://github.com/DeLorean-bot/NOVA/issues/new?template=feature.yml) · [Support development](docs/support.md)
+
+### Community ports
+
+**NOVA for TV** is a community port for Android TV and Google TV by [@hxqvxntau](https://github.com/hxqvxntau). [Download the APK](https://github.com/hxqvxntau/nova-for-tv/releases/latest) · [Source and installation guide](https://github.com/hxqvxntau/nova-for-tv)
 
 <details>
 <summary>Build from source on Windows</summary>

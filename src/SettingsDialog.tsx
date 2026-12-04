@@ -6,10 +6,12 @@ import { GlassToggle } from './GlassToggle'
 import { Keyboard, Palette, RotateCw, TrendingUp } from './icons'
 import type { AppState, UpdateStatus } from './types'
 import { CommunitySettings } from './CommunitySettings'
+import { LanSyncSettings } from './LanSyncSettings'
+import { Link2 } from 'lucide-react'
 import brand from './assets/nova-mark.png'
 import './settings.css'
 
-type SettingsSection = 'interface' | 'community' | 'updates' | 'shortcuts'
+type SettingsSection = 'interface' | 'community' | 'updates' | 'shortcuts' | 'sync'
 
 export default function SettingsDialog({ state, changeMotion, changeBackground, languageMode, changeLanguage, update, updateFocus, communityFocus, changeCommunity }: {
   state: AppState
@@ -34,11 +36,11 @@ export default function SettingsDialog({ state, changeMotion, changeBackground, 
     if (updateFocus && section === 'updates') updatesHeading.current?.focus({ preventScroll: true })
   }, [section, updateFocus])
 
-  const sections: { id: SettingsSection; label: string; icon: typeof Keyboard }[] = [
-    { id: 'interface', label: t('Интерфейс'), icon: Palette },
+  const sections = [
+    { id: 'interface' as const, label: t('Интерфейс'), icon: Palette },
     ...(state.community?.configured ? [{ id: 'community' as const, label: t('Оценки сообщества'), icon: TrendingUp }] : []),
-    ...(window.kadr ? [{ id: 'updates' as const, label: t('Обновления'), icon: RotateCw }] : []),
-    { id: 'shortcuts', label: t('Горячие клавиши'), icon: Keyboard },
+    ...(window.kadr ? [{ id: 'sync' as const, label: t('Синхронизация'), icon: Link2 }, { id: 'updates' as const, label: t('Обновления'), icon: RotateCw }] : []),
+    { id: 'shortcuts' as const, label: t('Горячие клавиши'), icon: Keyboard },
   ]
 
   return <section className="settings-page" aria-labelledby="settings-title">
@@ -57,6 +59,7 @@ export default function SettingsDialog({ state, changeMotion, changeBackground, 
           <div className="setting-row"><div className="setting-copy"><h3>{t('Фон профиля')}</h3><p>{t('Размытая аватарка в баннере')}</p></div><GlassToggle label={t('Фон профиля')} checked={state.glassBackground} change={changeBackground}/></div>
         </section>}
         {section === 'community' && state.community?.configured && <CommunitySettings preferences={state.community} focus={communityFocus} onChange={changeCommunity}/>}
+        {section === 'sync' && window.kadr && <LanSyncSettings/>}
         {section === 'updates' && window.kadr && <UpdatePanel update={update} heading={updatesHeading}/>}
         {section === 'shortcuts' && <section className="settings-panel" aria-labelledby="settings-shortcuts-title">
           <h2 id="settings-shortcuts-title">{t('Горячие клавиши')}</h2>

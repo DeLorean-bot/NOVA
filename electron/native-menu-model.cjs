@@ -1,4 +1,4 @@
-const ICONS = new Set(['Play','Volume2','User','Clock3','Palette','Settings','Info','RotateCw','ShieldCheck','Bell','Film','Tv','X']);
+const ICONS = new Set(['ThumbUp','Play','Volume2','User','Clock3','Palette','Settings','Info','RotateCw','ShieldCheck','Bell','Film','Tv','X']);
 function text(value, limit = 240) { return typeof value === 'string' ? value.slice(0, limit) : ''; }
 function normalizeMenu(input) {
   if (!input || typeof input.id !== 'string' || !input.id || input.id.length > 100) throw Error('Invalid menu');

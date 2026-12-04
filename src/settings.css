@@ -30,3 +30,6 @@
   .settings-sections { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .settings-panel { padding: 16px; }
 }
+.lan-sync-actions,.lan-sync-invite { display:flex; align-items:flex-start; flex-wrap:wrap; gap:12px; margin-block:14px; }
+.lan-sync-invite { flex-direction:column; }
+.lan-sync-invite img { border-radius:16px; }

@@ -1,5 +1,6 @@
 import { t } from './i18n'
 import type { SearchPhase } from './types'
+import './search-progress.css'
 
 const labels: Record<SearchPhase, string> = {
   catalog: 'Ищем в каталоге…',

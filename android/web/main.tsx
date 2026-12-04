@@ -1,0 +1,433 @@
+import { Bookmark, Check, ChevronDown, ChevronLeft, ChevronRight, Compass, Download, Library, Maximize, Play, Search, X } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { createRoot } from 'react-dom/client'
+import '@fontsource-variable/geologica'
+import { MoviePoster } from '../../src/MoviePoster'
+import { getLanguage, useLanguage } from '../../src/i18n'
+import logo from '../../src/assets/nova-mark.png'
+import type { Movie, SearchPhase } from '../../src/types'
+import { SearchProgress } from '../../src/SearchProgress'
+import { mergeSearchResults } from '../../src/search'
+import { catalog, sources, type Format, type Source } from './catalog'
+import { findMovies, movieDetails } from './mobile-search'
+import { useLanSync } from './lan-sync'
+import { SyncPage } from './SyncPage'
+import { UpdatePage, useAndroidUpdates } from './UpdatePage'
+import { AccountMenu, applyMobileAccount, MobileProfile, MobileSettings, readMobileAccount, useMobileAccount, type AccountPage } from './MobileAccount'
+import type { SyncLibrary } from './sync-types'
+import './mobile.css'
+
+applyMobileAccount(readMobileAccount())
+const label = (ru: string, en: string) => getLanguage() === 'en' ? en : ru
+const title = (movie: Movie) => getLanguage() === 'en' && movie.original ? movie.original : movie.title
+const key = (movie: Movie) => String(movie.id)
+const blocked = () => label('Видео пока недоступно.', 'Video is not available yet.')
+const network = () => label('Проверьте интернет и повторите.', 'Check your connection and try again.')
+type Page = 'home' | 'search' | 'library' | 'sync' | 'updates' | AccountPage
+type Collection = { saved: Movie[]; recent: Movie[]; scores: SyncLibrary['scores']; taste: SyncLibrary['taste'] }
+const emptyTaste = { liked: [], disliked: [], hidden: [], genres: [], blockedGenres: [], seen: [] }
+const initialCollection = (): Collection => {
+  try {
+    const data = JSON.parse(localStorage.getItem('nova.mobile.library') || '{}')
+    const recent = (Array.isArray(data.recent) ? data.recent as Movie[] : []).map(movie => {
+      const position = Number(localStorage.getItem('nova.mobile.position.' + key(movie)))
+      return !movie.resumePosition && position > 5 && position <= 200000 ? { ...movie, resumePosition: position } : movie
+    })
+    return { saved: Array.isArray(data.saved) ? data.saved : [], recent, scores: data.scores || {}, taste: data.taste || emptyTaste }
+  } catch { return { saved: [], recent: [], scores: {}, taste: emptyTaste } }
+}
+
+function useCatalog(format: Format) {
+  const [movies, setMovies] = useState<Movie[]>([])
+  const [page, setPage] = useState(1)
+  const [hasMore, setHasMore] = useState(true)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(false)
+  const [attempt, retry] = useState(0)
+  useEffect(() => {
+    const controller = new AbortController()
+    setError(false); setLoading(true)
+    catalog(format, page, controller.signal).then(result => {
+      setMovies(previous => [...new Map([...previous, ...result.movies].map(movie => [movie.id, movie])).values()])
+      setHasMore(result.hasMore)
+    }).catch(() => { if (!controller.signal.aborted) setError(true) })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false) })
+    return () => controller.abort()
+  }, [format, page, attempt])
+  const load = useCallback(() => error ? retry(i => i + 1) : setPage(i => i + 1), [error])
+  return { movies, loading, error, hasMore, load }
+}
+
+function Cards({ movies, open, scores }: { movies: Movie[]; open: (movie: Movie) => void; scores?: Collection['scores'] }) {
+  return <div className="mobile-grid">{movies.map(movie => <button className="mobile-card" key={movie.id} onClick={() => open(movie)}>
+    <span className="mobile-poster"><MoviePoster movie={movie} decorative/>{movie.rating && <span className="mobile-rating">{movie.rating.toFixed(1)}</span>}</span>
+    <strong>{title(movie)}</strong><small>{scores?.[movie.id] ? label('Моя оценка', 'My rating') + ' · ' + scores[movie.id].value + '/10' : movie.year || ''}</small>
+  </button>)}</div>
+}
+
+function PlayerMenu({ name, choices, value, choose }: { name: string; choices: string[]; value: number; choose: (index: number) => void }) {
+  const menu = useRef<HTMLDetailsElement>(null)
+  return <details className="source-menu" ref={menu}
+    onBlur={event => {
+      if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false
+    }}
+    onKeyDown={event => {
+      if (event.key === 'Escape' && event.currentTarget.open) {
+        event.currentTarget.open = false
+        event.currentTarget.querySelector('summary')?.focus()
+        event.stopPropagation()
+      }
+    }}>
+    <summary aria-label={name + ' · ' + choices[value]}><span>{choices[value]}</span><ChevronDown size={16} aria-hidden="true"/></summary>
+    <div className="source-choices" role="group" aria-label={name}>
+      {choices.map((choice, index) => <button key={index} aria-pressed={value === index} onClick={() => {
+        choose(index)
+        if (menu.current) {
+          menu.current.open = false
+          menu.current.querySelector('summary')?.focus()
+        }
+      }}><span>{choice}</span>{value === index && <Check size={17} aria-hidden="true"/>}</button>)}
+    </div>
+  </details>
+}
+
+function Player({ movie, close, started, position, recordPosition, rate }: {
+  movie: Movie; close: () => void; started: () => void; position: number
+  recordPosition: (time: number, watched: number, complete: boolean) => void; rate: (score: number) => void
+}) {
+  const [options, setOptions] = useState<Source[] | null>(null)
+  const [selected, setSelected] = useState(0)
+  const [voice, setVoice] = useState(0)
+  const [retry, setRetry] = useState(0)
+  const [error, setError] = useState('')
+  const [finished, setFinished] = useState(false)
+  const video = useRef<HTMLVideoElement>(null)
+  const stage = useRef<HTMLDivElement>(null)
+  const lastSaved = useRef(0)
+  const provider = options?.[selected]
+  const stream = voice > 0 ? provider?.translations[voice - 1] : provider
+  useEffect(() => {
+    const controller = new AbortController()
+    setOptions(null); setSelected(0); setVoice(0); setError('')
+    sources(movie.id, controller.signal).then(result => {
+      setOptions(result)
+      if (!result.length) setError(blocked())
+    }).catch(() => { if (!controller.signal.aborted) setError(network()) })
+    return () => controller.abort()
+  }, [movie.id, retry])
+  const selectProvider = (index: number) => {
+    setSelected(index)
+    setVoice(0)
+    setError('')
+  }
+  const advance = () => {
+    if (voice > 0) setVoice(0)
+    else if (options && selected + 1 < options.length) selectProvider(selected + 1)
+    else setError(blocked())
+  }
+  const record = (ended = false) => {
+    const element = video.current
+    if (movie.type !== 'film' || !element || !Number.isFinite(element.currentTime) || element.duration < 600) return
+    const watched = Array.from({ length: element.played.length }, (_, i) => element.played.end(i) - element.played.start(i))
+      .reduce((sum, range) => sum + range, 0)
+    if (watched < 3) return
+    const complete = ended && watched >= element.duration * .85
+    recordPosition(complete ? 0 : Math.floor(element.currentTime), Math.floor(watched), complete)
+    if (complete) setFinished(true)
+  }
+  return <div className="player-page">
+    <header>
+      <button className="round" aria-label={label('Назад', 'Back')} onClick={close}><ChevronLeft/></button>
+      <strong className="player-title">{title(movie)}</strong>
+      {provider && options && <div className="player-controls">
+        {options.length > 1 && <PlayerMenu name={label('Источник', 'Source')} choices={options.map(item => item.name)}
+          value={selected} choose={selectProvider}/>}
+        {provider.translations.length > 0 && <PlayerMenu name={label('Озвучка', 'Audio')}
+          choices={[label('Озвучка', 'Audio'), ...provider.translations.map(item => [item.name, item.quality].filter(Boolean).join(' · '))]}
+          value={voice} choose={index => { setVoice(index); setError('') }}/>}
+      </div>}
+      {stream && !error && document.fullscreenEnabled &&
+        <button className="round" aria-label={label('Полный экран', 'Full screen')}
+          onClick={() => stage.current?.requestFullscreen().catch(() => undefined)}><Maximize size={20}/></button>}
+    </header>
+    <div className="mobile-video" ref={stage}>
+      {finished ? <div className="player-message">
+        <p>{label('Оценить фильм', 'Rate this film')}</p>
+        <select aria-label={label('Оценка', 'Rating')} defaultValue="" onChange={event => {
+          rate(Number(event.target.value)); setFinished(false); close()
+        }}><option value="" disabled>{label('Выбрать оценку', 'Choose a rating')}</option>
+          {Array.from({ length: 10 }, (_, i) => <option key={i} value={i + 1}>{i + 1} / 10</option>)}</select>
+      </div>
+        : error ? <div className="player-message" role="alert"><p>{error}</p><button className="pill" onClick={() => setRetry(i => i + 1)}>{label('Повторить', 'Retry')}</button></div>
+        : !stream ? <p className="player-message" role="status">{label('Открываем видео…', 'Opening video…')}</p>
+        : stream.embedded ? <iframe key={stream.url} src={stream.url} title={title(movie)}
+          sandbox="allow-scripts allow-same-origin allow-presentation" allow="autoplay; fullscreen; encrypted-media" allowFullScreen onLoad={started}/>
+        : <video key={stream.url} ref={video} src={stream.url} controls autoPlay playsInline
+          onLoadedMetadata={() => {
+            if (video.current && position > 0 && position < video.current.duration - 5) video.current.currentTime = position
+          }}
+          onTimeUpdate={() => {
+            if (Date.now() - lastSaved.current < 5000) return
+            lastSaved.current = Date.now()
+            record()
+          }}
+          onPause={() => record()} onPlaying={started} onEnded={() => record(true)} onError={advance}/>}
+    </div>
+  </div>
+}
+
+function useMovieSearch(query: string, active: boolean) {
+  const [page, setPage] = useState(1)
+  const [attempt, setAttempt] = useState(0)
+  const [result, setResult] = useState({ query: '', movies: [] as Movie[], nextPage: null as number | null })
+  const [status, setStatus] = useState<'loading' | 'done' | 'error'>('done')
+  const [phase, setPhase] = useState<SearchPhase>('catalog')
+  useEffect(() => {
+    if (!active || !query) return
+    const controller = new AbortController()
+    setStatus('loading')
+    setPhase('catalog')
+    const timer = window.setTimeout(async () => {
+      try {
+        const found = await findMovies(query, page, controller.signal, movies => {
+          if (!controller.signal.aborted && movies.length) setResult({ query, movies, nextPage: null })
+        }, phase => {
+          if (!controller.signal.aborted) setPhase(phase)
+        })
+        if (controller.signal.aborted) return
+        setResult(previous => ({
+          query, nextPage: found.nextPage,
+          movies: [...new Map([...(page > 1 && previous.query === query ? previous.movies : []), ...found.movies]
+            .map(movie => [movie.id, movie])).values()],
+        }))
+        setStatus('done')
+      } catch {
+        if (!controller.signal.aborted) setStatus('error')
+      }
+    }, page === 1 ? 300 : 0)
+    return () => { window.clearTimeout(timer); controller.abort() }
+  }, [active, query, page, attempt])
+  return {
+    movies: result.query === query ? result.movies : [],
+    status,
+    phase,
+    loadMore: result.query === query && result.nextPage ? () => setPage(result.nextPage!) : null,
+    reset: () => { setPage(1); setStatus('loading') },
+    retry: () => setAttempt(previous => previous + 1),
+  }
+}
+
+function App() {
+  const english = useLanguage() === 'en'
+  const { account, patchAccount } = useMobileAccount()
+  const [position, setPosition] = useState<{ page: Page; movie?: Movie; playing?: boolean }>({ page: 'home' })
+  const [format, setFormat] = useState<Format>('films')
+  const [library, setLibrary] = useState(initialCollection)
+  const [query, setQuery] = useState('')
+  const [details, setDetails] = useState<Movie>()
+  const [feedback, setFeedback] = useState<{ title: string; saved: boolean; id: number }>()
+  const feedbackId = useRef(0)
+  const replica = useMemo(() => ({ favorites: library.saved, history: library.recent, scores: library.scores, taste: library.taste }), [library])
+  const sync = useLanSync(replica, next => setLibrary({ saved: next.favorites, recent: next.history, scores: next.scores, taste: next.taste }))
+  const openUpdates = useCallback(() => {
+    if (history.state?.page !== 'updates') history.pushState({ page: 'updates' }, '', location.pathname)
+    setPosition({ page: 'updates' })
+    window.scrollTo(0, 0)
+  }, [])
+  const films = useCatalog('films')
+  const series = useCatalog('series')
+  const feed = format === 'films' ? films : series
+  const item = position.movie
+  const movie = useMemo(() => item && details?.id === item.id ? {
+    ...item, ...details, poster: details.poster || item.poster, cover: item.cover || details.cover,
+    description: details.description || item.description,
+  } : item, [item, details])
+  const movieId = item?.id
+  const activeQuery = query.trim()
+  const canSearch = activeQuery.length >= 2 || /^[1-9]$/.test(activeQuery)
+  const search = useMovieSearch(canSearch ? activeQuery : '', position.page === 'search' && !item)
+  const nextPage = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    history.replaceState({ page: 'home' }, '', location.pathname)
+    const back = (event: PopStateEvent) => setPosition(event.state ?? { page: 'home' })
+    window.addEventListener('popstate', back)
+    return () => window.removeEventListener('popstate', back)
+  }, [])
+  const updates = useAndroidUpdates(openUpdates)
+  useEffect(() => { localStorage.setItem('nova.mobile.library', JSON.stringify(library)) }, [library])
+  useEffect(() => {
+    if (!feedback) return
+    const timer = window.setTimeout(() => setFeedback(undefined), 2600)
+    return () => window.clearTimeout(timer)
+  }, [feedback])
+  useEffect(() => {
+    if (!movieId) return
+    const controller = new AbortController()
+    movieDetails(movieId, controller.signal).then(result => {
+      if (!controller.signal.aborted) setDetails(result)
+    }).catch(() => {})
+    return () => controller.abort()
+  }, [movieId])
+  useEffect(() => {
+    if (position.page !== 'home' || movie || !feed.hasMore || feed.loading || feed.error || !nextPage.current) return
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return
+      observer.disconnect()
+      feed.load()
+    }, { rootMargin: '200px' })
+    observer.observe(nextPage.current)
+    return () => observer.disconnect()
+  }, [position.page, movie, feed.hasMore, feed.loading, feed.error, feed.load])
+  const navigate = (next: typeof position) => {
+    history.pushState(next, '', location.pathname + (next.playing ? '#watch' : ''))
+    setPosition(next)
+    window.scrollTo(0, 0)
+  }
+  const open = (item: Movie) => navigate({ page: position.page, movie: item })
+  const mark = (item: Movie) => setLibrary(previous => previous.recent[0]?.id === item.id ? previous :
+    { ...previous, recent: [{ ...previous.recent.find(saved => saved.id === item.id), ...item, openedAt: new Date().toISOString() },
+      ...previous.recent.filter(saved => saved.id !== item.id)].slice(0, 80) })
+  const progress = movie && library.recent.find(item => item.id === movie.id)
+  const resumeAt = progress && !progress.completed ? progress.resumePosition ?? 0 : 0
+  const recordPosition = (item: Movie, time: number, watched: number, completed: boolean) => {
+    localStorage.removeItem('nova.mobile.position.' + key(item))
+    setLibrary(previous => {
+      const old = previous.recent.find(entry => entry.id === item.id)
+      const current = { ...old, ...item, resumePosition: time, completed: completed || old?.completed,
+        watchedSeconds: Math.max(watched, old?.watchedSeconds || 0), lastWatchedAt: new Date().toISOString() }
+      return { ...previous, recent: [current, ...previous.recent.filter(entry => entry.id !== item.id)].slice(0, 80) }
+    })
+  }
+  const isSaved = !!movie && library.saved.some(item => item.id === movie.id)
+  const toggleSaved = (item: Movie) => {
+    setLibrary(previous => ({ ...previous, saved: isSaved
+      ? previous.saved.filter(saved => saved.id !== item.id) : [item, ...previous.saved] }))
+    setFeedback({ title: title(item), saved: !isSaved, id: ++feedbackId.current })
+  }
+  const nav = [{page:'home', icon: Compass, name: label('Главная', 'Home')}, {page:'search', icon: Search, name: label('Поиск', 'Search')},
+    {page:'library', icon: Library, name: label('Медиатека', 'Library')}] as const
+  const matches = useMemo(() => activeQuery ? mergeSearchResults(
+    [...films.movies, ...series.movies, ...library.saved, ...library.recent], search.movies, activeQuery,
+  ) : [], [activeQuery, films.movies, series.movies, library, search.movies])
+  const hero = feed.movies.find(item => item.cover)
+  const isPersonalPage = ['profile', 'settings', 'sync', 'updates', 'ratings', 'history'].includes(position.page)
+  if (movie && position.playing) return <Player movie={movie} close={() => history.back()} started={() => mark(movie)} position={resumeAt}
+    recordPosition={(time, watched, complete) => recordPosition(movie, time, watched, complete)}
+    rate={value => setLibrary(previous => ({ ...previous, scores: { ...previous.scores, [movie.id]: { movie, value } } }))}/>
+  return <div className="mobile-shell">
+    <header className="mobile-bar">
+      {movie || isPersonalPage ? <button className="round" aria-label={label('Назад', 'Back')} onClick={() => history.back()}><ChevronLeft/></button> :
+        <div className="mobile-brand"><img src={logo} className="nova-symbol" alt=""/><strong>NOVA</strong></div>}
+      <AccountMenu account={account} open={page => {
+        if (position.page !== page || movie) navigate({ page })
+      }}/>
+    </header>
+    <main>
+      {position.page !== 'updates' && !movie && (updates.status.phase === 'ready' || updates.status.phase === 'available') &&
+        <button className="mobile-update-banner" onClick={openUpdates}><Download size={19}/>
+          <span>{updates.status.phase === 'ready' ? label('Обновление готово', 'Update ready') : label('Доступно обновление', 'Update available')}</span>
+          <ChevronRight size={17} aria-hidden="true"/>
+        </button>}
+      {movie ? <article className="movie-detail-mobile">
+        <div className="detail-lead">
+          {(movie.cover || movie.poster) && <img className="detail-backdrop" src={movie.cover || movie.poster} alt="" decoding="async"/>}
+          <div className="mobile-poster detail-poster"><MoviePoster movie={movie} lazy={false} decorative/></div>
+          <div className="detail-heading">
+            <h1>{title(movie)}</h1>
+            {movie.original && movie.original !== title(movie) && <p>{movie.original}</p>}
+            <p>{[movie.type === 'series' ? label('Сериал', 'Series') : label('Фильм', 'Film'), movie.year,
+              movie.age ? movie.age + '+' : '', ...movie.genres].filter(Boolean).join(' · ')}</p>
+            {!!(movie.rating || movie.imdbRating) && <div className="detail-ratings">
+              {!!movie.rating && <span>{label('Кинопоиск', 'Kinopoisk')} <strong>{movie.rating.toFixed(1)}</strong></span>}
+              {!!movie.imdbRating && <span>IMDb <strong>{movie.imdbRating.toFixed(1)}</strong></span>}
+            </div>}
+          </div>
+          <div className="detail-actions">
+            <button className="primary" onClick={() => navigate({ ...position, playing: true })}><Play size={18}/>
+              {progress?.completed ? label('Смотреть снова', 'Watch again') : resumeAt > 5 ? label('Продолжить', 'Resume') : label('Смотреть', 'Watch')}</button>
+            <button className="round" aria-label={label('Сохранить', 'Save')} aria-pressed={isSaved} onClick={() => toggleSaved(movie)}><Bookmark fill={isSaved ? 'currentColor' : 'none'}/></button>
+            {movie.trailer?.startsWith('https://') && <a className="pill trailer-link" href={movie.trailer}>{label('Трейлер', 'Trailer')}</a>}
+          </div>
+        </div>
+        <div className="detail-info">
+          {movie.description && <><h2>{movie.type === 'series' ? label('О сериале', 'About the series') : label('О фильме', 'About the film')}</h2><p>{movie.description}</p></>}
+          <dl className="detail-facts">
+            {movie.directors && <><dt>{label('Режиссёр', 'Director')}</dt><dd>{movie.directors}</dd></>}
+            {movie.actors && <><dt>{label('В ролях', 'Cast')}</dt><dd>{movie.actors}</dd></>}
+            {movie.country && <><dt>{label('Страна', 'Country')}</dt><dd>{movie.country}</dd></>}
+          </dl>
+        </div>
+      </article> : position.page === 'profile' ? <MobileProfile account={account} change={patchAccount} open={page => navigate({ page })}/>
+        : position.page === 'settings' ? <MobileSettings account={account} change={patchAccount} openSync={() => navigate({ page: 'sync' })} openUpdates={openUpdates}/>
+        : position.page === 'history' ? <>
+          <h1>{label('История просмотров', 'Watch history')}</h1>
+          {library.recent.length ? <Cards movies={library.recent} open={open}/> : <p>{label('История просмотров пуста.', 'Your watch history is empty.')}</p>}
+        </> : position.page === 'ratings' ? <>
+          <h1>{label('Мои оценки', 'My ratings')}</h1>
+          {Object.keys(library.scores).length
+            ? <Cards movies={Object.values(library.scores).map(score => score.movie)} scores={library.scores} open={open}/>
+            : <p>{label('Здесь появятся оценки после просмотра.', 'Ratings will appear here after watching.')}</p>}
+        </> : position.page === 'sync' ? <SyncPage sync={sync} english={english}/>
+        : position.page === 'updates' ? <UpdatePage updates={updates} english={english}/> : position.page === 'library' ? <>
+        <h1>{label('Медиатека', 'Library')}</h1>
+        {library.recent.length > 0 && <><h2>{label('Недавнее', 'Recent')}</h2><Cards movies={library.recent} open={open}/></>}
+        {Object.keys(library.scores).length > 0 && <><h2>{label('Мои оценки', 'My ratings')}</h2>
+          <Cards movies={Object.values(library.scores).map(score => score.movie)} scores={library.scores} open={open}/>
+        </>}
+        <h2>{label('Коллекция', 'Collection')}</h2>
+        {library.saved.length ? <Cards movies={library.saved} open={open}/> : <p>{label('Здесь будут сохранённые фильмы и сериалы.', 'Your saved movies and shows will appear here.')}</p>}
+      </> : position.page === 'search' ? <>
+        <h1>{label('Поиск', 'Search')}</h1>
+        <form className="mobile-search" role="search" onSubmit={event => {
+          event.preventDefault()
+          if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur()
+        }}>
+          <Search size={20} aria-hidden="true"/><input type="search" enterKeyHint="search" aria-label={label('Поиск в каталоге', 'Search the catalog')}
+            value={query} maxLength={500} onChange={event => { if (event.target.value.trim() !== activeQuery) search.reset(); setQuery(event.target.value) }}
+            placeholder={label('Название или сюжет', 'Title or plot')}/>
+          <button className="round search-clear" hidden={!query} type="button" aria-label={label('Очистить', 'Clear')} onClick={() => { search.reset(); setQuery('') }}><X size={18}/></button>
+        </form>
+        <div className="mobile-search-status">
+          {canSearch && search.status === 'loading' && <SearchProgress phase={search.phase}/>}
+        </div>
+        {canSearch && <>
+          {!!matches.length && <Cards movies={matches} open={open}/>}
+          {!matches.length && search.status === 'done' && <p>{label('Ничего не найдено.', 'No results found.')}</p>}
+          {search.status === 'error' && <><p role="alert">{network()}</p><button className="pill" onClick={search.retry}>{label('Повторить', 'Retry')}</button></>}
+          {search.loadMore && search.status === 'done' && <button className="pill" onClick={search.loadMore}>{label('Ещё результаты', 'More results')}</button>}
+        </>}
+      </> : <>
+        <div className="segments" role="group" aria-label={label('Каталог', 'Catalog')}>
+          <button aria-pressed={format === 'films'} onClick={() => setFormat('films')}>{label('Фильмы', 'Movies')}</button>
+          <button aria-pressed={format === 'series'} onClick={() => setFormat('series')}>{label('Сериалы', 'TV shows')}</button>
+        </div>
+        {hero && <button className="mobile-hero" onClick={() => open(hero)}>
+          <img src={hero.cover} alt="" decoding="async"/><span><strong>{title(hero)}</strong><small>{label('Подробнее', 'Details')}<ChevronRight size={14} aria-hidden="true"/></small></span>
+        </button>}
+        <h1>{label('В тренде', 'Trending')}</h1>
+        <Cards movies={feed.movies} open={open}/>
+        {feed.loading && <p role="status">{label('Загружаем каталог…', 'Loading catalog…')}</p>}
+        {feed.error && <p role="alert">{network()}</p>}
+        {feed.error && !feed.loading && <button className="pill" onClick={feed.load}>{label('Повторить', 'Retry')}</button>}
+        <div ref={nextPage} aria-hidden="true"/>
+      </>}
+    </main>
+    <nav className="mobile-nav" aria-label={label('Навигация', 'Navigation')}>
+      {nav.map(({ page, icon: Icon, name }) => <button key={page} aria-current={position.page === page || page === 'library' && ['history', 'ratings'].includes(position.page) ? 'page' : undefined}
+        onClick={() => { if (position.page !== page || movie) navigate({ page }) }}><Icon size={21} aria-hidden="true"/>{name}</button>)}
+    </nav>
+    <div className="mobile-feedback" role="status">
+      {feedback && <div className="feedback-message" key={feedback.id}>
+        <span className="feedback-icon">{feedback.saved ? <Check size={18}/> : <Bookmark size={18}/>}</span>
+        <span className="feedback-copy">
+          <strong>{feedback.saved ? label('Добавлено в коллекцию', 'Added to collection') : label('Удалено из коллекции', 'Removed from collection')}</strong>
+          <span>{feedback.title}</span>
+        </span>
+        <button className="round" aria-label={label('Закрыть уведомление', 'Dismiss notification')} onClick={() => setFeedback(undefined)}><X size={16}/></button>
+      </div>}
+    </div>
+  </div>
+}
+
+createRoot(document.getElementById('root')!).render(<App/>)

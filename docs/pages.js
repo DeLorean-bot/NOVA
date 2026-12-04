@@ -3,6 +3,7 @@ const english = {
   heading: 'Movies and TV in one place',
   intro: 'An open-source catalog for Windows.',
   download: 'Download for Windows',
+  tvPort: 'for Android TV and Google TV by',
   screenshot: 'NOVA home with a collection of movies and TV shows',
   sharing: 'You can share and withdraw your ratings in NOVA Settings.',
   waiting: 'Checking the ratings configuration…',

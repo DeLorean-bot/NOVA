@@ -13,6 +13,7 @@ export type Movie = {
   available?: boolean | null;
   seasons?: number;
   watchedSeconds?: number; lastWatchedAt?: string;
+  resumePosition?: number;
   watchedRanges?: [number, number][]; watchedDuration?: number; completed?: boolean;
   imdbId?: string; imdbRating?: number | null; directors?: string; actors?: string;
   country?: string; runtime?: number | null; trailer?: string;
@@ -30,7 +31,7 @@ export type RemoteTab = {
   playback: Playback | null;
 }
 export type LocalProfile = { name: string; avatar: string }
-export type MenuIconName = 'Play'|'Volume2'|'User'|'Palette'|'Settings'|'Info'|'RotateCw'|'ShieldCheck'|'Bell'|'Film'|'Tv'|'Clock3'|'X'
+export type MenuIconName = 'ThumbUp'|'Play'|'Volume2'|'User'|'Palette'|'Settings'|'Info'|'RotateCw'|'ShieldCheck'|'Bell'|'Film'|'Tv'|'Clock3'|'X'
 export type NativeMenuItem = { value:string;label:string;icon?:MenuIconName;checked?:boolean;disabled?:boolean;secondary?:string;time?:string;unread?:boolean;auxiliary?:{value:string;label:string} }
 export type NativeMenuModel = { id:string;label:string;role:'menu'|'listbox';rect:{x:number;y:number;width:number;height:number};items:NativeMenuItem[];focus:'first'|'last'|null;title?:string;empty?:string;variant?:'notices';headerAction?:{value:string;label:string;disabled?:boolean} }
 export type AppState = {
@@ -66,6 +67,10 @@ export type API = {
   initialGlassBackground: boolean;
   initialSidebarCollapsed: boolean;
   state(): Promise<AppState>; catalog(type: 'films' | 'series', page: number): Promise<Catalog>;
+  lanSyncStatus(): Promise<{ enabled: boolean; lastSync: number; addresses: string[]; host: string }>;
+  lanSyncInvite(host: string): Promise<{ code: string; qr: string }>;
+  lanSyncDisconnect(): Promise<void>;
+  lanSyncCopy(text: string): Promise<void>;
   updateStatus(): Promise<UpdateStatus>;
   checkUpdate(background?: boolean): Promise<void>;
   applyUpdate(): Promise<void>;

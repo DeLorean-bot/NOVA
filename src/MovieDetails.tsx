@@ -14,7 +14,8 @@ function Tomato({ score }: { score?: number }) {
   return score !== undefined && score < 60 ? <svg viewBox="0 0 32 32" aria-hidden="true"><path fill="#88b832" d="m15 1 4 8 9-4-2 10 6 6-10 1-4 10-5-8-11 2 5-10L1 9l10 1Z" /></svg> : <svg viewBox="0 0 32 32" aria-hidden="true"><path fill={score === undefined ? '#90979b' : '#fa3435'} d="M16 8C3-1-5 27 11 30c3 1 4-1 5-1s2 2 6 1C38 27 29-1 16 8Z"/><path fill={score === undefined ? '#737d78' : '#3b9e44'} d="m16 11-9-5 8 1-2-6 5 5 7-3-4 6 5 3-9-1-4 6Z"/></svg>
 }
 
-export default function MovieDetails({ initial, saved, followed, busy, close, watch, favorite, follow, notify, taste, rate, shareConfigured, sharePending }: { initial: Movie; saved: boolean; followed: boolean; busy: boolean; close: () => void; watch: (m: Movie) => void; favorite: (m: Movie) => void; follow: (m: Movie) => void; notify: (s: string) => void; taste:import('./types').Taste;rate:(m:Movie,a:import('./types').FilmOpinion)=>void; shareConfigured: boolean; sharePending: boolean }) {
+export default function MovieDetails({ initial, progress, saved, followed, busy, close, watch, favorite, follow, notify, taste, rate, shareConfigured, sharePending }: { initial: Movie; progress?: Movie; saved: boolean; followed: boolean; busy: boolean; close: () => void; watch: (m: Movie) => void; favorite: (m: Movie) => void; follow: (m: Movie) => void; notify: (s: string) => void; taste:import('./types').Taste;rate:(m:Movie,a:import('./types').FilmOpinion)=>void; shareConfigured: boolean; sharePending: boolean }) {
+  const watchLabel = progress?.completed ? 'Смотреть снова' : (progress?.resumePosition ?? 0) > 5 ? 'Продолжить' : 'Смотреть'
   const dialog = useRef<HTMLElement>(null)
   const [movie, setMovie] = useState(initial)
   const [loading, setLoading] = useState(true)
@@ -71,7 +72,7 @@ export default function MovieDetails({ initial, saved, followed, busy, close, wa
         <div className="detail-main-actions">
           <button type="button" className="primary-button detail-watch" onClick={() => unavailable ? follow(movie) : watch(movie)} disabled={busy || (unavailable && followed)} aria-busy={busy}>
             {busy ? <RotateCw size={18} className="spin"/> : unavailable ? <Bell size={20}/> : <span className="detail-play-icon" aria-hidden="true"/>}
-            <span role={busy ? 'status' : undefined}>{busy ? t("Ищем доступные плееры") : unavailable ? followed ? t("Отслеживается") : upcoming ? t("Буду ждать") : t("Сообщить о появлении") : t("Смотреть")}</span>
+            <span role={busy ? 'status' : undefined}>{busy ? t("Ищем доступные плееры") : unavailable ? followed ? t("Отслеживается") : upcoming ? t("Буду ждать") : t("Сообщить о появлении") : t(watchLabel)}</span>
           </button>
           <button className="quiet-button" onClick={trailer} disabled={trailerBusy}>{trailerBusy ? <RotateCw size={19} className="spin" /> : <Film size={20} />}{movie.trailer ? t("Трейлер") : t("Трейлеры на Кинопоиске")}</button>
           <button className={`icon-button detail-save ${saved ? 'saved' : ''}`} aria-label={saved ? t("Убрать из коллекции") : t("В коллекцию")} aria-pressed={saved} onClick={() => favorite(movie)}>{saved ? <Check size={21} /> : <Bookmark size={21} />}</button>

@@ -13,6 +13,9 @@ const gistConfig = require('./gist-config.json');
 const path = require('node:path');
 const { existsSync } = require('node:fs');
 const fs = require('node:fs/promises');
+const { randomBytes } = require('node:crypto');
+const { createLanSync } = require('./lan-sync.cjs');
+const librarySync = require('./library-sync.cjs');
 const { pathToFileURL } = require('node:url');
 const { SOURCE, API, webUrl, contentInfo, movieId, normalizeMovie, parseBlacklist, normalizePlayers, contentWarnings } = require('./core.cjs');
 const adblock = require('./adblock.cjs');
@@ -54,6 +57,7 @@ let language = 'ru';
 let languageMode = 'system';
 let languageWrite = Promise.resolve();
 let appUpdates, desktopUpdateNotice, community, gistCommunity, communityTimer, communityDiscovery;
+let lanSync, syncRecords, syncWriter = randomBytes(16).toString('hex');
 let playerSessionReady;
 const uiText = (message, ...values) => {
   const template = language === 'en' && Object.hasOwn(englishMessages, message) ? englishMessages[message] : message;
@@ -202,7 +206,8 @@ function cleanMovie(m) {
 }
 
 function save() {
-  const payload = JSON.stringify(state, null, 2);
+  if (syncRecords) syncRecords = librarySync.observe(syncRecords, state, syncWriter);
+  const payload = JSON.stringify({ ...state, syncRecords, syncWriter }, null, 2);
   writeQueue = writeQueue.catch(() => {}).then(async () => {
     await fs.writeFile(dataFile + '.tmp', payload, 'utf8');
     await fs.rename(dataFile + '.tmp', dataFile);
@@ -396,6 +401,16 @@ async function pollPlayback() {
     const view = tab.view;
     const facts = await videoFacts(view.webContents);
     if (tabs.get(tab.id) !== tab || tab.view !== view || active !== tab.id) return;
+    if (tab.resumePosition > 5 && facts?.duration > 600 && facts.ready >= 2 && facts.width) {
+      const position = tab.resumePosition;
+      tab.resumePosition = undefined;
+      const resume = `(() => {
+        const video = [...document.querySelectorAll('video')].find(v => v.videoWidth && v.duration > 600);
+        if (video && ${position} < video.duration - 5) video.currentTime = ${position};
+      })()`;
+      await Promise.allSettled(view.webContents.mainFrame.framesInSubtree.map(frame => frame.executeJavaScript(resume)));
+      return;
+    }
     if (revision === warningRevision && !warningProbeTimer && !concealed) maybeShowPlaybackWarning(tab, facts);
     const elapsed = Math.min(10, (now - (tab.probedAt || now)) / 1000);
     const delta = playedDelta(previous, facts, elapsed);
@@ -737,6 +752,12 @@ function handle(name, fn) {
 }
 
 function registerHandlers() {
+  handle('lan-sync-status', () => lanSync.status());
+  handle('lan-sync-invite', host => lanSync.invite(host));
+  handle('lan-sync-disconnect', () => lanSync.disconnect());
+  handle('lan-sync-copy', text => {
+    if (typeof text === 'string' && /^nova1:[0-9.]+:\d+:[\w-]{43}$/.test(text)) clipboard.writeText(text);
+  });
   handle('menu-open', model => nativeMenus.open(model));
   handle('menu-update', model => nativeMenus.update(model));
   handle('menu-close', id => {if(typeof id==='string')nativeMenus.close(id,false)});
@@ -1016,6 +1037,7 @@ function registerHandlers() {
     if (tabs.size >= 10) throw new Error('Открыто 10 вкладок. Закройте одну из них.');
     const id = remoteTab({ title: movie.title, url: providers[0].url, kind: 'player', movie, providers });
     const old = state.history.find(m => m.id === movie.id);
+    if (movie.type === 'film' && !old?.completed && old?.resumePosition > 5) tabs.get(id).resumePosition = old.resumePosition;
     state.history = [{ ...old, ...movie, watchedSeconds: old?.watchedSeconds || 0, openedAt: new Date().toISOString() }, ...state.history.filter(m => m.id !== movie.id)].slice(0, 80);
     emit();
     void save().catch(error => console.error('Could not save viewing history:', error.message));
@@ -1167,6 +1189,10 @@ async function createWindow() {
   language = resolveLanguage(languageMode, app.getPreferredSystemLanguages());
   try {
     const saved = JSON.parse(await fs.readFile(dataFile, 'utf8'));
+    if (/^[a-f0-9]{32}$/.test(saved.syncWriter)) syncWriter = saved.syncWriter;
+    if (saved.syncRecords) {
+      try { syncRecords = librarySync.merge({}, saved.syncRecords); } catch {}
+    }
     state.profile = readProfile(saved.profile, nativeImage.createFromDataURL);
     state.theme = saved.theme === 'dark' ? 'dark' : 'light';
     state.motion = saved.motion !== false;
@@ -1180,9 +1206,38 @@ async function createWindow() {
     state.preferredProvider = typeof saved.preferredProvider === 'string' ? saved.preferredProvider.slice(0, 100) : '';
     state.favorites = (saved.favorites || []).flatMap(m => { try { return [cleanMovie(m)]; } catch { return []; } });
     state.history = (saved.history || []).flatMap(m => { try { return [{ ...cleanMovie(m), openedAt: String(m.openedAt || ''), watchedSeconds: Math.max(0, Math.min(1e8, Number(m.watchedSeconds) || 0)), lastWatchedAt: String(m.lastWatchedAt || ''), watchedDuration: Number(m.watchedDuration) > 600 && Number(m.watchedDuration) < 200000 ? Number(m.watchedDuration) : undefined, watchedRanges: (Array.isArray(m.watchedRanges) ? m.watchedRanges : []).filter(r => Array.isArray(r) && r.length === 2 && r.every(Number.isFinite) && r[0] >= 0 && r[1] > r[0] && r[1] < 200000).slice(-300), completed: m.completed === true }]; } catch { return []; } }).slice(0, 80);
+    for (const item of state.history) {
+      const position = saved.history.find(movie => Number(movie.id) === item.id)?.resumePosition;
+      if (Number.isFinite(position) && position >= 0 && position <= 200000) item.resumePosition = position;
+    }
     state.releases = (saved.releases || []).flatMap(m => { try { return [{ ...cleanMovie(m), addedAt: String(m.addedAt || ''), available: typeof m.available === 'boolean' ? m.available : null, checkedAt: String(m.checkedAt || ''), availableAt: String(m.availableAt || ''), unread: m.unread === true, noticeDismissed: m.noticeDismissed === true }]; } catch { return []; } }).slice(0, 50);
     state.sites = (saved.sites || []).flatMap(s => { try { return [{ id: String(s.id), name: String(s.name).slice(0, 50), url: webUrl(s.url) }]; } catch { return []; } }).slice(0, 20);
   } catch {}
+  const syncFile = path.join(app.getPath('userData'), 'lan-sync');
+  lanSync = createLanSync({
+    readConfig: async () => {
+      try { return JSON.parse(safeStorage.decryptString(await fs.readFile(syncFile))); } catch { return null; }
+    },
+    writeConfig: async value => {
+      if (value === null) { await fs.rm(syncFile, { force: true }); return; }
+      if (!safeStorage.isEncryptionAvailable()) throw new Error('Безопасное хранилище недоступно.');
+      await fs.writeFile(syncFile + '.tmp', safeStorage.encryptString(JSON.stringify(value)));
+      await fs.rename(syncFile + '.tmp', syncFile);
+    },
+    exchange: async incoming => {
+      const current = librarySync.observe(syncRecords || {}, state, syncWriter);
+      const merged = librarySync.merge(current, incoming);
+      const next = librarySync.apply(merged, state);
+      if (JSON.stringify(syncRecords) !== JSON.stringify(merged)) {
+        Object.assign(state, next);
+        syncRecords = merged;
+        await save();
+        emit();
+      }
+      return syncRecords || current;
+    },
+  });
+  await lanSync.restore().catch(() => {});
   await community.load().catch(() => {});
   try {
     const cache = JSON.parse(await fs.readFile(path.join(app.getPath('userData'), 'restrictions.json'), 'utf8'));
@@ -1299,5 +1354,5 @@ else {
   });
   app.whenReady().then(async () => { registerHandlers(); await createWindow(); });
   app.on('window-all-closed', () => app.quit());
-  app.on('before-quit', event => { clearInterval(playbackTimer); clearInterval(releasesTimer); clearInterval(communityTimer); appUpdates?.dispose(); community?.close(); gistCommunity?.cancel(); if (writeQueue) { event.preventDefault(); const pending = save(); writeQueue = null; Promise.allSettled([pending, languageWrite, appearanceStore?.flush()]).then(() => app.quit()); } });
+  app.on('before-quit', event => { clearInterval(playbackTimer); clearInterval(releasesTimer); clearInterval(communityTimer); appUpdates?.dispose(); lanSync?.stop(); community?.close(); gistCommunity?.cancel(); if (writeQueue) { event.preventDefault(); const pending = save(); writeQueue = null; Promise.allSettled([pending, languageWrite, appearanceStore?.flush()]).then(() => app.quit()); } });
 }

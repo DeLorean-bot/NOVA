@@ -1,0 +1,81 @@
+plugins {
+    id 'com.android.application' version '8.9.2'
+    id 'org.jetbrains.kotlin.android' version '2.1.21'
+}
+
+def releaseKeystore = providers.environmentVariable('NOVA_ANDROID_KEYSTORE').orNull
+def releaseStorePassword = providers.environmentVariable('NOVA_ANDROID_STORE_PASSWORD').orNull
+def releaseAlias = providers.environmentVariable('NOVA_ANDROID_KEY_ALIAS').orNull
+def releaseKeyPassword = providers.environmentVariable('NOVA_ANDROID_KEY_PASSWORD').orNull
+def canSignRelease = releaseKeystore && releaseStorePassword && releaseAlias && releaseKeyPassword
+
+android {
+    namespace 'app.nova.mobile'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'app.nova.mobile'
+        minSdk 26
+        targetSdk 34
+        versionCode 8
+        versionName '0.1.7'
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    if (canSignRelease) {
+        signingConfigs {
+            release {
+                storeFile file(releaseKeystore)
+                storePassword releaseStorePassword
+                keyAlias releaseAlias
+                keyPassword releaseKeyPassword
+            }
+        }
+        buildTypes.release.signingConfig = signingConfigs.release
+    }
+    sourceSets.main.assets.srcDir layout.buildDirectory.dir('web')
+    sourceSets.main.assets.srcDir layout.buildDirectory.dir('playerRules')
+    sourceSets.main.assets.srcDir layout.buildDirectory.dir('novaLicenses')
+    sourceSets.main.res.srcDir layout.buildDirectory.dir('novaResources')
+}
+
+kotlin { jvmToolchain(17) }
+
+dependencies {
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.json:json:20250107'
+}
+
+def desktopRoot = rootProject.projectDir.parentFile
+def webBuild = tasks.register('buildMobileWeb', Exec) {
+    workingDir desktopRoot
+    def npm = System.getProperty('os.name').toLowerCase().contains('windows') ? 'npm.cmd' : 'npm'
+    commandLine npm, 'exec', '--offline', '--', 'vite', 'build', '--config', 'android/web/vite.config.ts'
+    inputs.dir new File(rootProject.projectDir, 'web')
+    inputs.dir new File(desktopRoot, 'src')
+    inputs.file new File(desktopRoot, 'electron/core.cjs')
+    inputs.file new File(desktopRoot, 'electron/library-source.cjs')
+    inputs.file new File(desktopRoot, 'electron/plot-lookup.cjs')
+    inputs.file new File(desktopRoot, 'electron/library-sync.cjs')
+    inputs.file new File(desktopRoot, 'electron/locales/en.json')
+    inputs.file new File(desktopRoot, 'package-lock.json')
+    outputs.dir layout.buildDirectory.dir('web')
+}
+def icon = tasks.register('copyLauncherIcon', Copy) {
+    from new File(desktopRoot, 'build/icon.png')
+    into layout.buildDirectory.dir('novaResources/drawable-nodpi')
+    rename { 'nova_icon.png' }
+}
+def playerRules = tasks.register('copyPlayerRules', Copy) {
+    from new File(desktopRoot, 'filters/kadr.txt')
+    into layout.buildDirectory.dir('playerRules')
+    rename { 'player-ad-rules.txt' }
+}
+def mobileLicenses = tasks.register('copyMobileLicenses', Copy) {
+    from new File(desktopRoot, 'licenses/jsQR-Apache-2.0.txt')
+    into layout.buildDirectory.dir('novaLicenses/licenses')
+}
+tasks.named('preBuild').configure { dependsOn webBuild, icon, playerRules, mobileLicenses }

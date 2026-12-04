@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nova_update_channel">NOVA updates</string>
+    <string name="nova_update_ready">NOVA %1$s is ready to install</string>
+    <string name="nova_update_open">Open NOVA to install the update</string>
+</resources>

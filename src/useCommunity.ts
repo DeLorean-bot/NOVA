@@ -2,25 +2,29 @@ import { useEffect, useState } from 'react'
 import type { CommunityTitle } from './types'
 
 export function useCommunity(active: boolean, pending: boolean) {
-  const [titles, setTitles] = useState<CommunityTitle[] | null>(null)
+  const [titles, setTitles] = useState<CommunityTitle[]>([])
+  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
   const [refresh, setRefresh] = useState(0)
   useEffect(() => {
     if (!active || !window.kadr) return
     let alive = true, busy = false
-    const load = async () => {
+    const load = async (showLoading = false) => {
       if (busy) return
       busy = true
+      if (showLoading) setStatus('loading')
       try {
         const result = await window.kadr!.communityTop()
-        if (alive) setTitles(result)
-      } catch {}
+        if (alive) { setTitles(result); setStatus('ready') }
+      } catch {
+        if (alive) setStatus('error')
+      }
       finally { busy = false }
     }
-    void load()
+    void load(true)
     const reconnect = () => { void load() }
     window.addEventListener('online', reconnect)
     const timer = setInterval(reconnect, 120_000)
     return () => { alive = false; clearInterval(timer); window.removeEventListener('online', reconnect) }
   }, [active, pending, refresh])
-  return { titles: titles ?? [], ready: titles !== null, refresh: () => setRefresh(value => value + 1) }
+  return { titles, status, refresh: () => setRefresh(value => value + 1) }
 }

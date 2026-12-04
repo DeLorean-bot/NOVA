@@ -92,8 +92,7 @@ function createCommunity({ origin, storage, scores, fetch, publish = () => {} })
         } else if (saved.consent === false) preferences.consent = false;
         preferences.invited = saved.invited === true;
       }
-      if (preferences.consent) await this.changed();
-      else schedule();
+      schedule();
     },
     async configure(discovered) {
       if (closed || origin) return;

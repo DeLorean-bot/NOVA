@@ -3,7 +3,7 @@ import { Select } from './Select'
 import { announceMenu } from './menu-layer'
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { createPortal } from 'react-dom'
-import { ArrowDown, Bell, Clock3, User, X, ChevronDown, ChevronRight, Moon, Palette, Search, Settings, Sun } from './icons'
+import { ArrowDown, Bell, Clock3, User, X, ChevronDown, ChevronRight, Moon, Palette, Search, Settings, Sun, ThumbUp } from './icons'
 import { SelectionHighlight } from './SelectionHighlight'
 import { PRIMARY_SECTIONS, type NavigationGroup, type Section } from './navigation-model'
 import type { AppState, Movie } from './types'
@@ -15,7 +15,8 @@ import monogram from './assets/nova-mark.png'
 import { useNativeMenu } from './useNativeMenu'
 import type { NativeMenuItem } from './types'
 
-export function AppNavigation({ state, group, instant, navigate, search, settings, updateTitle, openUpdates, taste, theme, details, readNotices, editProfile, history, dismissNotices, pageKey, activateTab }: {
+export function AppNavigation({ state, group, instant, navigate, search, settings, support, updateTitle, openUpdates, taste, theme, details, readNotices, editProfile, history, dismissNotices, pageKey, activateTab }: {
+  support: () => void
   activateTab: (id:string)=>void; pageKey: string; dismissNotices: (ids: number[]) => void; state: AppState; group: NavigationGroup | null; instant: boolean
   navigate: (group: NavigationGroup, instant: boolean) => void
   search: () => void; settings: () => void; taste: () => void; theme: (origin: ThemeOrigin) => void; editProfile: () => void; history: () => void
@@ -45,7 +46,7 @@ export function AppNavigation({ state, group, instant, navigate, search, setting
   const action = (fn: () => void) => { setOpen(null); fn() }
   const openNotice = (movie: Movie) => action(() => { readNotices(movie.id); details(movie) })
   const nativeItems: NativeMenuItem[] = menu === 'profile'
-    ? [{value:'profile',label:t("Мой профиль"),icon:'User'}, {value:'history',label:t("История просмотров"),icon:'Clock3'}, {value:'taste',label:t("Мои оценки"),icon:'Palette'}, {value:'settings',label:t("Настройки"),icon:'Settings'}]
+    ? [{value:'profile',label:t("Мой профиль"),icon:'User'}, {value:'history',label:t("История просмотров"),icon:'Clock3'}, {value:'taste',label:t("Мои оценки"),icon:'Palette'}, {value:'settings',label:t("Настройки"),icon:'Settings'}, {value:'support',label:t("Поддержать автора"),icon:'ThumbUp'}]
     : notifications.map(movie => ({
       value: `notice:${movie.id}`, label: movie.title, secondary: t("Можно смотреть"),
       time: notificationTime(movie.availableAt || movie.addedAt), unread: movie.unread,
@@ -56,6 +57,7 @@ export function AppNavigation({ state, group, instant, navigate, search, setting
     else if (value === 'history') action(history)
     else if (value === 'taste') action(taste)
     else if (value === 'settings') action(settings)
+    else if (value === 'support') action(support)
     else if (value === 'clear') dismissNotices(notifications.map(movie => movie.id))
     else {
       const movie = notifications.find(item => value === `notice:${item.id}` || value === `remove:${item.id}`)
@@ -134,6 +136,7 @@ export function AppNavigation({ state, group, instant, navigate, search, setting
         <button role="menuitem" onClick={() => action(history)}><Clock3 size={18}/><span>{t("История просмотров")}</span></button>
         <button role="menuitem" onClick={() => action(taste)}><Palette size={18}/><span>{t("Мои оценки")}</span></button>
         <button role="menuitem" onClick={() => action(settings)}><Settings size={18}/><span>{t("Настройки")}</span></button>
+        <button role="menuitem" onClick={() => action(support)}><ThumbUp size={18}/><span>{t("Поддержать автора")}</span></button>
       </> : <>
         <div className="header-menu-title">
           <strong>{t("Уведомления")}</strong>

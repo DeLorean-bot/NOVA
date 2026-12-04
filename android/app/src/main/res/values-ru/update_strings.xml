@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nova_update_channel">Обновления NOVA</string>
+    <string name="nova_update_ready">NOVA %1$s готова к установке</string>
+    <string name="nova_update_open">Откройте NOVA, чтобы установить обновление</string>
+</resources>

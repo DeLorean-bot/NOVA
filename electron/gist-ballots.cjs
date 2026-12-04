@@ -54,7 +54,7 @@ async function* listComments(fetch, token) {
   let page = 1;
   do {
     const response = await gistRequest(fetch, `${apiURL}?per_page=100&page=${page}`, token);
-    if (!response.ok) throw new Error(`Could not read Gist comments (${response.status})`);
+    if (!response.ok) throw Object.assign(new Error(`Could not read Gist comments (${response.status})`), { status: response.status });
     const comments = await response.json();
     if (!Array.isArray(comments)) throw new Error('Invalid Gist response');
     yield* comments;

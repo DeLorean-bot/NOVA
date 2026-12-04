@@ -47,8 +47,8 @@ test('Gist sharing only writes encrypted scores, uses one comment, and deletes i
         return Response.json({ version: 1, ratings: [{ id: 81373, count: 3, average: 8 }] });
       }
       assert.ok(url.startsWith(base));
-      if (method === 'GET') return Response.json(remote);
       assert.equal(options.headers.Authorization, `Bearer ${token}`);
+      if (method === 'GET') return Response.json(remote);
       if (method === 'DELETE') {
         remote.shift();
         return new Response(null, { status: 204 });
@@ -73,6 +73,23 @@ test('Gist sharing only writes encrypted scores, uses one comment, and deletes i
   assert.equal(remote.length, 0);
   const top = await github.request('https://gist.github.com/v1/top', {});
   assert.deepEqual(await top.json(), { ratings: [{ id: 81373, count: 3, average: 8 }] });
+});
+
+test('a revoked GitHub token detected while listing Gist comments keeps the account for reconnecting', async () => {
+  let saved = { account: 42, token: 'test-token' };
+  const github = createGistCommunity({
+    clientId: 'test', publicKey, publish() {},
+    storage: { read: async () => saved, write: async value => { saved = value; } },
+    fetch: async (_url, options) => {
+      assert.equal(options.method, undefined);
+      assert.equal(options.headers.Authorization, 'Bearer test-token');
+      return new Response(null, { status: 401 });
+    },
+  });
+  await github.load();
+  await assert.rejects(github.request('https://gist.github.com/v1/my-votes', { method: 'PUT', body: JSON.stringify({ scores }) }), /401/);
+  assert.deepEqual(saved, { account: 42, token: '' });
+  assert.equal(github.state.signedIn, false);
 });
 
 test('device sign-in publishes only the user code and saves the token on approval', async () => {

@@ -4,11 +4,15 @@
 
 [Project](../README.md) · [Releases](https://github.com/DeLorean-bot/NOVA/releases) · [По-русски](#поддержать-nova)
 
-You can support NOVA with a crypto donation. Select the asset and network shown in the same row, then copy the linked address into your wallet.
+You can support NOVA by [card or SBP through CloudTips](https://pay.cloudtips.ru/p/07bbd5f2) or [donate via Crypto Bot](https://t.me/send?start=IVSeNofaAg0e). For a direct crypto donation, choose the asset and network below and copy the wallet address.
 
 ## Поддержать NOVA
 
 Выберите валюту и сеть из одной строки таблицы, затем скопируйте адрес по ссылке. Сумму можно указать любую. [О проекте](../README.ru.md)
+
+[Картой или через СБП в CloudTips](https://pay.cloudtips.ru/p/07bbd5f2) · [Многоразовый счёт в Crypto Bot](https://t.me/send?start=IVSeNofaAg0e)
+
+[![Crypto Bot QR](crypto-bot-qr.png)](https://t.me/send?start=IVSeNofaAg0e)
 
 ## Networks and addresses · Сети и адреса
 

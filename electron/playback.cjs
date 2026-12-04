@@ -58,7 +58,8 @@ function watchProgress(item, previous, current, elapsed, now = Date.now()) {
   }
   // Replaying one scene never creates fake completion. Seeking does not add coverage.
   const coverage = merged.reduce((seconds,[start,end]) => seconds + end-start,0);
-  return { ...item, ...progress, watchedRanges: merged.slice(-300), watchedDuration: duration, completed: coverage >= duration * .85 };
+  return { ...item, ...progress, resumePosition: current.time, watchedRanges: merged.slice(-300),
+    watchedDuration: duration, completed: item.completed === true || coverage >= duration * .85 };
 }
 function seriesEpisodeEnded(item, facts) {
   return item?.type === 'series' && facts?.ended === true && facts.duration > 600 && item.watchedSeconds >= 120;

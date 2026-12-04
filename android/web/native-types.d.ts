@@ -1,0 +1,17 @@
+declare module '*.cjs' {
+  export function observe(records: import('./sync-types').SyncRecords, library: import('./sync-types').SyncLibrary, writer: string): import('./sync-types').SyncRecords
+  export function merge(local: import('./sync-types').SyncRecords, remote: import('./sync-types').SyncRecords): import('./sync-types').SyncRecords
+  export function apply(records: import('./sync-types').SyncRecords, library: import('./sync-types').SyncLibrary): import('./sync-types').SyncLibrary
+  export function normalizeMovie(value: unknown): import('../../src/types').Movie
+  export function metadataPage(value: unknown, page: number): {
+    movies: (import('../../src/types').Movie & { tmdbId?: string })[]; nextPage: number | null
+  }
+  export function externalTitle(query: string): { imdb?: string; tmdb?: string; type?: 'film' | 'series' } | null
+  export function plotWords(query: string): string[]
+  export function findPlotMovies(
+    query: string,
+    json: (url: string) => Promise<unknown>,
+    findMovie: (candidate: { id?: number; imdb?: string; tmdb?: string; title?: string; year?: number; type?: 'film' | 'series' }) => Promise<import('../../src/types').Movie | undefined>,
+    report?: (phase: import('../../src/types').SearchPhase) => void,
+  ): Promise<import('../../src/types').Movie[]>
+}

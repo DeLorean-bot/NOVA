@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="nova_background">#101014</color>
+    <style name="NovaTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/nova_background</item>
+        <item name="android:statusBarColor">@color/nova_background</item>
+        <item name="android:navigationBarColor">@color/nova_background</item>
+        <item name="android:colorAccent">#A5A9B6</item>
+        <item name="android:textColorHighlight">#41444E</item>
+    </style>
+</resources>

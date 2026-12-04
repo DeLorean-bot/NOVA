@@ -21,6 +21,7 @@ import { getContent, isExternalTitleQuery, mergeSearchResults } from './search'
 import { recommendations } from './recommendations'
 import { useRecommendations } from './useRecommendations'
 import { allowedSuggestion, EMPTY_TASTE } from './taste'
+import { SupportDialog } from './SupportDialog'
 import { SearchDialog } from './SearchDialog'
 import { SearchProgress } from './SearchProgress'
 import { UpcomingPage } from './UpcomingPage'
@@ -77,6 +78,7 @@ export default function App() {
   const [more, setMore] = useState({ films: true, series: true })
   const [loading, setLoading] = useState({ films: false, series: false })
   const [errors, setErrors] = useState({ films: '', series: '' })
+  const [supportOpen, setSupportOpen] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
   useEffect(()=>{ if(!searchOpen)return; const id='search-overlay';window.dispatchEvent(new CustomEvent('kadr:select-open',{detail:{id,open:true,nativeSafe:false}}));return()=>{window.dispatchEvent(new CustomEvent('kadr:select-open',{detail:{id,open:false}}))} },[searchOpen])
   const [searchDraft, setSearchDraft] = useState('')
@@ -194,6 +196,7 @@ export default function App() {
     void loadPage('series', 1)
     const stopFeedback=api.onFeedback(feedback => setNotification({ id: ++nextNotification.current, feedback }))
     const stopFocus = api.onFocusSearch(() => {
+      if (document.querySelector('dialog.support-dialog[open]')) return
       const address = document.querySelector<HTMLInputElement>('.browser-address')
       if (address) { address.focus(); address.select() }
       else { setSearchDraft(queryRef.current); setSearchOpen(true) }
@@ -255,7 +258,7 @@ export default function App() {
   const parkedPlayer = state.active === null ? state.tabs.find(tab => tab.kind === 'player') : undefined
   const picks = useRecommendations(state.history, state.favorites, profileReady && !remote && section === 'home' && !query.trim(),state.taste)
   const pageActive = Boolean(detail || companion || settingsOpen || tasteOpen || profileOpen)
-  const overlay = pageActive || searchOpen
+  const overlay = pageActive || searchOpen || supportOpen
   useEffect(() => { let current = true; api?.conceal(overlay || unsafeMenu).then(image => { if (current) setRemoteStill(image) }).catch(() => {}); return () => { current = false } }, [overlay, unsafeMenu])
   useEffect(() => { const opened = new Map<string,boolean>(); const listener = (event: Event) => { const d = (event as CustomEvent).detail; if (d.open) opened.set(d.id,d.nativeSafe===true); else opened.delete(d.id); setSelectOpen(opened.size>0); setUnsafeMenu([...opened.values()].some(safe=>!safe)) }; window.addEventListener('kadr:select-open',listener); return ()=>window.removeEventListener('kadr:select-open',listener) }, [])
   useEffect(() => {
@@ -279,13 +282,14 @@ export default function App() {
   }, [remote?.id, pageActive])
   useEffect(() => {
     const keys = (e: KeyboardEvent) => {
+      if (supportOpen) return
       if (e.ctrlKey && e.key.toLowerCase() === 'l') { e.preventDefault(); const address = document.querySelector<HTMLInputElement>('.browser-address'); if (address) { address.focus(); address.select() } else { setSearchDraft(query); setSearchOpen(true) } }
       if (e.key === 'Escape' && !e.defaultPrevented && !selectOpen && !document.querySelector('dialog[open]')) { e.preventDefault(); closePage() }
       if (e.altKey && ['ArrowLeft','ArrowRight'].includes(e.key) && !document.querySelector('dialog[open]')) { e.preventDefault(); if (e.key === 'ArrowLeft' && pageActive) closePage(); else { (e.key === 'ArrowLeft' ? back : forward)(); if (state.active) void api?.home() } }
       if(remote?.kind==='player'&&!overlay&&!selectOpen&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&(e.code==='KeyF'||e.key.toLowerCase()==='f')&&!(e.target instanceof HTMLElement&&e.target.closest('input,textarea,[contenteditable="true"]'))) { e.preventDefault(); if(!e.repeat)api?.window('fullscreen') }
     }
     window.addEventListener('keydown', keys); return () => window.removeEventListener('keydown', keys)
-  }, [remote?.kind,overlay,selectOpen,detail,companion,settingsOpen,tasteOpen,profileOpen,back,forward,state.active,query])
+  }, [supportOpen,remote?.kind,overlay,selectOpen,detail,companion,settingsOpen,tasteOpen,profileOpen,back,forward,state.active,query])
 
   const go = (next: Section, instant = false) => {
     clearPages(); setNavigationInstant(instant); setSection(next)
@@ -471,7 +475,7 @@ export default function App() {
       open={(id,title)=>showDetails(findMovie(id, 'film', title))}>
       {related.length > 0 && <section><h2>{t('Похожие фильмы и сериалы')}</h2><MovieGrid movies={related} favorites={favoriteIds} favorite={toggleFavorite} detail={showDetails}/></section>}
     </WatchExtras>
-  </PageFrame> : detail ? <PageFrame title={detail.title} parent={tasteOpen ? t("Мои оценки") : t(names[section])} back={()=>setDetail(null)}><Suspense fallback={<p role="status">{t("Загружаем описание…")}</p>}><MovieDetails key={detail.id} initial={detail} saved={favoriteIds.has(detail.id)} followed={state.releases.some(m=>m.id===detail.id)} busy={watching!==null} close={()=>setDetail(null)} watch={requestWatch} favorite={toggleFavorite} follow={m=>perform(()=>api!.followRelease(m))} notify={notify} taste={state.taste} rate={(m,a)=>perform(()=>api!.rateMovie(m,a))} shareConfigured={Boolean(state.community?.configured)} sharePending={Boolean(state.community?.pending)}/></Suspense></PageFrame>
+  </PageFrame> : detail ? <PageFrame title={detail.title} parent={tasteOpen ? t("Мои оценки") : t(names[section])} back={()=>setDetail(null)}><Suspense fallback={<p role="status">{t("Загружаем описание…")}</p>}><MovieDetails key={detail.id} initial={detail} progress={state.history.find(movie => movie.id === detail.id)} saved={favoriteIds.has(detail.id)} followed={state.releases.some(m=>m.id===detail.id)} busy={watching!==null} close={()=>setDetail(null)} watch={requestWatch} favorite={toggleFavorite} follow={m=>perform(()=>api!.followRelease(m))} notify={notify} taste={state.taste} rate={(m,a)=>perform(()=>api!.rateMovie(m,a))} shareConfigured={Boolean(state.community?.configured)} sharePending={Boolean(state.community?.pending)}/></Suspense></PageFrame>
     : tasteOpen ? <PageFrame title={t("Мои оценки")} parent={t('Моя NOVA')} back={backPanel}><Suspense fallback={<p role="status">{t("Загружаем оценки…")}</p>}><TasteDialog taste={state.taste} scores={state.scores} scoreTitle={(id,value)=>api!.scoreTitle(id,value)} detail={setDetail} rate={(m,a)=>api!.rateMovie(m,a)} clearGenre={g=>api!.tasteGenres(state.taste.genres,state.taste.blockedGenres.filter(genre=>genre!==g))}/></Suspense></PageFrame>
     : settingsOpen ? <PageFrame title={t("Настройки")} parent={t('Моя NOVA')} back={backPanel}><Suspense fallback={<p role="status">{t("Открываем настройки…")}</p>}><SettingsDialog state={state} update={update} updateFocus={updateFocus} communityFocus={communityFocus} changeCommunity={async value => {
       const enabled = await api!.setCommunityConsent(value)
@@ -488,7 +492,7 @@ export default function App() {
     <div className="app-backdrop" inert={!startupDone}>
     <div className="reference-backdrop" aria-hidden="true"/>
     <div className="window-bar global-caption" aria-hidden="true"/>
-    <AppNavigation state={state} group={panel||remote?null:group} pageKey={`${panel||''}:${detail?.id||''}:${section}:${remote?.id||''}`} instant={navigationInstant} navigate={goGroup} search={openSearch} settings={openSettings} updateTitle={updateTitle ?? undefined} openUpdates={openUpdates} taste={openTaste} editProfile={openProfile} history={()=>go('history')} theme={origin=>toggleTheme(origin, !remote || pageActive)} details={showDetails} readNotices={id=>perform(()=>api!.readReleases(id))} dismissNotices={ids=>perform(()=>api!.dismissReleaseNotices(ids))} activateTab={activateTab}/>
+    <AppNavigation support={() => setSupportOpen(true)} state={state} group={panel||remote?null:group} pageKey={`${panel||''}:${detail?.id||''}:${section}:${remote?.id||''}`} instant={navigationInstant} navigate={goGroup} search={openSearch} settings={openSettings} updateTitle={updateTitle ?? undefined} openUpdates={openUpdates} taste={openTaste} editProfile={openProfile} history={()=>go('history')} theme={origin=>toggleTheme(origin, !remote || pageActive)} details={showDetails} readNotices={id=>perform(()=>api!.readReleases(id))} dismissNotices={ids=>perform(()=>api!.dismissReleaseNotices(ids))} activateTab={activateTab}/>
     {parkedPlayer && !overlay && <div className="player-preview">
       <button type="button" className="player-preview-resume"
         aria-label={t('Вернуться к просмотру «{0}»', parkedPlayer.title)} onClick={() => activateTab(parkedPlayer.id)}>
@@ -535,7 +539,9 @@ export default function App() {
           refresh={() => { picks.refresh(true, JSON.parse(exposure)); setHeroIndex(0) }}>
           {shelfMovies.length > 0 && <MovieGrid eager={!startupDone} movies={shelfMovies} favorites={favoriteIds} favorite={toggleFavorite} detail={showDetails}/>}
         </RecommendationShelf>}
-        {showHero && community.ready && <RecommendationShelf community description={t('По оценкам сообщества NOVA')}
+        {showHero && state.community?.configured && <RecommendationShelf community description={t('По оценкам сообщества NOVA')}
+          loading={community.status === 'loading'}
+          error={community.status === 'error' ? t('Не удалось загрузить рейтинг сообщества. Можно повторить.') : ''}
           empty={t(community.titles.length ? 'Нет фильмов и сериалов по вашим фильтрам.' : 'Для попадания в подборку нужно три оценки от разных зрителей.')}
           refresh={community.refresh}>
           {communityMovies.length > 0 && <MovieGrid movies={communityMovies} ratings={new Map(community.titles.map(item => [item.movie.id, item.rating]))}
@@ -592,6 +598,7 @@ export default function App() {
         action={availableUpdate.phase === 'downloading' ? { label: t('Подробнее'), run: async () => openUpdates() }
           : { label: t(availableUpdate.phase === 'ready' ? 'Установить' : 'Открыть релиз'), run: () => api!.applyUpdate() }}
         close={() => setDismissedUpdate(updateKey)}/>}
+    {supportOpen && <SupportDialog close={() => { setSupportOpen(false); document.querySelector<HTMLButtonElement>('.header-profile')?.focus({ preventScroll: true }) }} />}
     {startupDone && searchOpen && <SearchDialog query={searchDraft} change={setSearchDraft} movies={searchSuggestions} busy={indexing} phase={searchPhase} error={indexError} close={closeSearch} choose={chooseSearch} submit={search} allResults={format=>beginSearch(searchDraft,format)} />}
   </div>
 }

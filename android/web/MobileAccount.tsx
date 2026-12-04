@@ -1,0 +1,170 @@
+import { Bookmark, Camera, ChevronDown, ChevronRight, Clock3, Download, Link2, Pencil, Settings, Star, User } from 'lucide-react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { getLanguage, setLanguage, type LanguageMode } from '../../src/i18n'
+import logo from '../../src/assets/nova-mark.png'
+import { mobileCommand, subscribeMobileEvents } from './lan-sync'
+
+type Theme = 'system' | 'light' | 'dark'
+export type Account = { name: string; avatar: string; language: LanguageMode; theme: Theme; motion: boolean }
+export type AccountPage = 'profile' | 'settings' | 'history' | 'ratings'
+const defaultAccount: Account = { name: '', avatar: '', language: 'system', theme: 'system', motion: true }
+export const mobileText = (ru: string, en: string) => getLanguage() === 'en' ? en : ru
+const accountName = (account: Account) => account.name || mobileText('Моя NOVA', 'My NOVA')
+const avatarPattern = /^data:image\/png;base64,[A-Za-z0-9+/=]+$/
+const systemTheme = window.matchMedia('(prefers-color-scheme: dark)')
+
+export function readMobileAccount(): Account {
+  try {
+    const saved = JSON.parse(localStorage.getItem('nova.mobile.account') || '{}')
+    return {
+      name: typeof saved.name === 'string' ? saved.name.slice(0, 40) : '',
+      avatar: typeof saved.avatar === 'string' && saved.avatar.length <= 420000 && avatarPattern.test(saved.avatar) ? saved.avatar : '',
+      language: saved.language === 'en' || saved.language === 'ru' ? saved.language : 'system',
+      theme: saved.theme === 'light' || saved.theme === 'dark' ? saved.theme : 'system',
+      motion: saved.motion !== false,
+    }
+  } catch { return defaultAccount }
+}
+
+export function applyMobileAccount(account: Account) {
+  const resolvedLanguage = account.language === 'system' ? (/^en\b/i.test(navigator.language) ? 'en' : 'ru') : account.language
+  const resolvedTheme = account.theme === 'system' ? (systemTheme.matches ? 'dark' : 'light') : account.theme
+  setLanguage(resolvedLanguage)
+  document.documentElement.dataset.mobileTheme = resolvedTheme
+  document.documentElement.dataset.motion = account.motion ? 'on' : 'off'
+  mobileCommand('theme-' + account.theme)
+}
+
+export function useMobileAccount() {
+  const [account, setAccount] = useState(readMobileAccount)
+  useEffect(() => {
+    try { localStorage.setItem('nova.mobile.account', JSON.stringify(account)) } catch { /* Storage is unavailable. */ }
+    const update = () => applyMobileAccount(account)
+    update()
+    systemTheme.addEventListener('change', update)
+    return () => systemTheme.removeEventListener('change', update)
+  }, [account])
+  useEffect(() => subscribeMobileEvents(({ event, data }) => {
+    if (event === 'platform-ready') mobileCommand('theme-' + readMobileAccount().theme)
+    if (event !== 'profile-avatar' || !data || typeof data !== 'object') return
+    const avatar = (data as { value?: string }).value
+    if (typeof avatar === 'string' && avatar.length <= 420000 && avatarPattern.test(avatar)) {
+      setAccount(previous => ({ ...previous, avatar }))
+    }
+  }), [])
+  return { account, patchAccount: (changes: Partial<Account>) => setAccount(previous => ({ ...previous, ...changes })) }
+}
+
+function Avatar({ account }: { account: Account }) {
+  return <span className="mobile-avatar" data-custom={Boolean(account.avatar)}>
+    <img src={account.avatar || logo} alt=""/>
+  </span>
+}
+
+export function AccountMenu({ account, open }: { account: Account; open: (page: AccountPage) => void }) {
+  const details = useRef<HTMLDetailsElement>(null)
+  useEffect(() => {
+    const closeOutside = (event: PointerEvent) => {
+      if (details.current?.open && !details.current.contains(event.target as Node)) details.current.open = false
+    }
+    document.addEventListener('pointerdown', closeOutside)
+    return () => document.removeEventListener('pointerdown', closeOutside)
+  }, [])
+  const items = [
+    { page: 'profile', title: mobileText('Мой профиль', 'My profile'), icon: User },
+    { page: 'history', title: mobileText('История просмотров', 'Watch history'), icon: Clock3 },
+    { page: 'ratings', title: mobileText('Мои оценки', 'My ratings'), icon: Star },
+    { page: 'settings', title: mobileText('Настройки', 'Settings'), icon: Settings },
+  ] as const
+  return <details className="mobile-account" ref={details} onKeyDown={event => {
+    if (event.key === 'Escape' && event.currentTarget.open) {
+      event.currentTarget.open = false
+      event.currentTarget.querySelector('summary')?.focus()
+    }
+  }}>
+    <summary className="mobile-account-trigger" aria-label={mobileText('Меню профиля', 'Profile menu')}>
+      <Avatar account={account}/><span>{accountName(account)}</span><ChevronDown size={14} aria-hidden="true"/>
+    </summary>
+    <nav className="mobile-account-menu" aria-label={mobileText('Моя NOVA', 'My NOVA')}>
+      {items.map(({ page, title, icon: Icon }) => <button key={page} onClick={() => {
+        if (details.current) details.current.open = false
+        open(page)
+      }}><Icon size={18} aria-hidden="true"/>{title}</button>)}
+    </nav>
+  </details>
+}
+
+function AccountRow({ title, icon, onClick }: { title: string; icon: ReactNode; onClick: () => void }) {
+  return <button className="account-row" onClick={onClick}>{icon}<span>{title}</span><ChevronRight size={17} aria-hidden="true"/></button>
+}
+
+export function MobileProfile({ account, change, open }: {
+  account: Account; change: (data: Partial<Account>) => void; open: (page: AccountPage | 'library') => void
+}) {
+  const [name, setName] = useState<string>()
+  const [error, setError] = useState(false)
+  useEffect(() => subscribeMobileEvents(({ event }) => {
+    if (event === 'profile-avatar-error') setError(true)
+    if (event === 'profile-avatar') setError(false)
+  }), [])
+  return <section className="mobile-account-page" aria-label={mobileText('Мой профиль', 'My profile')}>
+    <div className="mobile-profile-card">
+      {account.avatar && <img className="mobile-profile-art" src={account.avatar} alt=""/>}
+      <button className="mobile-profile-photo" aria-label={mobileText('Изменить аватарку', 'Change avatar')}
+        onClick={() => { setError(false); mobileCommand('profile-pick-avatar') }}>
+        <Avatar account={account}/><span><Camera size={15} aria-hidden="true"/></span>
+      </button>
+      {name === undefined ? <div className="mobile-profile-name"><h1>{accountName(account)}</h1>
+        <button className="round" onClick={() => setName(account.name)} aria-label={mobileText('Изменить имя', 'Edit name')}><Pencil size={17}/></button>
+      </div> : <form className="mobile-profile-edit" onSubmit={event => {
+        event.preventDefault()
+        change({ name: name.replace(/\p{Cc}/gu, '').trim() })
+        setName(undefined)
+      }}>
+        <input aria-label={mobileText('Имя профиля', 'Profile name')} value={name} onChange={event => setName(event.target.value)} maxLength={40} autoFocus/>
+        <button className="primary">{mobileText('Сохранить', 'Save')}</button>
+        <button className="pill" type="button" onClick={() => setName(undefined)}>{mobileText('Отмена', 'Cancel')}</button>
+      </form>}
+    </div>
+    {error && <p role="alert">{mobileText('Не удалось открыть изображение.', 'Could not open the image.')}</p>}
+    <div className="account-rows">
+      <AccountRow title={mobileText('Моя коллекция', 'My collection')} icon={<Bookmark size={19}/>} onClick={() => open('library')}/>
+      <AccountRow title={mobileText('История просмотров', 'Watch history')} icon={<Clock3 size={19}/>} onClick={() => open('history')}/>
+      <AccountRow title={mobileText('Мои оценки', 'My ratings')} icon={<Star size={19}/>} onClick={() => open('ratings')}/>
+      <AccountRow title={mobileText('Настройки', 'Settings')} icon={<Settings size={19}/>} onClick={() => open('settings')}/>
+    </div>
+    {account.avatar && <button className="pill" onClick={() => change({ avatar: '' })}>{mobileText('Убрать аватарку', 'Remove avatar')}</button>}
+  </section>
+}
+
+export function MobileSettings({ account, change, openSync, openUpdates }: {
+  account: Account; change: (data: Partial<Account>) => void; openSync: () => void; openUpdates: () => void
+}) {
+  return <section className="mobile-account-page" aria-labelledby="mobile-settings-title">
+    <h1 id="mobile-settings-title">{mobileText('Настройки', 'Settings')}</h1>
+    <div className="account-rows">
+      <label className="account-setting">
+        <span>{mobileText('Язык интерфейса', 'Interface language')}</span>
+        <select value={account.language} onChange={event => change({ language: event.target.value as LanguageMode })}>
+          <option value="system">{mobileText('Как в системе', 'System default')}</option>
+          <option value="ru">Русский</option><option value="en">English</option>
+        </select>
+      </label>
+      <label className="account-setting">
+        <span>{mobileText('Тема', 'Theme')}</span>
+        <select value={account.theme} onChange={event => change({ theme: event.target.value as Theme })}>
+          <option value="system">{mobileText('Как в системе', 'System default')}</option>
+          <option value="light">{mobileText('Светлая', 'Light')}</option>
+          <option value="dark">{mobileText('Тёмная', 'Dark')}</option>
+        </select>
+      </label>
+      <div className="account-setting">
+        <span>{mobileText('Анимации интерфейса', 'Interface animations')}</span>
+        <button className="account-switch" role="switch" aria-label={mobileText('Анимации интерфейса', 'Interface animations')}
+          aria-checked={account.motion} onClick={() => change({ motion: !account.motion })}><span/></button>
+      </div>
+      <AccountRow title={mobileText('Синхронизация', 'Device sync')} icon={<Link2 size={19}/>} onClick={openSync}/>
+      <AccountRow title={mobileText('Обновления', 'Updates')} icon={<Download size={19}/>} onClick={openUpdates}/>
+    </div>
+  </section>
+}
