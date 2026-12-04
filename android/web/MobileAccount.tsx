@@ -143,21 +143,21 @@ export function MobileSettings({ account, change, openSync, openUpdates }: {
   return <section className="mobile-account-page" aria-labelledby="mobile-settings-title">
     <h1 id="mobile-settings-title">{mobileText('Настройки', 'Settings')}</h1>
     <div className="account-rows">
-      <label className="account-setting">
-        <span>{mobileText('Язык интерфейса', 'Interface language')}</span>
-        <select value={account.language} onChange={event => change({ language: event.target.value as LanguageMode })}>
+      <div className="account-setting">
+        <label htmlFor="mobile-account-language">{mobileText('Язык интерфейса', 'Interface language')}</label>
+        <select id="mobile-account-language" value={account.language} onChange={event => change({ language: event.target.value as LanguageMode })}>
           <option value="system">{mobileText('Как в системе', 'System default')}</option>
           <option value="ru">Русский</option><option value="en">English</option>
         </select>
-      </label>
-      <label className="account-setting">
-        <span>{mobileText('Тема', 'Theme')}</span>
-        <select value={account.theme} onChange={event => change({ theme: event.target.value as Theme })}>
+      </div>
+      <div className="account-setting">
+        <label htmlFor="mobile-account-theme">{mobileText('Тема', 'Theme')}</label>
+        <select id="mobile-account-theme" value={account.theme} onChange={event => change({ theme: event.target.value as Theme })}>
           <option value="system">{mobileText('Как в системе', 'System default')}</option>
           <option value="light">{mobileText('Светлая', 'Light')}</option>
           <option value="dark">{mobileText('Тёмная', 'Dark')}</option>
         </select>
-      </label>
+      </div>
       <div className="account-setting">
         <span>{mobileText('Анимации интерфейса', 'Interface animations')}</span>
         <button className="account-switch" role="switch" aria-label={mobileText('Анимации интерфейса', 'Interface animations')}
