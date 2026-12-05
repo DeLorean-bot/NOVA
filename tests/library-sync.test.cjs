@@ -2,7 +2,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const net = require('node:net');
 const { randomBytes } = require('node:crypto');
-const { observe, merge, apply } = require('../electron/library-sync.cjs');
+const { observe, merge, apply, collapsEpisodeUrl } = require('../electron/library-sync.cjs');
 const { createLanSync, encrypt, decrypt, privateIPv4 } = require('../electron/lan-sync.cjs');
 
 const pc = '0'.repeat(32);
@@ -32,6 +32,35 @@ test('watching from a fresh device keeps the position reported by the other devi
   assert.throws(() => merge(known, { 'position:1': { writer: phone, at: 4, value: { time: 999999 } } }));
   assert.equal(privateIPv4('192.168.10.2'), true);
   assert.equal(privateIPv4('8.8.8.8'), false);
+});
+
+test('series progress travels in both directions as a single episode and position', () => {
+  const series = { ...film(2), type: 'series' };
+  const opened = profile([], [series]);
+  const initial = observe({}, opened, pc, 1);
+  const desktop = observe(initial, profile([], [{ ...series, resumeEpisode: { season: 2, episode: 3 }, resumePosition: 375 }]), pc, 10);
+  const synced = apply(merge(initial, desktop), opened);
+  assert.deepEqual(synced.history[0].resumeEpisode, { season: 2, episode: 3 });
+  assert.equal(synced.history[0].resumePosition, 375);
+  assert.deepEqual(observe(desktop, synced, phone, 11), desktop);
+  const latest = observe(desktop, profile([], [{ ...synced.history[0], resumeEpisode: { season: 2, episode: 4 }, resumePosition: 12 }]), phone, 20);
+  const backOnDesktop = apply(merge(desktop, latest), synced);
+  assert.deepEqual(backOnDesktop.history[0].resumeEpisode, { season: 2, episode: 4 });
+  assert.equal(backOnDesktop.history[0].resumePosition, 12);
+  const deleted = observe(latest, profile(), pc, 21);
+  assert.deepEqual(apply(merge(latest, deleted), synced).history, []);
+  const legacy = { ...initial, 'position:2': { writer: pc, at: 6, value: { time: 375 } } };
+  assert.equal(apply(legacy, opened).history[0].resumePosition, undefined);
+});
+
+test('episode URLs include a position only for a valid episode on a supported provider', () => {
+  const episode = { season: 2, episode: 7 };
+  assert.equal(collapsEpisodeUrl('https://api.nextembed.ws/embed/movie/17?voice=4', episode, 342.8),
+    'https://api.nextembed.ws/embed/movie/17?voice=4&season=2&episode=7&time=342');
+  assert.equal(collapsEpisodeUrl('https://api.nextembed.ws/embed/movie/17?time=45', episode, 0),
+    'https://api.nextembed.ws/embed/movie/17?season=2&episode=7');
+  assert.equal(collapsEpisodeUrl('https://unrelated.test/embed/movie/17', episode, 342), undefined);
+  assert.equal(collapsEpisodeUrl('https://api.nextembed.ws/embed/movie/17', { season: 1, episode: 0 }, 342), undefined);
 });
 
 function request(port, packet) {

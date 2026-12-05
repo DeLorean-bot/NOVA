@@ -22,7 +22,7 @@ const adblock = require('./adblock.cjs');
 const { metadataEndpoint, metadataPage, catalogParams, filterCatalogPage, externalTitle } = require('./library-source.cjs');
 const { plotWords, findPlotMovies } = require('./plot-search.cjs');
 const { chromiumFetch } = require('./network.cjs');
-const { videoFacts, playedDelta, watchProgress, seriesEpisodeEnded } = require('./playback.cjs');
+const { videoFacts, restorePosition, playedDelta, watchProgress, seriesEpisodeEnded } = require('./playback.cjs');
 const { createPlaybackWarning } = require('./playback-warning.cjs');
 const { castQuery, castCredits } = require('./cast-credits.cjs');
 const { createUpcoming } = require('./upcoming.cjs');
@@ -398,18 +398,14 @@ async function pollPlayback() {
   pollingPlayback = true;
   try {
     const now = Date.now(), previous = tab.playback, revision = warningRevision;
-    const view = tab.view;
+    const view = tab.view, targetUrl = tab.targetUrl;
     const facts = await videoFacts(view.webContents);
-    if (tabs.get(tab.id) !== tab || tab.view !== view || active !== tab.id) return;
-    if (tab.resumePosition > 5 && facts?.duration > 600 && facts.ready >= 2 && facts.width) {
-      const position = tab.resumePosition;
-      tab.resumePosition = undefined;
-      const resume = `(() => {
-        const video = [...document.querySelectorAll('video')].find(v => v.videoWidth && v.duration > 600);
-        if (video && ${position} < video.duration - 5) video.currentTime = ${position};
-      })()`;
-      await Promise.allSettled(view.webContents.mainFrame.framesInSubtree.map(frame => frame.executeJavaScript(resume)));
-      return;
+    if (tabs.get(tab.id) !== tab || tab.view !== view || active !== tab.id || tab.targetUrl !== targetUrl) return;
+    if (tab.resume && (now > tab.resume.expires || facts?.played || facts?.time > 2)) tab.resume = undefined;
+    if (tab.resume && facts?.duration > 600 && facts.ready >= 2 && facts.width) {
+      const resume = tab.resume;
+      tab.resume = undefined;
+      if (await restorePosition(facts, resume)) return;
     }
     if (revision === warningRevision && !warningProbeTimer && !concealed) maybeShowPlaybackWarning(tab, facts);
     const elapsed = Math.min(10, (now - (tab.probedAt || now)) / 1000);
@@ -1035,9 +1031,19 @@ function registerHandlers() {
     const previous = [...tabs.values()].find(t => t.kind === 'player');
     if (previous) closeTab(previous.id);
     if (tabs.size >= 10) throw new Error('Открыто 10 вкладок. Закройте одну из них.');
-    const id = remoteTab({ title: movie.title, url: providers[0].url, kind: 'player', movie, providers });
     const old = state.history.find(m => m.id === movie.id);
-    if (movie.type === 'film' && !old?.completed && old?.resumePosition > 5) tabs.get(id).resumePosition = old.resumePosition;
+    let url = providers[0].url;
+    if (!old?.completed && old?.resumeEpisode && movie.type === 'series') {
+      const supported = providers.findIndex(provider => librarySync.collapsEpisodeUrl(provider.url, old.resumeEpisode));
+      if (supported >= 0) {
+        providers.unshift(providers.splice(supported, 1)[0]);
+        url = librarySync.collapsEpisodeUrl(providers[0].url, old.resumeEpisode, old.resumePosition);
+      }
+    }
+    const id = remoteTab({ title: movie.title, url, kind: 'player', movie, providers });
+    if (movie.type === 'film' && !old?.completed && old?.resumePosition > 5) {
+      tabs.get(id).resume = { time: old.resumePosition, expires: Date.now() + 12000 };
+    }
     state.history = [{ ...old, ...movie, watchedSeconds: old?.watchedSeconds || 0, openedAt: new Date().toISOString() }, ...state.history.filter(m => m.id !== movie.id)].slice(0, 80);
     emit();
     void save().catch(error => console.error('Could not save viewing history:', error.message));
@@ -1050,7 +1056,7 @@ function registerHandlers() {
     if (!Number.isInteger(translation) || translation < -1 || translation >= p.translations.length) throw new Error('Озвучка не найдена');
     clearWarningProbe(t);
     clearTimeout(t.recoveryTimer); t.recoveryAttempts = 0;
-    t.provider = provider; t.translation = translation; t.error = ''; t.playback = null; t.probedAt = 0;
+    t.provider = provider; t.translation = translation; t.error = ''; t.playback = null; t.probedAt = 0; t.resume = undefined;
     const url = translation === -1 ? p.url : p.translations[translation].url;
     t.targetUrl = url;
     t.hostUrl = providerHost(p);
@@ -1207,8 +1213,10 @@ async function createWindow() {
     state.favorites = (saved.favorites || []).flatMap(m => { try { return [cleanMovie(m)]; } catch { return []; } });
     state.history = (saved.history || []).flatMap(m => { try { return [{ ...cleanMovie(m), openedAt: String(m.openedAt || ''), watchedSeconds: Math.max(0, Math.min(1e8, Number(m.watchedSeconds) || 0)), lastWatchedAt: String(m.lastWatchedAt || ''), watchedDuration: Number(m.watchedDuration) > 600 && Number(m.watchedDuration) < 200000 ? Number(m.watchedDuration) : undefined, watchedRanges: (Array.isArray(m.watchedRanges) ? m.watchedRanges : []).filter(r => Array.isArray(r) && r.length === 2 && r.every(Number.isFinite) && r[0] >= 0 && r[1] > r[0] && r[1] < 200000).slice(-300), completed: m.completed === true }]; } catch { return []; } }).slice(0, 80);
     for (const item of state.history) {
-      const position = saved.history.find(movie => Number(movie.id) === item.id)?.resumePosition;
-      if (Number.isFinite(position) && position >= 0 && position <= 200000) item.resumePosition = position;
+      const savedItem = saved.history.find(movie => Number(movie.id) === item.id);
+      const position = savedItem?.resumePosition;
+      if (item.type === 'series') item.resumeEpisode = librarySync.episodeCoordinates(savedItem?.resumeEpisode);
+      if ((item.type === 'film' || item.resumeEpisode) && Number.isFinite(position) && position >= 0 && position <= 200000) item.resumePosition = position;
     }
     state.releases = (saved.releases || []).flatMap(m => { try { return [{ ...cleanMovie(m), addedAt: String(m.addedAt || ''), available: typeof m.available === 'boolean' ? m.available : null, checkedAt: String(m.checkedAt || ''), availableAt: String(m.availableAt || ''), unread: m.unread === true, noticeDismissed: m.noticeDismissed === true }]; } catch { return []; } }).slice(0, 50);
     state.sites = (saved.sites || []).flatMap(s => { try { return [{ id: String(s.id), name: String(s.name).slice(0, 50), url: webUrl(s.url) }]; } catch { return []; } }).slice(0, 20);

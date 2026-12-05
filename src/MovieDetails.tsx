@@ -15,7 +15,8 @@ function Tomato({ score }: { score?: number }) {
 }
 
 export default function MovieDetails({ initial, progress, saved, followed, busy, close, watch, favorite, follow, notify, taste, rate, shareConfigured, sharePending }: { initial: Movie; progress?: Movie; saved: boolean; followed: boolean; busy: boolean; close: () => void; watch: (m: Movie) => void; favorite: (m: Movie) => void; follow: (m: Movie) => void; notify: (s: string) => void; taste:import('./types').Taste;rate:(m:Movie,a:import('./types').FilmOpinion)=>void; shareConfigured: boolean; sharePending: boolean }) {
-  const watchLabel = progress?.completed ? 'Смотреть снова' : (progress?.resumePosition ?? 0) > 5 ? 'Продолжить' : 'Смотреть'
+  const episode = !progress?.completed && progress?.resumeEpisode
+  const watchLabel = progress?.completed ? 'Смотреть снова' : episode || (progress?.resumePosition ?? 0) > 5 ? 'Продолжить' : 'Смотреть'
   const dialog = useRef<HTMLElement>(null)
   const [movie, setMovie] = useState(initial)
   const [loading, setLoading] = useState(true)
@@ -77,6 +78,7 @@ export default function MovieDetails({ initial, progress, saved, followed, busy,
           <button className="quiet-button" onClick={trailer} disabled={trailerBusy}>{trailerBusy ? <RotateCw size={19} className="spin" /> : <Film size={20} />}{movie.trailer ? t("Трейлер") : t("Трейлеры на Кинопоиске")}</button>
           <button className={`icon-button detail-save ${saved ? 'saved' : ''}`} aria-label={saved ? t("Убрать из коллекции") : t("В коллекцию")} aria-pressed={saved} onClick={() => favorite(movie)}>{saved ? <Check size={21} /> : <Bookmark size={21} />}</button>
         </div>
+        {episode && <p className="detail-kicker">{t('Сезон {0} · Серия {1}', episode.season, episode.episode)}</p>}
         <OpinionButtons movie={movie} taste={taste} rate={rate}/>
         <section className="detail-synopsis" aria-label={t("Описание")}><h2>{movie.type === 'series' ? t('О сериале') : t('О фильме')}</h2><p>{movie.description || (loading ? t("Загружаем описание…") : t("Описание пока не добавлено в источник."))}</p></section>
         {(movie.directors || movie.actors || movie.country) && <dl className="detail-credits">{movie.directors && <><dt>{t("Режиссёр")}</dt><dd>{movie.directors}</dd></>}{movie.actors && <><dt>{t("В ролях")}</dt><dd>{movie.actors}</dd></>}{movie.country && <><dt>{t("Страна")}</dt><dd>{movie.country}</dd></>}</dl>}

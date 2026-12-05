@@ -2,6 +2,8 @@ declare module '*.cjs' {
   export function observe(records: import('./sync-types').SyncRecords, library: import('./sync-types').SyncLibrary, writer: string): import('./sync-types').SyncRecords
   export function merge(local: import('./sync-types').SyncRecords, remote: import('./sync-types').SyncRecords): import('./sync-types').SyncRecords
   export function apply(records: import('./sync-types').SyncRecords, library: import('./sync-types').SyncLibrary): import('./sync-types').SyncLibrary
+  export function episodeCoordinates(value: unknown): import('../../src/types').Movie['resumeEpisode']
+  export function collapsEpisodeUrl(url: string, episode: import('../../src/types').Movie['resumeEpisode'], time?: number): string | undefined
   export function normalizeMovie(value: unknown): import('../../src/types').Movie
   export function metadataPage(value: unknown, page: number): {
     movies: (import('../../src/types').Movie & { tmdbId?: string })[]; nextPage: number | null

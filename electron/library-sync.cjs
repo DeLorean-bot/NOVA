@@ -7,6 +7,22 @@ const safeTime = value => Number.isSafeInteger(value) && value >= 0 ? value : 0;
 const formatDate = value => typeof value === 'string' && Number.isFinite(Date.parse(value)) ? value : '';
 const brief = (value, limit) => typeof value === 'string' ? value.slice(0, limit) : '';
 const safeUrl = value => { try { return value ? webUrl(value) : ''; } catch { return ''; } };
+function episodeCoordinates(value) {
+  const { season, episode } = value || {};
+  if ([season, episode].every(number => Number.isSafeInteger(number) && number > 0 && number <= 10000)) return { season, episode };
+}
+function collapsEpisodeUrl(url, episode, time) {
+  try {
+    const link = new URL(url);
+    if (link.username || link.password || !['https://api.nextembed.ws', 'https://api.embf.net'].includes(link.origin) ||
+        !/^\/embed\/(?:movie|kp|imdb)\/[^/]+\/?$/.test(link.pathname) || !episodeCoordinates(episode)) return;
+    link.searchParams.set('season', episode.season);
+    link.searchParams.set('episode', episode.episode);
+    link.searchParams.delete('time');
+    if (Number.isFinite(time) && time > 5 && time <= MAX_POSITION) link.searchParams.set('time', Math.floor(time));
+    return link.href;
+  } catch {}
+}
 
 function movie(value) {
   const id = movieId(value?.id);
@@ -29,7 +45,8 @@ function normalize(key, value) {
   if (kind === 'position') {
     const time = value?.time;
     if (!Number.isFinite(time) || time < 0 || time > MAX_POSITION) throw new Error('Invalid playback position');
-    return { time: Math.floor(time) };
+    const episode = episodeCoordinates(value.episode);
+    return episode ? { time: Math.floor(time), episode } : { time: Math.floor(time) };
   }
   const result = movie(value?.movie);
   if (String(result.id) !== id) throw new Error('Mismatched movie');
@@ -55,7 +72,9 @@ function project({ favorites = [], history = [], scores = {}, taste = {} }) {
   for (const item of favorites) add('favorite:' + item.id, { movie: item });
   for (const item of history) {
     add('history:' + item.id, { ...item, movie: item });
-    if (Number.isFinite(item.resumePosition)) add('position:' + item.id, { time: item.resumePosition });
+    if (item.type === 'film' || episodeCoordinates(item.resumeEpisode)) {
+      if (Number.isFinite(item.resumePosition)) add('position:' + item.id, { time: item.resumePosition, episode: item.resumeEpisode });
+    }
   }
   for (const score of Object.values(scores)) if (score?.movie) add('score:' + score.movie.id, score);
   for (const kind of ['liked', 'disliked', 'hidden']) for (const item of taste[kind] || []) add('opinion:' + item.id, { movie: item, kind });
@@ -108,8 +127,10 @@ function apply(records, profile) {
     if (kind === 'favorite') favorites.push(item);
     if (kind === 'history') {
       const { movie: summary, ...progress } = value;
+      const position = records['position:' + id]?.value;
       history.push({ age: '', description: '', ...localHistory.get(Number(id)), ...summary, ...progress,
-        resumePosition: records['position:' + id]?.value?.time });
+        resumePosition: summary.type === 'film' || position?.episode ? position?.time : undefined,
+        resumeEpisode: summary.type === 'series' ? position?.episode : undefined });
     }
     if (kind === 'score') scores[id] = { movie: item, value: value.value };
     if (kind === 'opinion') taste[value.kind].push(item);
@@ -118,4 +139,4 @@ function apply(records, profile) {
   return { favorites, history, scores, taste };
 }
 
-module.exports = { observe, merge, apply };
+module.exports = { observe, merge, apply, episodeCoordinates, collapsEpisodeUrl };

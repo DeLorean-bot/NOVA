@@ -1,6 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { playedDelta, watchProgress, finalEpisodeCue, seriesEpisodeEnded } = require('../electron/playback.cjs');
+const { VIDEO_PROBE, videoFacts, restorePosition, playedDelta, watchProgress, finalEpisodeCue, seriesEpisodeEnded } = require('../electron/playback.cjs');
 const { releaseTransition } = require('../electron/releases.cjs');
 test('only elapsed feature playback counts; seeks, ads and paused video do not', () => {
   const video = { time: 10, duration: 3000, width: 1920, paused: false, ready: 4 };
@@ -16,6 +16,28 @@ test('manual series completion is only offered when a watched episode has ended'
   assert.equal(seriesEpisodeEnded(series, { ended: true, duration: 30 }), false);
   assert.equal(seriesEpisodeEnded({ ...series, watchedSeconds: 10 }, { ended: true, duration: 1800 }), false);
   assert.equal(seriesEpisodeEnded(series, { ended: true, duration: 1800 }), true);
+});
+test('switching episode starts a fresh playback sample and preserves the previous episode until playback', () => {
+  const episode = (number, time) => ({ time, duration: 1800, width: 1920, paused: false, ready: 4, episode: { season: 2, episode: number } });
+  const item = { type: 'series', resumeEpisode: { season: 2, episode: 3 }, resumePosition: 900 };
+  assert.equal(watchProgress(item, episode(3, 900), episode(4, 2), 4), item);
+  const updated = watchProgress(item, episode(4, 2), episode(4, 6), 4);
+  assert.deepEqual(updated.resumeEpisode, { season: 2, episode: 4 });
+  assert.equal(updated.resumePosition, 6);
+});
+
+test('startup restoration targets only the selected video frame and skips already playing video', async () => {
+  const seed = { id: 2, document: 99, source: 'https://media.test/video', time: 0, duration: 1800, width: 1920, height: 1080, ready: 4, cues: [] };
+  const seeks = [];
+  const frame = data => ({ executeJavaScript: async source => source === VIDEO_PROBE ? [data] : seeks.push(source) });
+  const mainFrame = { framesInSubtree: [frame({ ...seed, duration: 5 }), frame(seed)] };
+  const content = { isDestroyed: () => false, mainFrame };
+  await restorePosition(await videoFacts(content), { time: 240 });
+  assert.equal(seeks.length, 1);
+  assert.match(seeks[0], /probe.ids.get\(v\) === 2/);
+  const playing = { isDestroyed: () => false, mainFrame: { framesInSubtree: [frame({ ...seed, played: true })] } };
+  await restorePosition(await videoFacts(playing), { time: 240 });
+  assert.equal(seeks.length, 1);
 });
 test('only structured final-episode metadata marks the last episode', () => {
   assert.equal(finalEpisodeCue(['{"episode":{"final":true}}']), true);

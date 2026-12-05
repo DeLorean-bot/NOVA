@@ -1,7 +1,6 @@
 import { Bookmark, Camera, ChevronDown, ChevronRight, Clock3, Download, Link2, Pencil, Settings, Star, User } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { getLanguage, setLanguage, type LanguageMode } from '../../src/i18n'
-import logo from '../../src/assets/nova-mark.png'
 import { mobileCommand, subscribeMobileEvents } from './lan-sync'
 
 type Theme = 'system' | 'light' | 'dark'
@@ -9,7 +8,7 @@ export type Account = { name: string; avatar: string; language: LanguageMode; th
 export type AccountPage = 'profile' | 'settings' | 'history' | 'ratings'
 const defaultAccount: Account = { name: '', avatar: '', language: 'system', theme: 'system', motion: true }
 export const mobileText = (ru: string, en: string) => getLanguage() === 'en' ? en : ru
-const accountName = (account: Account) => account.name || mobileText('Моя NOVA', 'My NOVA')
+const accountName = (account: Account) => account.name || mobileText('Профиль', 'Profile')
 const avatarPattern = /^data:image\/png;base64,[A-Za-z0-9+/=]+$/
 const systemTheme = window.matchMedia('(prefers-color-scheme: dark)')
 
@@ -56,8 +55,8 @@ export function useMobileAccount() {
 }
 
 function Avatar({ account }: { account: Account }) {
-  return <span className="mobile-avatar" data-custom={Boolean(account.avatar)}>
-    <img src={account.avatar || logo} alt=""/>
+  return <span className="mobile-avatar" aria-hidden="true">
+    {account.avatar ? <img src={account.avatar} alt=""/> : <User/>}
   </span>
 }
 
@@ -85,7 +84,7 @@ export function AccountMenu({ account, open }: { account: Account; open: (page: 
     <summary className="mobile-account-trigger" aria-label={mobileText('Меню профиля', 'Profile menu')}>
       <Avatar account={account}/><span>{accountName(account)}</span><ChevronDown size={14} aria-hidden="true"/>
     </summary>
-    <nav className="mobile-account-menu" aria-label={mobileText('Моя NOVA', 'My NOVA')}>
+    <nav className="mobile-account-menu" aria-label={mobileText('Профиль', 'Profile')}>
       {items.map(({ page, title, icon: Icon }) => <button key={page} onClick={() => {
         if (details.current) details.current.open = false
         open(page)

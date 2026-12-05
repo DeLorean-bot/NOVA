@@ -4,7 +4,7 @@ import { Film } from './icons'
 import type { Movie } from './types'
 export function MoviePoster({movie,lazy=true,className,decorative=false}:{movie:Movie;lazy?:boolean;className?:string;decorative?:boolean}) {
  const small=`https://st.kp.yandex.net/images/film_iphone/iphone360_${movie.id}.jpg`,large=`https://st.kp.yandex.net/images/film_big/${movie.id}.jpg`
- const sources=[...new Set((movie.poster.includes('upload.wikimedia.org/')?[small,movie.poster,large]:[movie.poster,small,large]).filter(Boolean))]
+ const sources=[...new Set((movie.poster?.includes('upload.wikimedia.org/')?[small,movie.poster,large]:[movie.poster,small,large]).filter(Boolean))]
  const [index,setIndex]=useState(0)
  const [readySource,setReadySource]=useState('')
  const checked=useRef(new Set<string>()),active=useRef('');active.current=sources[index]||''

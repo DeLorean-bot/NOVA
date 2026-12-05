@@ -1,6 +1,13 @@
 // Read video facts in every frame, including cross-origin provider iframes.
 // Read only time and structured media cues, without fetching the stream.
-const VIDEO_PROBE = `(() => [...document.querySelectorAll('video')].map(v => ({
+const { episodeCoordinates } = require('./library-sync.cjs');
+
+const targets = new WeakMap();
+const VIDEO_PROBE = `(() => {
+const probe = window.__novaVideoProbe ??= { ids: new WeakMap(), next: 0, document: performance.timeOrigin };
+return [...document.querySelectorAll('video')].map(v => ({
+  id: probe.ids.get(v) ?? (probe.ids.set(v, ++probe.next), probe.next), document: probe.document, source: v.currentSrc,
+  episode: window.__novaPlaylistEpisode,
   width: v.videoWidth, height: v.videoHeight, time: v.currentTime,
   duration: Number.isFinite(v.duration) ? v.duration : null,
   paused: v.paused, ended: v.ended, seeking: v.seeking, played: v.played.length > 0,
@@ -14,20 +21,48 @@ const VIDEO_PROBE = `(() => [...document.querySelectorAll('video')].map(v => ({
   }).filter(Boolean).slice(0, 8),
   frames: v.getVideoPlaybackQuality?.().totalVideoFrames || 0,
   dropped: v.getVideoPlaybackQuality?.().droppedVideoFrames || 0
-})))()`;
+})); })()`;
 async function videoFacts(wc) {
   if (wc.isDestroyed()) return null;
-  const results = await Promise.allSettled(wc.mainFrame.framesInSubtree.map(frame =>
+  const frames = wc.mainFrame.framesInSubtree;
+  const results = await Promise.allSettled(frames.map(frame =>
     Promise.race([frame.executeJavaScript(VIDEO_PROBE), new Promise(resolve => { const timer = setTimeout(() => resolve([]), 1500); timer.unref(); })])));
-  const videos = results.flatMap(r => r.status === 'fulfilled' && Array.isArray(r.value) ? r.value : []);
+  const videos = results.flatMap((r, index) => r.status === 'fulfilled' && Array.isArray(r.value)
+    ? r.value.map(video => ({ ...video, frame: frames[index] })) : []);
   // Prefer a feature-length stream over a preroll. An unknown duration is
   // observable, but must not count as a watched film for recommendations.
   const video = videos.sort((a, b) => Number(b.duration > 600) - Number(a.duration > 600) || b.width * b.height - a.width * a.height)[0];
   if (!video) return null;
-  const { cues, ...facts } = video;
-  return { ...facts, finalEpisode: finalEpisodeCue(cues) };
+  const { cues, frame, id, document, episode, source, ...data } = video;
+  const facts = { ...data, episode: episodeCoordinates(episode) || episodeCue(cues), finalEpisode: finalEpisodeCue(cues) };
+  targets.set(facts, { frame, id, document, source });
+  return facts;
 }
 
+function episodeCue(cues) {
+  for (const cue of cues) {
+    try { const episode = episodeCoordinates(JSON.parse(cue)?.episode); if (episode) return episode; } catch {}
+  }
+}
+function sameEpisode(first, second) {
+  return first?.season === second?.season && first?.episode === second?.episode;
+}
+async function restorePosition(facts, resume) {
+  const target = targets.get(facts);
+  if (!target || !Number.isFinite(resume.time) || facts.played || facts.time > 2 || facts.seeking ||
+    !sameEpisode(resume.episode, facts.episode) || resume.time >= facts.duration - 5) return;
+  const { frame, id, document, source } = target;
+  return frame.executeJavaScript(`(() => {
+    const probe = window.__novaVideoProbe;
+    if (probe?.document !== ${document}) return false;
+    const video = [...window.document.querySelectorAll('video')].find(v => probe.ids.get(v) === ${id});
+    const time = ${resume.time};
+    if (!video || video.currentSrc !== ${JSON.stringify(source)} || video.played.length || video.seeking || video.currentTime > 2 || time >= video.duration - 5) return false;
+    if (![...Array(video.seekable.length).keys()].some(i => video.seekable.start(i) <= time && video.seekable.end(i) >= time)) return false;
+    video.currentTime = time;
+    return true;
+  })()`);
+}
 function finalEpisodeCue(cues) {
   return cues.some(cue => {
     if (typeof cue !== 'string' || cue.length > 4000) return false;
@@ -36,7 +71,10 @@ function finalEpisodeCue(cues) {
   });
 }
 function playedDelta(previous, current, elapsed) {
-  if (!previous || !current || (current.paused && !current.ended) || current.duration <= 600 || !current.width || current.ready < 2) return 0;
+  if (!previous || !current || current.seeking || previous.seeking || (current.paused && !current.ended) || current.duration <= 600 || !current.width || current.ready < 2 || !sameEpisode(previous.episode, current.episode)) return 0;
+  const previousTarget = targets.get(previous), currentTarget = targets.get(current);
+  if (previousTarget && currentTarget && (previousTarget.frame !== currentTarget.frame || previousTarget.document !== currentTarget.document ||
+    previousTarget.id !== currentTarget.id || previousTarget.source !== currentTarget.source)) return 0;
   const delta = current.time - previous.time;
   // Seeking, switching provider/episode and buffering never add fake hours.
   return delta > 0 && delta <= elapsed * 2.5 + 1 ? Math.min(delta, elapsed) : 0;
@@ -45,7 +83,11 @@ function watchProgress(item, previous, current, elapsed, now = Date.now()) {
   const delta = playedDelta(previous, current, elapsed);
   if (!delta) return item;
   const progress = { watchedSeconds: (item.watchedSeconds || 0) + delta, lastWatchedAt: new Date(now).toISOString() };
-  if (item.type !== 'film') return { ...item, ...progress, completed: item.completed === true };
+  if (item.type !== 'film') {
+    const episode = episodeCoordinates(current.episode);
+    return { ...item, ...progress, completed: item.completed === true,
+      ...(episode && { resumeEpisode: episode, resumePosition: current.time }) };
+  }
   const duration = current.duration;
   const ranges = [...(item.watchedRanges || []), [Math.max(0, previous.time), Math.min(duration, current.time)]]
     .filter(r => Array.isArray(r) && r.length === 2 && r.every(Number.isFinite) && r[0] >= 0 && r[1] > r[0] && r[1] <= duration + 2)
@@ -65,4 +107,4 @@ function seriesEpisodeEnded(item, facts) {
   return item?.type === 'series' && facts?.ended === true && facts.duration > 600 && item.watchedSeconds >= 120;
 }
 
-module.exports = { VIDEO_PROBE, videoFacts, playedDelta, watchProgress, finalEpisodeCue, seriesEpisodeEnded };
+module.exports = { VIDEO_PROBE, videoFacts, restorePosition, playedDelta, watchProgress, finalEpisodeCue, seriesEpisodeEnded };

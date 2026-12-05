@@ -14,6 +14,7 @@ export type Movie = {
   seasons?: number;
   watchedSeconds?: number; lastWatchedAt?: string;
   resumePosition?: number;
+  resumeEpisode?: { season: number; episode: number };
   watchedRanges?: [number, number][]; watchedDuration?: number; completed?: boolean;
   imdbId?: string; imdbRating?: number | null; directors?: string; actors?: string;
   country?: string; runtime?: number | null; trailer?: string;

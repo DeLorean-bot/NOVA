@@ -9,7 +9,7 @@
 
 <p align="center">
   <a href="https://github.com/DeLorean-bot/NOVA/releases/latest"><img src="docs/download-ru.png" width="201" alt="Скачать NOVA для Windows"></a>
-  <br><a href="https://github.com/DeLorean-bot/NOVA/releases/tag/android-v0.1.7">Скачать тестовую версию для Android</a>
+  <br><a href="https://github.com/DeLorean-bot/NOVA/releases/tag/android-v0.1.8">Скачать тестовую версию для Android</a>
 </p>
 
 <p align="center">
@@ -22,7 +22,7 @@
 
 Откройте [последний релиз для Windows x64](https://github.com/DeLorean-bot/NOVA/releases/latest) и выберите файл в разделе **Assets**.
 
-[Тестовая версия для Android](https://github.com/DeLorean-bot/NOVA/releases/tag/android-v0.1.7) работает с Android 8 и новее. Сборка и синхронизация по локальной сети описаны в [руководстве Android](android/README.md).
+[Тестовая версия для Android](https://github.com/DeLorean-bot/NOVA/releases/tag/android-v0.1.8) работает с Android 8 и новее. Сборка и синхронизация по локальной сети описаны в [руководстве Android](android/README.md).
 
 | Файл | Как запустить |
 | --- | --- |
