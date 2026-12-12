@@ -108,7 +108,6 @@ export function MobileProfile({ account, change, open }: {
   }), [])
   return <section className="mobile-account-page" aria-label={mobileText('Мой профиль', 'My profile')}>
     <div className="mobile-profile-card">
-      {account.avatar && <img className="mobile-profile-art" src={account.avatar} alt=""/>}
       <button className="mobile-profile-photo" aria-label={mobileText('Изменить аватарку', 'Change avatar')}
         onClick={() => { setError(false); mobileCommand('profile-pick-avatar') }}>
         <Avatar account={account}/><span><Camera size={15} aria-hidden="true"/></span>
@@ -141,7 +140,8 @@ export function MobileSettings({ account, change, openSync, openUpdates }: {
 }) {
   return <section className="mobile-account-page" aria-labelledby="mobile-settings-title">
     <h1 id="mobile-settings-title">{mobileText('Настройки', 'Settings')}</h1>
-    <div className="account-rows">
+    <h2 className="account-group-heading" id="appearance-label">{mobileText('Интерфейс', 'Appearance')}</h2>
+    <div className="account-rows" role="group" aria-labelledby="appearance-label">
       <div className="account-setting">
         <label htmlFor="mobile-account-language">{mobileText('Язык интерфейса', 'Interface language')}</label>
         <select id="mobile-account-language" value={account.language} onChange={event => change({ language: event.target.value as LanguageMode })}>
@@ -162,6 +162,9 @@ export function MobileSettings({ account, change, openSync, openUpdates }: {
         <button className="account-switch" role="switch" aria-label={mobileText('Анимации интерфейса', 'Interface animations')}
           aria-checked={account.motion} onClick={() => change({ motion: !account.motion })}><span/></button>
       </div>
+    </div>
+    <h2 className="account-group-heading" id="app-settings-label">{mobileText('Приложение', 'App')}</h2>
+    <div className="account-rows" role="group" aria-labelledby="app-settings-label">
       <AccountRow title={mobileText('Синхронизация', 'Device sync')} icon={<Link2 size={19}/>} onClick={openSync}/>
       <AccountRow title={mobileText('Обновления', 'Updates')} icon={<Download size={19}/>} onClick={openUpdates}/>
     </div>

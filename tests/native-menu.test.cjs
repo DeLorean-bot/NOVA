@@ -16,6 +16,24 @@ test('glass samples only the overlapping video region at the current zoom',()=>{
  assert.equal(captureRegion({x:0,y:0,width:100,height:30},{x:16,y:212,width:100,height:200}),null);
  const scaled=captureRegion(model().rect,{x:32,y:424,width:2496,height:984},2);assert.equal(scaled.rect.width,664);assert.equal(scaled.style.width,332);
 });
+test('only playback menus accept source marks and the profile supports the ratings star', () => {
+ const items = [{value:'0',label:'Alloha',provider:true},{value:'1',label:'Turbo',provider:'https://example.org/icon'}];
+ const sources = normalizeMenu({...model(), variant:'playback', items});
+ assert.equal(sources.items[0].provider, true);
+ assert.equal(sources.items[1].provider, undefined);
+ const profile = normalizeMenu({...model(), items:[{...items[0],icon:'Star'}]});
+ assert.equal(profile.items[0].provider, undefined);
+ assert.equal(profile.items[0].icon, 'Star');
+});
+
+test('playback list preserves an alternative voice and its quality in a separate field', () => {
+ const clean = normalizeMenu({...model(), variant:'playback', title:'Озвучка', items:[{ value:'1', label:'Оригинальная дорожка', secondary:'2160p', checked:false }]});
+ assert.equal(clean.variant, 'playback');
+ assert.equal(clean.title, 'Озвучка');
+ assert.equal(clean.items[0].label, 'Оригинальная дорожка');
+ assert.equal(clean.items[0].secondary, '2160p');
+ assert.equal(clean.items[0].checked, false);
+});
 function fixture(){
  const ipcMain=new EventEmitter();ipcMain.handles=new Map();ipcMain.handle=(key,fn)=>ipcMain.handles.set(key,fn);ipcMain.removeHandler=key=>ipcMain.handles.delete(key);
  const sent=[];

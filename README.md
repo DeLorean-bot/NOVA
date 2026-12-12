@@ -9,7 +9,7 @@
 
 <p align="center">
   <a href="https://github.com/DeLorean-bot/NOVA/releases/latest"><img src="docs/download-en.png" width="208" alt="Download NOVA for Windows"></a>
-  <br><a href="https://github.com/DeLorean-bot/NOVA/releases/tag/android-v0.1.8">Download the Android preview</a>
+  <br><a href="https://github.com/DeLorean-bot/NOVA/releases/tag/android-v0.1.9">Download the Android preview</a>
 </p>
 
 <p align="center">
@@ -22,7 +22,7 @@
 
 Open the [latest Windows x64 release](https://github.com/DeLorean-bot/NOVA/releases/latest) and choose a download under **Assets**.
 
-The [Android preview](https://github.com/DeLorean-bot/NOVA/releases/tag/android-v0.1.8) supports Android 8 and later. Its build and local network sync instructions are in the [Android project guide](android/README.md).
+The [Android preview](https://github.com/DeLorean-bot/NOVA/releases/tag/android-v0.1.9) supports Android 8 and later. Its build and local network sync instructions are in the [Android project guide](android/README.md).
 
 | Download | How to start |
 | --- | --- |

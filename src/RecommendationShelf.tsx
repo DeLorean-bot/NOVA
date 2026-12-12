@@ -12,7 +12,10 @@ export function RecommendationShelf({ children, description, refresh, loading = 
   const [edges, setEdges] = useState({ start: true, end: false })
   const measure = () => {
     const element = rail.current
-    if (element) setEdges({ start: element.scrollLeft < 2, end: element.scrollLeft + element.clientWidth >= element.scrollWidth - 2 })
+    if (!element) return
+    const start = element.scrollLeft < 2
+    const end = element.scrollLeft + element.clientWidth >= element.scrollWidth - 2
+    setEdges(previous => previous.start === start && previous.end === end ? previous : { start, end })
   }
   useEffect(() => {
     const element = rail.current
@@ -35,10 +38,10 @@ export function RecommendationShelf({ children, description, refresh, loading = 
         <p className="caption-5" aria-live="polite">{message}</p>
       </div>
       <div className="shelf-controls">
-        {children && <>
-          <button className="icon-button" aria-label={t(community ? 'Предыдущие в рейтинге' : 'Предыдущие рекомендации')} disabled={edges.start} onClick={() => move(-1)}><ArrowLeft size={18}/></button>
+        {children && !(edges.start && edges.end) && <div className="shelf-directions">
+          <button className="icon-button" data-icon="RotateCw" aria-label={t(community ? 'Предыдущие в рейтинге' : 'Предыдущие рекомендации')} disabled={edges.start} onClick={() => move(-1)}><ArrowLeft size={18}/></button>
           <button className="icon-button" aria-label={t(community ? 'Следующие в рейтинге' : 'Следующие рекомендации')} disabled={edges.end} onClick={() => move(1)}><ArrowRight size={18}/></button>
-        </>}
+        </div>}
         <button className="icon-button" aria-label={t(community ? 'Обновить рейтинг NOVA' : 'Обновить рекомендации')} disabled={loading}
           onClick={() => { rail.current?.scrollTo({ left: 0 }); refresh() }}><RotateCw className={loading ? 'spin' : undefined} size={18}/></button>
       </div>

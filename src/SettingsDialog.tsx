@@ -47,7 +47,7 @@ export default function SettingsDialog({ state, changeMotion, changeBackground, 
     <header className="settings-heading"><h1 ref={heading} id="settings-title" tabIndex={-1}>{t('Настройки')}</h1></header>
     <div className="settings-grid">
       <nav className="settings-sections" aria-label={t('Разделы настроек')}>
-        {sections.map(({ id, label, icon: Icon }) => <button key={id} type="button" aria-pressed={section === id} onClick={() => selectSection(id)}><Icon size={18}/>{label}</button>)}
+        {sections.map(({ id, label, icon: Icon }) => <button key={id} type="button" data-section={id} aria-pressed={section === id} onClick={() => selectSection(id)}><Icon size={18}/><span>{label}</span></button>)}
       </nav>
       <div className="settings-panels">
         {section === 'interface' && <section className="settings-panel" aria-labelledby="settings-interface-title">
@@ -87,19 +87,21 @@ function UpdatePanel({ update, heading }: { update: UpdateStatus; heading: RefOb
     : t('Проверить обновления')
   return <section className="settings-panel" aria-labelledby="settings-update-title">
     <h2 id="settings-update-title" ref={heading} tabIndex={-1}>{t('Обновления')}</h2>
-    <div className="settings-version"><img className="nova-mark" src={brand} alt=""/><div><strong>NOVA</strong><p>{t('Версия')} {version}</p></div></div>
-    {label && <p role="status">{label}</p>}
-    {status === 'downloading' && <div className="update-progress">
-      <progress max={100} value={update.progress ?? undefined} aria-label={t('Загрузка обновления')}/>
-      {update.progress !== null && <span aria-hidden="true">{update.progress}%</span>}
-    </div>}
-    {action && <button className={status === 'ready' ? 'primary-button' : 'quiet-button'} onClick={async () => {
-      setActionFailed(false)
-      try {
-        if (status === 'ready' || status === 'external') await window.kadr!.applyUpdate()
-        else await window.kadr!.checkUpdate()
-      } catch { setActionFailed(true) }
-    }}>{action}</button>}
+    <div className="settings-version"><img className="nova-mark" src={brand} alt=""/><span><strong>NOVA</strong><small>{t('Версия')} {version}</small></span></div>
+    <div className="settings-update-status" data-phase={status}>
+      {label && <p role="status">{label}</p>}
+      {status === 'downloading' && <div className="update-progress">
+        <progress max={100} value={update.progress ?? undefined} aria-label={t('Загрузка обновления')}/>
+        {update.progress !== null && <span aria-hidden="true">{update.progress}%</span>}
+      </div>}
+      {action && <button className={status === 'ready' ? 'primary-button' : 'quiet-button'} onClick={async () => {
+        setActionFailed(false)
+        try {
+          if (status === 'ready' || status === 'external') await window.kadr!.applyUpdate()
+          else await window.kadr!.checkUpdate()
+        } catch { setActionFailed(true) }
+      }}>{action}</button>}
+    </div>
     {actionFailed && <p role="alert">{t('Не удалось выполнить действие')}</p>}
   </section>
 }

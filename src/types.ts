@@ -22,7 +22,7 @@ export type Movie = {
 }
 export type TomatoRating = { url: string; rating: null | { score: number; sentiment: string; source: string; checkedAt: string } }
 export type Release = Movie & { addedAt: string; available: boolean | null; checkedAt?: string; availableAt?: string; unread: boolean; noticeDismissed?: boolean; error?: string }
-export type Playback = { width: number; height: number; time: number; duration: number | null; paused: boolean; ready: number; error: number | null; frames: number; dropped: number }
+export type Playback = { width: number; height: number; time: number; duration: number | null; paused: boolean; ready: number; error: number | null; frames: number; dropped: number; episode?: NonNullable<Movie['resumeEpisode']> }
 export type Provider = { name: string; translations: { name: string; quality: string }[] }
 export type RemoteTab = {
   id: string; title: string; url: string; loading: boolean; canBack: boolean; canForward: boolean;
@@ -32,9 +32,9 @@ export type RemoteTab = {
   playback: Playback | null;
 }
 export type LocalProfile = { name: string; avatar: string }
-export type MenuIconName = 'ThumbUp'|'Play'|'Volume2'|'User'|'Palette'|'Settings'|'Info'|'RotateCw'|'ShieldCheck'|'Bell'|'Film'|'Tv'|'Clock3'|'X'
-export type NativeMenuItem = { value:string;label:string;icon?:MenuIconName;checked?:boolean;disabled?:boolean;secondary?:string;time?:string;unread?:boolean;auxiliary?:{value:string;label:string} }
-export type NativeMenuModel = { id:string;label:string;role:'menu'|'listbox';rect:{x:number;y:number;width:number;height:number};items:NativeMenuItem[];focus:'first'|'last'|null;title?:string;empty?:string;variant?:'notices';headerAction?:{value:string;label:string;disabled?:boolean} }
+export type MenuIconName = 'Star'|'ThumbDown'|'EyeOff'|'ThumbUp'|'Play'|'Volume2'|'User'|'Palette'|'Settings'|'Info'|'RotateCw'|'ShieldCheck'|'Bell'|'Film'|'Tv'|'Clock3'|'X'
+export type NativeMenuItem = { value:string;label:string;provider?:boolean;icon?:MenuIconName;checked?:boolean;disabled?:boolean;secondary?:string;time?:string;unread?:boolean;auxiliary?:{value:string;label:string} }
+export type NativeMenuModel = { id:string;label:string;role:'menu'|'listbox';rect:{x:number;y:number;width:number;height:number};items:NativeMenuItem[];focus:'first'|'last'|null;title?:string;empty?:string;variant?:'notices'|'playback';headerAction?:{value:string;label:string;disabled?:boolean} }
 export type AppState = {
   profile: LocalProfile;
   favorites: Movie[]; history: Movie[]; releases: Release[]; sites: { id: string; name: string; url: string }[];

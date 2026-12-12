@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { getLanguage } from './i18n'
+import { Select } from './Select'
 
 export function LanSyncSettings() {
   const api = window.kadr!
@@ -30,18 +31,18 @@ export function LanSyncSettings() {
   }
   return <section className="settings-panel" aria-labelledby="lan-sync-title">
     <h2 id="lan-sync-title">{text('Синхронизация', 'Device sync')}</h2>
-    <p>{text('Подключи ПК и телефон к одной сети. На телефоне открой «Медиатека → Синхронизация».', 'Connect both devices to the same network. On your phone, open Library → Device sync.')}</p>
+    <p>{text('Подключи ПК и телефон к одной сети. На телефоне открой «Профиль → Настройки → Синхронизация».', 'Connect both devices to the same network. On your phone, open Profile → Settings → Device sync.')}</p>
     {status && <p role="status">{status.lastSync
       ? text('Последний обмен · ', 'Last synced · ') + new Date(status.lastSync).toLocaleTimeString()
       : status.enabled ? text('Ожидаем телефон', 'Waiting for your phone')
       : status.addresses.length ? text('Устройства не подключены', 'No devices paired')
       : text('Подключи ПК к локальной сети', 'Connect this PC to a local network')}</p>}
-    {!!status && status.addresses.length > 1 && <label>
-      {text('Сетевой адрес ПК', 'PC network address')}{' '}
-      <select value={host} onChange={event => { setHost(event.target.value); setInvite(undefined) }}>
-        {status.addresses.map(address => <option key={address}>{address}</option>)}
-      </select>
-    </label>}
+    {!!status && status.addresses.length > 1 && <div className="setting-row lan-sync-network">
+      <span>{text('Сетевой адрес ПК', 'PC network address')}</span>
+      <Select label={text('Сетевой адрес ПК', 'PC network address')} value={host}
+        options={status.addresses.map(value => ({ value, label: value }))}
+        onChange={value => { setHost(value); setInvite(undefined) }}/>
+    </div>}
     <div className="lan-sync-actions">
       <button className="primary-button" disabled={busy || !host} onClick={() => void run(async () => setInvite(await api.lanSyncInvite(host)))}>
         {text('Показать QR-код', 'Show QR code')}

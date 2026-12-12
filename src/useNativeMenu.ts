@@ -1,10 +1,20 @@
 import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react'
 import type { NativeMenuItem, NativeMenuModel } from './types'
-type Props={open:boolean;id:string;label:string;items:NativeMenuItem[];anchor:RefObject<HTMLButtonElement|null>;width:number;maxHeight?:number;align?:'start'|'end';focus:'first'|'last'|null;role?:'menu'|'listbox';title?:string;variant?:'notices';empty?:string;headerAction?:NativeMenuModel['headerAction'];action:(value:string)=>void;close:(keyboard:boolean)=>void}
+type Props={open:boolean;id:string;label:string;items:NativeMenuItem[];anchor:RefObject<HTMLButtonElement|null>;width:number;maxHeight?:number;align?:'start'|'end';focus:'first'|'last'|null;role?:'menu'|'listbox';title?:string;variant?:NativeMenuModel['variant'];empty?:string;headerAction?:NativeMenuModel['headerAction'];action:(value:string)=>void;close:(keyboard:boolean)=>void}
 export function useNativeMenu(props:Props) {
   const enabled=Boolean(props.open&&window.kadr?.openMenu&&document.querySelector('.remote-slot'))
   const latest=useRef(props);latest.current=props
-  const model=():NativeMenuModel=>{const p=latest.current,r=p.anchor.current!.getBoundingClientRect(),width=Math.min(p.width,innerWidth-24),height=Math.min(p.maxHeight||280,innerHeight-24,(p.variant==='notices'?44:16)+(p.items.length?p.items.length*(p.variant==='notices'?55:40):48)),below=r.bottom+8+height<=innerHeight-12||r.top-height-8<12;return{id:p.id,label:p.label,role:p.role||'listbox',items:p.items,focus:p.focus,title:p.title,variant:p.variant,empty:p.empty,headerAction:p.headerAction,rect:{x:Math.max(12,Math.min(p.align==='end'?r.right-width:r.left,innerWidth-width-12)),y:below?r.bottom+8:Math.max(12,r.top-height-8),width,height}}}
+  const model = (): NativeMenuModel => {
+    const p = latest.current, rect = p.anchor.current!.getBoundingClientRect()
+    const [frameHeight, rowHeight] = p.variant === 'notices' ? [44, 55] : p.variant === 'playback' ? [p.title ? 50 : 16, 44] : [16, 40]
+    const width = Math.min(p.width, innerWidth - 24)
+    const height = Math.min(p.maxHeight || 280, innerHeight - 24, frameHeight + (p.items.length ? p.items.length * rowHeight : 48))
+    const below = rect.bottom + 8 + height <= innerHeight - 12 || rect.top - height - 8 < 12
+    const edge = p.align === 'end' ? rect.right - width : rect.left
+    return { id: p.id, label: p.label, role: p.role || 'listbox', items: p.items, focus: p.focus, title: p.title, variant: p.variant, empty: p.empty, headerAction: p.headerAction, rect: {
+      x: Math.max(12, Math.min(edge, innerWidth - width - 12)), y: below ? rect.bottom + 8 : Math.max(12, rect.top - height - 8), width, height,
+    } }
+  }
   useLayoutEffect(()=>{
     if(!enabled)return
     let alive=true

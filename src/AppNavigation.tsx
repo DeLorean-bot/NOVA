@@ -1,9 +1,10 @@
+import { Star } from 'lucide-react'
 import { getLanguage, t } from './i18n'
 import { Select } from './Select'
 import { announceMenu } from './menu-layer'
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { createPortal } from 'react-dom'
-import { ArrowDown, Bell, Clock3, User, X, ChevronDown, ChevronRight, Moon, Palette, Search, Settings, Sun, ThumbUp } from './icons'
+import { ArrowDown, Bell, Clock3, User, X, ChevronDown, ChevronRight, Moon, Search, Settings, Sun, ThumbUp } from './icons'
 import { SelectionHighlight } from './SelectionHighlight'
 import { PRIMARY_SECTIONS, type NavigationGroup, type Section } from './navigation-model'
 import type { AppState, Movie } from './types'
@@ -46,7 +47,7 @@ export function AppNavigation({ state, group, instant, navigate, search, setting
   const action = (fn: () => void) => { setOpen(null); fn() }
   const openNotice = (movie: Movie) => action(() => { readNotices(movie.id); details(movie) })
   const nativeItems: NativeMenuItem[] = menu === 'profile'
-    ? [{value:'profile',label:t("Мой профиль"),icon:'User'}, {value:'history',label:t("История просмотров"),icon:'Clock3'}, {value:'taste',label:t("Мои оценки"),icon:'Palette'}, {value:'settings',label:t("Настройки"),icon:'Settings'}, {value:'support',label:t("Поддержать автора"),icon:'ThumbUp'}]
+    ? [{value:'profile',label:t("Мой профиль"),icon:'User'}, {value:'history',label:t("История просмотров"),icon:'Clock3'}, {value:'taste',label:t("Мои оценки"),icon:'Star'}, {value:'settings',label:t("Настройки"),icon:'Settings'}, {value:'support',label:t("Поддержать автора"),icon:'ThumbUp'}]
     : notifications.map(movie => ({
       value: `notice:${movie.id}`, label: movie.title, secondary: t("Можно смотреть"),
       time: notificationTime(movie.availableAt || movie.addedAt), unread: movie.unread,
@@ -116,11 +117,11 @@ export function AppNavigation({ state, group, instant, navigate, search, setting
     </nav>
     <div className="header-actions">
       {otherTabs.length>0&&<Select label={t("Открытые плееры")} className="header-players" value="" onChange={value=>{if(value)activateTab(value)}} options={[{value:'',label:t("Открытые плееры")},...otherTabs.map(tab=>({value:tab.id,label:tab.title}))]}/>}
-      <button className="header-search global-search-launch" aria-label={t("Открыть поиск")} aria-description={t("Поиск · Ctrl L")} onClick={search}><Search size={18} /><span>{t("Поиск")}</span></button>
-      {updateTitle && <button className="nav-round" aria-label={updateTitle} title={updateTitle} onClick={openUpdates}><ArrowDown size={18}/><span className="header-notice-dot" aria-hidden="true"/></button>}
-      <button className="nav-round" ref={notices} aria-label={t("Уведомления о премьерах")}  aria-haspopup="menu" aria-expanded={open === 'notices'} aria-controls={open==='notices'&&!native.enabled?id:undefined} onClick={event => toggle('notices',event.detail===0)} onKeyDown={event=>menuKeys('notices',event)}><Bell size={18} />{hasUnread && <span className="header-notice-dot" />}</button>
+      <button className="header-search global-search-launch" aria-label={t("Открыть поиск")} aria-description={t("Поиск · Ctrl L")} onClick={search}><Search size={18} className="header-search-icon"/><span>{t("Поиск")}</span></button>
+      {updateTitle && <button className="nav-round" aria-label={updateTitle} title={updateTitle} onClick={openUpdates}><ArrowDown size={18} className="header-update-icon"/><span className="header-notice-dot" aria-hidden="true"/></button>}
+      <button className="nav-round" ref={notices} aria-label={t("Уведомления о премьерах")}  aria-haspopup="menu" aria-expanded={open === 'notices'} aria-controls={open==='notices'&&!native.enabled?id:undefined} onClick={event => toggle('notices',event.detail===0)} onKeyDown={event=>menuKeys('notices',event)}><Bell size={18} className="header-bell-icon"/>{hasUnread && <span className="header-notice-dot" />}</button>
       <button className="nav-round header-theme" aria-label={state.theme === 'dark' ? t("Светлая тема") : t("Тёмная тема")}  onClick={event => { const r = event.currentTarget.getBoundingClientRect(); theme({x:r.x+r.width/2,y:r.y+r.height/2}) }}><span className="theme-symbol"><span data-active={state.theme === 'dark'}><Sun size={19}/></span><span data-active={state.theme === 'light'}><Moon size={19}/></span></span></button>
-      <button className="header-profile nav-pill" ref={profile} aria-haspopup="menu" aria-expanded={open === 'profile'} aria-label={t(state.profile.name)} aria-controls={open==='profile'&&!native.enabled?id:undefined} onClick={event => toggle('profile',event.detail===0)} onKeyDown={event=>menuKeys('profile',event)}><ProfileAvatar profile={state.profile}/><span className="profile-label">{t(state.profile.name)}</span><ChevronDown size={12} /></button>
+      <button className="header-profile nav-pill" ref={profile} aria-haspopup="menu" aria-expanded={open === 'profile'} aria-label={t(state.profile.name)} aria-controls={open==='profile'&&!native.enabled?id:undefined} onClick={event => toggle('profile',event.detail===0)} onKeyDown={event=>menuKeys('profile',event)}><ProfileAvatar profile={state.profile}/><span className="profile-label">{t(state.profile.name)}</span><ChevronDown size={12} className="header-profile-chevron"/></button>
     </div>
     </div>
     {!native.enabled&&createPortal(<div className={`header-menu ${menu === 'notices' ? 'header-notices' : ''}`} id={id} ref={popup} popover="manual" role="menu" aria-label={menu === 'profile' ? t('Моя NOVA') : t("Уведомления о премьерах")} onKeyDown={e => {
@@ -132,11 +133,11 @@ export function AppNavigation({ state, group, instant, navigate, search, setting
       <span className="header-menu-surface" aria-hidden="true"/>
       <div className="header-menu-visual"><div className="header-menu-content" onPointerMove={event => { if(menu==='notices')return; const item = (event.target as Element).closest('button'); if (!item || item.matches(':disabled')) { setHover(null); return }; const r = item.getBoundingClientRect(), p = event.currentTarget.getBoundingClientRect(), top = r.y - p.y + event.currentTarget.scrollTop; setHover(old => old?.x===r.x-p.x && old?.y===top && old?.width===r.width && old?.height===r.height ? old : {x:r.x-p.x,y:top,width:r.width,height:r.height}) }} onPointerLeave={()=>setHover(null)} onFocusCapture={event => { if(menu==='notices'||document.documentElement.dataset.input!=='keyboard')return;const item=(event.target as Element).closest('button');if(!item)return;const r=item.getBoundingClientRect(),p=event.currentTarget.getBoundingClientRect();setHover({x:r.x-p.x,y:r.y-p.y,width:r.width,height:r.height}) }}><span className="header-menu-indicator" aria-hidden="true" style={{opacity:hover&&menu==='profile'?1:0,width:hover?.width??0,height:hover?.height??0,transform:`translate(${hover?.x??0}px,${hover?.y??0}px)`}}/>
       {menu === 'profile' ? <>
-        <button role="menuitem" onClick={() => action(editProfile)}><User size={18}/><span>{t("Мой профиль")}</span></button>
-        <button role="menuitem" onClick={() => action(history)}><Clock3 size={18}/><span>{t("История просмотров")}</span></button>
-        <button role="menuitem" onClick={() => action(taste)}><Palette size={18}/><span>{t("Мои оценки")}</span></button>
-        <button role="menuitem" onClick={() => action(settings)}><Settings size={18}/><span>{t("Настройки")}</span></button>
-        <button role="menuitem" onClick={() => action(support)}><ThumbUp size={18}/><span>{t("Поддержать автора")}</span></button>
+        <button role="menuitem" data-icon="User" onClick={() => action(editProfile)}><User size={18}/><span>{t("Мой профиль")}</span></button>
+        <button role="menuitem" data-icon="Clock3" onClick={() => action(history)}><Clock3 size={18}/><span>{t("История просмотров")}</span></button>
+        <button role="menuitem" data-icon="Star" onClick={() => action(taste)}><Star size={18}/><span>{t("Мои оценки")}</span></button>
+        <button role="menuitem" data-icon="Settings" onClick={() => action(settings)}><Settings size={18}/><span>{t("Настройки")}</span></button>
+        <button role="menuitem" data-icon="ThumbUp" onClick={() => action(support)}><ThumbUp size={18}/><span>{t("Поддержать автора")}</span></button>
       </> : <>
         <div className="header-menu-title">
           <strong>{t("Уведомления")}</strong>
@@ -174,7 +175,7 @@ export function SectionNavigation({ section, navigate, taste, instant }: { secti
   return <div className="section-navigation-row"><nav ref={root} className="section-navigation nav-pill" aria-label={section === 'favorites' || section === 'history' ? t("Разделы медиатеки") : t("Разделы каталога")} onKeyDown={pillKeys}>
     <SelectionHighlight container={root} axis="horizontal" value={section} instant={instant} />
     {items.map(([key,label]) => <button key={key} data-selection-key={key} aria-current={section === key ? 'page' : undefined} onClick={e => navigate(key, e.detail === 0)}>{t(label)}</button>)}
-  </nav>{section === 'favorites' || section === 'history' ? <button className="section-extra" onClick={taste}><Palette size={16} />{t("Мои оценки")}</button> : null}</div>
+  </nav>{section === 'favorites' || section === 'history' ? <button className="section-extra" data-icon="Star" onClick={taste}><Star size={16} />{t("Мои оценки")}</button> : null}</div>
 }
 
 function pillKeys(e: ReactKeyboardEvent<HTMLElement>) {

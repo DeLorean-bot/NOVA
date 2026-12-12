@@ -67,15 +67,19 @@ export function SearchDialog({ query, change, movies, busy, phase, error, close,
             {expanded && <button type="button" className="docs-search-clear" aria-label={t("Очистить поиск")} onClick={() => { change(''); setFilterOpen(false); input.current?.focus() }}><X size={16}/></button>}
           </form>
           {expanded && <div className="docs-search-body">
-            {busy && <SearchProgress phase={phase} />}
-            <div className="docs-search-sentence"><span className="docs-search-select">
+            <div className="docs-search-tools">
               <button ref={filterButton} type="button" aria-label={t("Формат поиска")} aria-haspopup="menu" aria-expanded={filterOpen} aria-controls={filterOpen ? 'search-format-menu' : undefined} className="docs-search-chip" onClick={() => setFilterOpen(v => !v)} onKeyDown={e => { if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); setFilterOpen(true) } }}>{format==='series'?<Tv size={15}/>:<Film size={15}/>}<span key={format}>{t(formats.find(f => f.value === format)?.label ?? '')}</span><ChevronDown size={12}/></button>
-            </span></div>
+              {busy && <SearchProgress phase={phase} />}
+            </div>
             {error && <p role="alert" className="docs-search-message">{error}</p>}
             <div id="search-suggestions" role="listbox" aria-label={t("Результаты поиска")} aria-busy={busy}>
               {rows.map((m, i) => <button type="button" id={`suggestion-${m.id}`} role="option" aria-selected={i === active} className="docs-search-result" key={m.id} onPointerMove={() => { if (i !== active) setSelected(i) }} onClick={() => choose(m)}>
-                <span className="search-result-art"><MoviePoster movie={m}/><span className="search-result-kind">{m.type === 'series' ? <Tv size={15}/> : <Film size={15}/>}</span></span>
-                <span className="docs-search-result-text"><small>{m.type === 'series' ? t("Сериал") : t("Фильм")}{m.year ? ` · ${m.year}` : ''}</small><strong>{m.title}</strong>{m.original && m.original !== m.title && <span>{m.original}</span>}</span><ArrowRight size={16}/>
+                <span className="search-result-art"><MoviePoster movie={m} decorative/></span>
+                <span className="docs-search-result-text">
+                  <strong>{m.title}</strong>
+                  <small>{[m.type === 'series' ? t("Сериал") : t("Фильм"), m.year, m.original !== m.title && m.original].filter(Boolean).join(' · ')}</small>
+                </span>
+                <ArrowRight size={16}/>
               </button>)}
             </div>
             {!busy && !rows.length && !error && <p className="docs-search-message" role="status">{direct ? t("Нажмите Enter, чтобы открыть ссылку или ID.") : query.trim().length < 2 ? t("Введите хотя бы две буквы, ID или ссылку на фильм.") : t("Ничего не найдено по запросу «{0}».", query.trim())}</p>}

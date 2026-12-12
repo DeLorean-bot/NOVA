@@ -13,6 +13,7 @@ import './profile.css'
 import './panel.css'
 import './search.css'
 import './polish.css'
+import '../electron/menu-icons.css'
 
 const params = new URLSearchParams(location.search)
 document.documentElement.dataset.theme = window.kadr?.initialTheme || 'light'

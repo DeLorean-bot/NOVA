@@ -1,4 +1,5 @@
-import { Bookmark, Check, ChevronDown, ChevronLeft, ChevronRight, Compass, Download, Library, Maximize, Play, Search, X } from 'lucide-react'
+import '../../electron/menu-icons.css'
+import { AudioLines, Bookmark, Check, ChevronDown, ChevronLeft, ChevronRight, Compass, Download, Layers2, Library, Maximize, Play, Search, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import '@fontsource-variable/geologica'
@@ -16,6 +17,7 @@ import { AccountMenu, applyMobileAccount, MobileProfile, MobileSettings, readMob
 import type { SyncLibrary } from './sync-types'
 import { collapsEpisodeUrl, episodeCoordinates } from '../../electron/library-sync.cjs'
 import './mobile.css'
+import './player.css'
 
 applyMobileAccount(readMobileAccount())
 const label = (ru: string, en: string) => getLanguage() === 'en' ? en : ru
@@ -69,9 +71,13 @@ function Cards({ movies, open, scores }: { movies: Movie[]; open: (movie: Movie)
   </button>)}</div>
 }
 
-function PlayerMenu({ name, choices, value, choose }: { name: string; choices: string[]; value: number; choose: (index: number) => void }) {
+function PlayerMenu({ kind, name, choices, value, choose }: {
+  kind: 'source' | 'audio'; name: string; choices: { name: string; detail?: string }[]; value: number; choose: (index: number) => void
+}) {
   const menu = useRef<HTMLDetailsElement>(null)
-  return <details className="source-menu" ref={menu}
+  const Icon = kind === 'audio' ? AudioLines : Layers2
+  const selected = choices[value]
+  return <details className="source-menu" data-kind={kind} name="playback-settings" ref={menu}
     onBlur={event => {
       if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false
     }}
@@ -82,21 +88,48 @@ function PlayerMenu({ name, choices, value, choose }: { name: string; choices: s
         event.stopPropagation()
       }
     }}>
-    <summary aria-label={name + ' · ' + choices[value]}><span>{choices[value]}</span><ChevronDown size={16} aria-hidden="true"/></summary>
+    <summary aria-label={name + ' · ' + selected.name}>
+      <Icon className="source-icon" size={19} aria-hidden="true"/>
+      <span className="source-selection"><small>{name}</small><strong>{selected.name}</strong></span>
+      <ChevronDown className="source-chevron" size={15} aria-hidden="true"/>
+    </summary>
     <div className="source-choices" role="group" aria-label={name}>
-      {choices.map((choice, index) => <button key={index} aria-pressed={value === index} onClick={() => {
+      {choices.map((choice, index) => index === value ? null : <button key={index} onClick={() => {
         choose(index)
         if (menu.current) {
           menu.current.open = false
           menu.current.querySelector('summary')?.focus()
         }
-      }}><span>{choice}</span>{value === index && <Check size={17} aria-hidden="true"/>}</button>)}
+      }}>
+        {kind === 'source' && <span className="provider-mark" aria-hidden="true" data-provider={choice.name.trim()}>{choice.name.trim().charAt(0)}</span>}
+        <span>{choice.name}</span>
+        {choice.detail && <small className="source-detail">{choice.detail}</small>}
+      </button>)}
     </div>
   </details>
 }
 
-function Player({ movie, close, started, position, episode, knownHistory, recordPosition, rate }: {
+const aboutLabel = (movie: Movie) => movie.type === 'series' ? label('О сериале', 'About the series') : label('О фильме', 'About the film')
+
+function MovieFacts({ movie }: { movie: Movie }) {
+  return <>
+    {movie.description && <p>{movie.description}</p>}
+    <dl className="detail-facts">
+      {movie.directors && <><dt>{label('Режиссёр', 'Director')}</dt><dd>{movie.directors}</dd></>}
+      {movie.actors && <><dt>{label('В ролях', 'Cast')}</dt><dd>{movie.actors}</dd></>}
+      {movie.country && <><dt>{label('Страна', 'Country')}</dt><dd>{movie.country}</dd></>}
+    </dl>
+  </>
+}
+
+function SaveMovie({ saved, toggle }: { saved: boolean; toggle: () => void }) {
+  return <button className="round" aria-label={saved ? label('Удалить из коллекции', 'Remove from collection') : label('Сохранить', 'Save')}
+    aria-pressed={saved} onClick={toggle}><Bookmark size={20} fill={saved ? 'currentColor' : 'none'} aria-hidden="true"/></button>
+}
+
+function Player({ movie, close, started, position, episode, knownHistory, recordPosition, rate, saved, toggleSaved }: {
   movie: Movie; close: () => void; started: () => void; position: number; episode?: Episode; knownHistory: boolean
+  saved: boolean; toggleSaved: () => void
   recordPosition: (time: number, watched: number, complete: boolean, episode?: Episode) => void; rate: (score: number) => void
 }) {
   const [options, setOptions] = useState<Source[] | null>(null)
@@ -105,6 +138,7 @@ function Player({ movie, close, started, position, episode, knownHistory, record
   const [retry, setRetry] = useState(0)
   const [error, setError] = useState('')
   const [finished, setFinished] = useState(false)
+  const [reported, setReported] = useState<{ streamUrl: string; episode?: Episode }>()
   const video = useRef<HTMLVideoElement>(null)
   const frame = useRef<HTMLIFrameElement>(null)
   const stage = useRef<HTMLDivElement>(null)
@@ -117,9 +151,13 @@ function Player({ movie, close, started, position, episode, knownHistory, record
   const isCollaps = Boolean(stream?.embedded && collapsEpisodeUrl(stream.url, firstEpisode))
   const initialEpisode = isCollaps && continueEpisode ? resume.current.episode : undefined
   const streamUrl = stream && (initialEpisode ? collapsEpisodeUrl(stream.url, initialEpisode, resume.current.position) : undefined) || stream?.url
+  const currentEpisode = reported && reported.streamUrl === streamUrl ? reported.episode : initialEpisode
+  const canChooseSource = (options?.length ?? 0) > 1
+  const canChooseAudio = !!provider?.translations.length
+  const showControls = !finished && (canChooseSource || canChooseAudio)
   useEffect(() => {
     const controller = new AbortController()
-    setOptions(null); setSelected(0); setVoice(0); setError('')
+    setOptions(null); setSelected(0); setVoice(0); setError(''); setReported(undefined)
     sources(movie.id, controller.signal).then(result => {
       if (controller.signal.aborted) return
       if (movie.type === 'series') {
@@ -134,6 +172,7 @@ function Player({ movie, close, started, position, episode, knownHistory, record
   const selectProvider = (index: number) => {
     if (index === selected && voice === 0) return
     pendingSeek.current = 0
+    setReported(undefined)
     setContinueEpisode(false)
     setSelected(index)
     setVoice(0)
@@ -141,6 +180,7 @@ function Player({ movie, close, started, position, episode, knownHistory, record
   }
   const advance = () => {
     pendingSeek.current = 0
+    setReported(undefined)
     setContinueEpisode(false)
     if (voice > 0) setVoice(0)
     else if (options && selected + 1 < options.length) selectProvider(selected + 1)
@@ -174,6 +214,7 @@ function Player({ movie, close, started, position, episode, knownHistory, record
       const id = Number(providerId)
       if (kind === 'changeEpisode' && movie.type === 'series') {
         activeEpisode = episodeCoordinates({ season: Number(season), episode: Number(episode) })
+        setReported({ streamUrl, episode: activeEpisode })
         activeId = id
         previous = undefined
         return
@@ -194,24 +235,17 @@ function Player({ movie, close, started, position, episode, knownHistory, record
     window.addEventListener('message', onMessage)
     return () => window.removeEventListener('message', onMessage)
   }, [streamUrl, initialEpisode, isCollaps, movie.type])
-  return <div className="player-page">
-    <header>
-      <button className="round" aria-label={label('Назад', 'Back')} onClick={close}><ChevronLeft/></button>
-      <strong className="player-title">{title(movie)}</strong>
-      {provider && options && <div className="player-controls">
-        {options.length > 1 && <PlayerMenu name={label('Источник', 'Source')} choices={options.map(item => item.name)}
-          value={selected} choose={selectProvider}/>}
-        {provider.translations.length > 0 && <PlayerMenu name={label('Озвучка', 'Audio')}
-          choices={[label('Озвучка', 'Audio'), ...provider.translations.map(item => [item.name, item.quality].filter(Boolean).join(' · '))]}
-          value={voice} choose={index => {
-            if (index === voice) return
-            pendingSeek.current = 0; setContinueEpisode(false); setVoice(index); setError('')
-          }}/>}
-      </div>}
-      {stream && !error && document.fullscreenEnabled &&
-        <button className="round" aria-label={label('Полный экран', 'Full screen')}
-          onClick={() => stage.current?.requestFullscreen().catch(() => undefined)}><Maximize size={20}/></button>}
+  return <div className="player-page" data-controls={showControls}>
+    <header className="player-heading">
+      <button className="round player-action" aria-label={label('Назад', 'Back')} onClick={close}><ChevronLeft size={22} aria-hidden="true"/></button>
+      <div className="player-copy">
+        <h1 className="player-title">{title(movie)}</h1>
+        {movie.type === 'series' && currentEpisode && <p>{episodeLabel(currentEpisode)}</p>}
+      </div>
     </header>
+    {stream && !error && !finished && document.fullscreenEnabled &&
+      <button className="round player-action player-fullscreen" aria-label={label('Полный экран', 'Full screen')}
+        onClick={() => stage.current?.requestFullscreen().catch(() => undefined)}><Maximize size={20} aria-hidden="true"/></button>}
     <div className="mobile-video" ref={stage}>
       {finished ? <div className="player-message">
         <p>{label('Оценить фильм', 'Rate this film')}</p>
@@ -221,7 +255,7 @@ function Player({ movie, close, started, position, episode, knownHistory, record
           {Array.from({ length: 10 }, (_, i) => <option key={i} value={i + 1}>{i + 1} / 10</option>)}</select>
       </div>
         : error ? <div className="player-message" role="alert"><p>{error}</p><button className="pill" onClick={() => setRetry(i => i + 1)}>{label('Повторить', 'Retry')}</button></div>
-        : !stream ? <p className="player-message" role="status">{label('Открываем видео…', 'Opening video…')}</p>
+        : !stream ? <p className="player-message player-loading" role="status">{label('Открываем видео…', 'Opening video…')}</p>
         : stream.embedded ? <iframe key={streamUrl} ref={frame} src={streamUrl} title={title(movie)}
           sandbox="allow-scripts allow-same-origin allow-presentation" allow="autoplay; fullscreen; encrypted-media" allowFullScreen onLoad={started}/>
         : <video key={stream.url} ref={video} src={stream.url} controls autoPlay playsInline
@@ -237,6 +271,27 @@ function Player({ movie, close, started, position, episode, knownHistory, record
           onTimeUpdate={() => record()}
           onPause={() => record(false, true)} onPlaying={started} onEnded={() => record(true, true)} onError={advance}/>}
     </div>
+    {provider && options && showControls &&
+      <div className="player-controls" role="group" aria-label={label('Воспроизведение', 'Playback')}>
+        {canChooseSource && <PlayerMenu kind="source" name={label('Источник', 'Source')} choices={options.map(item => ({ name: item.name }))}
+          value={selected} choose={selectProvider}/>}
+        {canChooseAudio && <PlayerMenu kind="audio" name={label('Озвучка', 'Audio')}
+          choices={[{ name: label('Авто', 'Auto') }, ...provider.translations.map(item => ({ name: item.name, detail: item.quality }))]}
+          value={voice} choose={index => {
+            if (index === voice) return
+            pendingSeek.current = 0; setReported(undefined); setContinueEpisode(false); setVoice(index); setError('')
+          }}/>}
+      </div>}
+    <section className="player-info" aria-labelledby="player-about">
+      <header>
+        <div>
+          <h2 id="player-about">{aboutLabel(movie)}</h2>
+          <small>{[movie.year, movie.age && movie.age + '+', ...movie.genres].filter(Boolean).join(' · ')}</small>
+        </div>
+        <SaveMovie saved={saved} toggle={toggleSaved}/>
+      </header>
+      <MovieFacts movie={movie}/>
+    </section>
   </div>
 }
 
@@ -378,12 +433,18 @@ function App() {
   const hero = feed.movies.find(item => item.cover)
   const isPersonalPage = ['profile', 'settings', 'sync', 'updates', 'ratings', 'history'].includes(position.page)
   if (movie && position.playing) return <Player key={movie.id} movie={movie} close={() => history.back()} started={() => mark(movie)} position={resumeAt}
-    episode={resumeEpisode} knownHistory={Boolean(progress)}
+    episode={resumeEpisode} knownHistory={Boolean(progress)} saved={isSaved} toggleSaved={() => toggleSaved(movie)}
     recordPosition={(time, watched, complete, episode) => recordPosition(movie, time, watched, complete, episode)}
     rate={value => setLibrary(previous => ({ ...previous, scores: { ...previous.scores, [movie.id]: { movie, value } } }))}/>
   return <div className="mobile-shell">
-    <header className="mobile-bar">
+    <header className="mobile-bar" data-home={position.page === 'home' && !movie}>
       {(movie || isPersonalPage) && <button className="round" aria-label={label('Назад', 'Back')} onClick={() => history.back()}><ChevronLeft/></button>}
+      {!movie && position.page === 'home' && <div className="segments" role="group" aria-label={label('Каталог', 'Catalog')}>
+        <button aria-pressed={format === 'films'} onClick={() => setFormat('films')}>{label('Фильмы', 'Movies')}</button>
+        <button aria-pressed={format === 'series'} onClick={() => setFormat('series')}>{label('Сериалы', 'TV shows')}</button>
+      </div>}
+      {!movie && position.page === 'search' && <h1>{label('Поиск', 'Search')}</h1>}
+      {!movie && position.page === 'library' && <h1>{label('Медиатека', 'Library')}</h1>}
       <AccountMenu account={account} open={page => {
         if (position.page !== page || movie) navigate({ page })
       }}/>
@@ -396,7 +457,7 @@ function App() {
         </button>}
       {movie ? <article className="movie-detail-mobile">
         <div className="detail-lead">
-          {(movie.cover || movie.poster) && <img className="detail-backdrop" src={movie.cover || movie.poster} alt="" decoding="async"/>}
+          {movie.cover && <img className="detail-backdrop" src={movie.cover} alt="" decoding="async"/>}
           <div className="mobile-poster detail-poster"><MoviePoster movie={movie} lazy={false} decorative/></div>
           <div className="detail-heading">
             <h1>{title(movie)}</h1>
@@ -408,21 +469,19 @@ function App() {
               {!!movie.imdbRating && <span>IMDb <strong>{movie.imdbRating.toFixed(1)}</strong></span>}
             </div>}
           </div>
-          <div className="detail-actions">
-            <button className="primary" onClick={() => navigate({ ...position, playing: true })}><Play size={18}/>
-              {progress?.completed ? label('Смотреть снова', 'Watch again') : resumeEpisode || (movie.type === 'film' && resumeAt > 5) ? label('Продолжить', 'Resume') : label('Смотреть', 'Watch')}</button>
-            <button className="round" aria-label={label('Сохранить', 'Save')} aria-pressed={isSaved} onClick={() => toggleSaved(movie)}><Bookmark fill={isSaved ? 'currentColor' : 'none'}/></button>
-            {movie.trailer?.startsWith('https://') && <a className="pill trailer-link" href={movie.trailer}>{label('Трейлер', 'Trailer')}</a>}
+          <div className="detail-playback">
+            <div className="detail-actions">
+              <button className="primary" onClick={() => navigate({ ...position, playing: true })}><Play size={18} aria-hidden="true"/>
+                {progress?.completed ? label('Смотреть снова', 'Watch again') : resumeEpisode || (movie.type === 'film' && resumeAt > 5) ? label('Продолжить', 'Resume') : label('Смотреть', 'Watch')}</button>
+              {movie.trailer?.startsWith('https://') && <a className="pill trailer-link" href={movie.trailer}>{label('Трейлер', 'Trailer')}</a>}
+              <SaveMovie saved={isSaved} toggle={() => toggleSaved(movie)}/>
+            </div>
+            {resumeEpisode && <p className="detail-resume">{episodeLabel(resumeEpisode)}</p>}
           </div>
-          {resumeEpisode && <p className="detail-resume">{episodeLabel(resumeEpisode)}</p>}
         </div>
         <div className="detail-info">
-          {movie.description && <><h2>{movie.type === 'series' ? label('О сериале', 'About the series') : label('О фильме', 'About the film')}</h2><p>{movie.description}</p></>}
-          <dl className="detail-facts">
-            {movie.directors && <><dt>{label('Режиссёр', 'Director')}</dt><dd>{movie.directors}</dd></>}
-            {movie.actors && <><dt>{label('В ролях', 'Cast')}</dt><dd>{movie.actors}</dd></>}
-            {movie.country && <><dt>{label('Страна', 'Country')}</dt><dd>{movie.country}</dd></>}
-          </dl>
+          {movie.description && <h2>{aboutLabel(movie)}</h2>}
+          <MovieFacts movie={movie}/>
         </div>
       </article> : position.page === 'profile' ? <MobileProfile account={account} change={patchAccount} open={page => navigate({ page })}/>
         : position.page === 'settings' ? <MobileSettings account={account} change={patchAccount} openSync={() => navigate({ page: 'sync' })} openUpdates={openUpdates}/>
@@ -436,7 +495,6 @@ function App() {
             : <p>{label('Здесь появятся оценки после просмотра.', 'Ratings will appear here after watching.')}</p>}
         </> : position.page === 'sync' ? <SyncPage sync={sync} english={english}/>
         : position.page === 'updates' ? <UpdatePage updates={updates} english={english}/> : position.page === 'library' ? <>
-        <h1>{label('Медиатека', 'Library')}</h1>
         {library.recent.length > 0 && <><h2>{label('Недавнее', 'Recent')}</h2><Cards movies={library.recent} open={open}/></>}
         {Object.keys(library.scores).length > 0 && <><h2>{label('Мои оценки', 'My ratings')}</h2>
           <Cards movies={Object.values(library.scores).map(score => score.movie)} scores={library.scores} open={open}/>
@@ -444,7 +502,6 @@ function App() {
         <h2>{label('Коллекция', 'Collection')}</h2>
         {library.saved.length ? <Cards movies={library.saved} open={open}/> : <p>{label('Здесь будут сохранённые фильмы и сериалы.', 'Your saved movies and shows will appear here.')}</p>}
       </> : position.page === 'search' ? <>
-        <h1>{label('Поиск', 'Search')}</h1>
         <form className="mobile-search" role="search" onSubmit={event => {
           event.preventDefault()
           if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur()
@@ -464,10 +521,6 @@ function App() {
           {search.loadMore && search.status === 'done' && <button className="pill" onClick={search.loadMore}>{label('Ещё результаты', 'More results')}</button>}
         </>}
       </> : <>
-        <div className="segments" role="group" aria-label={label('Каталог', 'Catalog')}>
-          <button aria-pressed={format === 'films'} onClick={() => setFormat('films')}>{label('Фильмы', 'Movies')}</button>
-          <button aria-pressed={format === 'series'} onClick={() => setFormat('series')}>{label('Сериалы', 'TV shows')}</button>
-        </div>
         {hero && <button className="mobile-hero" onClick={() => open(hero)}>
           <img src={hero.cover} alt="" decoding="async"/><span><strong>{title(hero)}</strong><small>{label('Подробнее', 'Details')}<ChevronRight size={14} aria-hidden="true"/></small></span>
         </button>}

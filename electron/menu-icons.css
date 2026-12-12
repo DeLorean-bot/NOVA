@@ -1,0 +1,49 @@
+/* Shared by the native menu, renderer fallback and mobile source picker. */
+button > .provider-mark {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 22px;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  font-weight: 650;
+  font-size: 12px;
+  line-height: 1;
+  text-transform: uppercase;
+  color: inherit;
+  background: color-mix(in srgb, currentColor 11%, transparent) center / contain no-repeat;
+}
+button > .provider-mark[data-provider="Alloha" i] { background-image: url('./alloha.png'); color: transparent; }
+button > .provider-mark[data-provider="Turbo" i] { background-image: url('./turbo.png'); color: transparent; }
+.item[data-icon=Star] > .icon:first-child {
+  width: 18px;
+  height: 18px;
+  background: currentColor;
+  clip-path: polygon(50% 3%,64% 34%,98% 38%,73% 61%,79% 95%,50% 78%,21% 95%,27% 61%,2% 38%,36% 34%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion=off]) button > .provider-mark,
+  :root:not([data-motion=off]) button[data-icon] > :is(.icon,.material-symbol,svg):first-child {
+    transition: rotate 220ms ease-out, scale 170ms ease-out, translate 170ms ease-out;
+  }
+  :root:not([data-motion=off]) button:active > .provider-mark { scale: .9; }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion=off]) button:is(:hover,:focus-visible):not(:active) > .provider-mark { scale: 1.09; translate: 0 -1px; }
+  :root:not([data-motion=off]) button[data-icon]:enabled:is(:hover,:focus-visible) > :is(.icon,.material-symbol,svg):first-child {
+    rotate: var(--menu-turn,0deg);
+    translate: 0 var(--menu-lift,0px);
+    scale: var(--menu-scale,1);
+  }
+  button[data-icon=Settings] { --menu-turn: 45deg; }
+  button[data-icon=Clock3] { --menu-turn: -24deg; }
+  button[data-icon=Star] { --menu-turn: 14deg; --menu-scale: 1.12; }
+  button[data-icon=User] { --menu-lift: -2px; }
+  button[data-icon=ThumbUp] { --menu-turn: -12deg; --menu-lift: -2px; }
+  button[data-icon=ThumbDown] { --menu-turn: -12deg; --menu-lift: 2px; }
+  button[data-icon=EyeOff] { --menu-scale: .88; }
+  button[data-icon=RotateCw] { --menu-turn: 70deg; }
+  button[data-icon=Film] { --menu-turn: -9deg; }
+  button[data-icon=Bell] { --menu-turn: 14deg; }
+  button[data-icon=X] { --menu-turn: 90deg; }
+}

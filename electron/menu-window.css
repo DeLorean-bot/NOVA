@@ -15,3 +15,16 @@
 .notices .unread { position: absolute; right: 14px; bottom: 10px; width: 5px; height: 5px; border-radius: 50%; background: #4e7dff; }
 .notices .row:hover .item { background: #ffffff10; }
 .light .notices .row:hover .item { background: #0000000a; }
+
+.playback#panel { border-radius: 13px; }
+.playback #header { height: 34px; padding: 8px 16px 3px; color: #b8b8c0; font-size: 11px; font-weight: 500; }
+.light .playback #header { color: #555b66; }
+.playback #header:not(:empty) + #items { max-height: calc(100% - 34px); }
+.playback .item { min-height: 44px; padding: 5px 9px; gap: 8px; }
+.playback .copy strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; line-height: 16px; }
+.playback .audio-quality {
+  flex: none; max-width: 8ch; overflow: hidden; padding: 1px 6px; border-radius: 5px;
+  background: #ffffff13; color: #d7d9de; font-size: 10px; font-weight: 560; line-height: 17px;
+  text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums;
+}
+.light .playback .audio-quality { background: #242a3710; color: #4a5160; }

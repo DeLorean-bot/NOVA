@@ -17,8 +17,8 @@ android {
         applicationId 'app.nova.mobile'
         minSdk 26
         targetSdk 34
-        versionCode 9
-        versionName '0.1.8'
+        versionCode 10
+        versionName '0.1.9'
     }
 
     compileOptions {
@@ -56,6 +56,9 @@ def webBuild = tasks.register('buildMobileWeb', Exec) {
     commandLine npm, 'exec', '--offline', '--', 'vite', 'build', '--config', 'android/web/vite.config.ts'
     inputs.dir new File(rootProject.projectDir, 'web')
     inputs.dir new File(desktopRoot, 'src')
+    inputs.file new File(desktopRoot, 'electron/menu-icons.css')
+    inputs.file new File(desktopRoot, 'electron/alloha.png')
+    inputs.file new File(desktopRoot, 'electron/turbo.png')
     inputs.file new File(desktopRoot, 'electron/core.cjs')
     inputs.file new File(desktopRoot, 'electron/library-source.cjs')
     inputs.file new File(desktopRoot, 'electron/plot-lookup.cjs')
@@ -69,13 +72,14 @@ def icon = tasks.register('copyLauncherIcon', Copy) {
     into layout.buildDirectory.dir('novaResources/drawable-nodpi')
     rename { 'nova_icon.png' }
 }
-def playerRules = tasks.register('copyPlayerRules', Copy) {
-    from new File(desktopRoot, 'filters/kadr.txt')
+def playerRules = tasks.register('copyPlayerRules', Sync) {
+    from new File(desktopRoot, 'filters')
+    include 'kadr.txt', 'easylist.txt', 'ruadlist.txt'
     into layout.buildDirectory.dir('playerRules')
-    rename { 'player-ad-rules.txt' }
 }
 def mobileLicenses = tasks.register('copyMobileLicenses', Copy) {
-    from new File(desktopRoot, 'licenses/jsQR-Apache-2.0.txt')
-    into layout.buildDirectory.dir('novaLicenses/licenses')
+    from(new File(desktopRoot, 'licenses/jsQR-Apache-2.0.txt')) { into 'licenses' }
+    from new File(desktopRoot, 'THIRD_PARTY_NOTICES.md')
+    into layout.buildDirectory.dir('novaLicenses')
 }
 tasks.named('preBuild').configure { dependsOn webBuild, icon, playerRules, mobileLicenses }

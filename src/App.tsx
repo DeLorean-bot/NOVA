@@ -31,6 +31,7 @@ import { WatchFinale } from './WatchFinale'
 import { FeedbackToast } from './FeedbackToast'
 import { PlayerMenu } from './PlayerMenu'
 import { WatchExtras } from './WatchExtras'
+import './playback.css'
 const SettingsDialog = lazy(() => import('./SettingsDialog'))
 const TasteDialog = lazy(() => import('./TasteDialog'))
 const MovieDetails = lazy(() => import('./MovieDetails'))
@@ -510,11 +511,11 @@ export default function App() {
     </div>}
 
     <div className="workspace">
-      {state.tabs.length > 0 && !pageActive && remote && <div ref={tabsRoot} className="tabbar"><SelectionHighlight container={tabsRoot} axis="horizontal" value={!pageActive&&remote ? `remote-${remote.id}` : null} instant={navigationInstant} layoutKey={state.tabs.map(t => `${t.id}:${t.title}`).join('|')} />{state.tabs.map(tab => <div data-selection-key={`remote-${tab.id}`} className={`remote-tab ${tab.id === state.active && !pageActive ? 'active' : ''}`} key={tab.id}><button onClick={e => { clearPages(); setNavigationInstant(e.detail === 0); perform(() => api!.tab(tab.id)) }}>{tab.kind !== 'site' ? <Play size={13} /> : <Globe2 size={13} />}<span>{tab.title}</span></button><button aria-label={t("Закрыть {0}", tab.title)} className="tab-close" onClick={() => perform(() => api!.closeTab(tab.id))}><X size={13} /></button></div>)}</div>}
+      {remote && !pageActive && (remote.kind === 'site' || state.tabs.length > 1) && <div ref={tabsRoot} className="tabbar"><SelectionHighlight container={tabsRoot} axis="horizontal" value={`remote-${remote.id}`} instant={navigationInstant} layoutKey={state.tabs.map(t => `${t.id}:${t.title}`).join('|')} />{state.tabs.map(tab => <div data-selection-key={`remote-${tab.id}`} className={`remote-tab ${tab.id === state.active ? 'active' : ''}`} key={tab.id}><button onClick={e => { clearPages(); setNavigationInstant(e.detail === 0); perform(() => api!.tab(tab.id)) }}>{tab.kind !== 'site' ? <Play size={13} /> : <Globe2 size={13} />}<span>{tab.title}</span></button><button aria-label={t("Закрыть {0}", tab.title)} className="tab-close" onClick={() => perform(() => api!.closeTab(tab.id))}><X size={13} /></button></div>)}</div>}
 
-      {pageView ? pageView : remote ? <div className="remote-container">
-        <RemoteToolbar tab={remote} onNavigate={(action, address) => perform(() => api!.navigate(action, address))} onDetails={() => remote.movie && showDetails(remote.movie)} onRelated={() => remote.movie && openCompanion(remote.movie)} onWatch={() => remote.detected && showDetails(findMovie(remote.detected.id, remote.detected.type, remote.title))} watching={watching !== null} onProvider={(p, t) => perform(() => api!.provider(p, t))} />
-        {remote.error && <div className="remote-error"><Info size={16} />{t(remote.error)}<button onClick={() => perform(() => api!.navigate('reload'))}>{t("Повторить")}</button></div>}
+      {pageView ? pageView : remote ? <div className="remote-container" data-kind={remote.kind}>
+        {remote.kind === 'site' ? <BrowserToolbar tab={remote} onNavigate={(action, address) => perform(() => api!.navigate(action, address))} onWatch={() => remote.detected && showDetails(findMovie(remote.detected.id, remote.detected.type, remote.title))} watching={watching !== null} /> : <PlaybackToolbar tab={remote} onDetails={() => remote.movie ? showDetails(remote.movie) : perform(() => api!.home())} onRelated={() => remote.movie && openCompanion(remote.movie)} onProvider={(provider, voice) => perform(() => api!.provider(provider, voice))} onNavigate={action => perform(() => api!.navigate(action))} onClose={state.tabs.length === 1 ? () => perform(() => api!.closeTab(remote.id)) : undefined}/>}
+        {remote.error && <div className="remote-error" role="status"><Info size={16} /><span>{t(remote.error)}</span><button onClick={() => perform(() => api!.navigate('reload'))}>{t("Повторить")}</button></div>}
         <div className="remote-slot" ref={remoteSlot}>{remoteStill && <img className="remote-still" src={remoteStill} alt="" />}</div>
       </div> : <Suspense fallback={<div className="catalog-loading" role="status">{t("Загружаем каталог…")}</div>}><CatalogScene title={section === 'home' ? undefined : section === 'search' ? t("Результаты поиска") : newReleases ? t("Новинки") : group === 'catalog' ? t("Каталог") : group === 'library' ? t("Медиатека") : t("Скоро в NOVA")} anchorVersion={isCatalog ? visible.length : undefined} pageCursor={startupDone && !overlay && !unsafeMenu ? nextCatalogPage : undefined} loadNext={loadMore} subtitle={section === 'history' ? t("Фильмы и сериалы, для которых вы открывали плеер") : undefined} sectionKey={section === 'releases' ? section + releaseTab : section} instant={navigationInstant} viewKey={catalogViewKey + (section === 'releases' ? releaseTab : '')} positions={catalogPositions.current} navigation={localNavigation}>
         {section === 'releases' && !query.trim() ? <UpcomingPage selectedTab={releaseTab} onTabChange={setReleaseTab} hideNavigation taste={state.taste} history={state.history} favorites={state.favorites} items={state.releases} follow={m => api!.followRelease(m)} remove={id => api!.unfollowRelease(id)} check={() => api!.checkReleases()} detail={showDetails} /> : <>
@@ -524,7 +525,7 @@ export default function App() {
             <img key={hero.id} className="hero-image" src={hero.cover} alt="" onLoad={e => { if (e.currentTarget.naturalWidth / e.currentTarget.naturalHeight < 1.3) setBadCovers(p => new Set([...p, hero.id])) }} onError={() => setBadCovers(p => new Set([...p, hero.id]))} />
             <div className="hero-shade" />
           <div className="hero-copy"><h2 className="heading-2">{hero.title}</h2><div className="hero-meta">{hero.rating && <span className="rating-text">{hero.rating.toFixed(1)} {t("КП")}</span>}<span>{hero.year}</span><span>{hero.genres.slice(0, 2).map(genreLabel).join(', ')}</span>{hero.age && <span className="age">{hero.age}+</span>}</div>{hero.original && <p>{hero.original}</p>}<div className="hero-actions"><button className="hero-details" onClick={() => showDetails(hero)}>{t("Подробнее")}<ChevronRight size={17}/></button><button className={`save-button ${favoriteIds.has(hero.id) ? 'saved' : ''}`} aria-label={favoriteIds.has(hero.id) ? t("Убрать из коллекции") : t("В коллекцию")} onClick={() => toggleFavorite(hero)}><Bookmark size={20} fill={favoriteIds.has(hero.id) ? 'currentColor' : 'none'} /></button></div></div>
-            <div className="hero-pagination"><button className="icon-button" aria-label={t("Предыдущая рекомендация")} onClick={() => setHeroIndex(i => (i - 1 + heroMovies.length) % heroMovies.length)}><ArrowLeft size={18} /></button><span className="caption-5">{heroIndex % heroMovies.length + 1} / {heroMovies.length}</span><button className="icon-button" aria-label={t("Следующая рекомендация")} onClick={() => setHeroIndex(i => i + 1)}><ArrowRight size={18} /></button></div>
+            {heroMovies.length > 1 && <div className="hero-pagination"><button className="icon-button" aria-label={t("Предыдущая рекомендация")} onClick={() => setHeroIndex(i => (i - 1 + heroMovies.length) % heroMovies.length)}><ArrowLeft size={18} /></button><span className="caption-5">{heroIndex % heroMovies.length + 1} / {heroMovies.length}</span><button className="icon-button" aria-label={t("Следующая рекомендация")} onClick={() => setHeroIndex(i => i + 1)}><ArrowRight size={18} /></button></div>}
           </section> : loading.films ? <div className="hero-loading" aria-busy="true"><Clapperboard size={36} /><span>{t("Загружаем каталог")}</span></div> : null}
         </>}
 
@@ -566,8 +567,7 @@ export default function App() {
             {section === 'history' && !query.trim() && state.history.length > 0
               ? <button className="quiet-button" onClick={() => perform(() => api!.clearHistory())}><Trash2 size={15}/>{t("Очистить")}</button>
               : !newReleases && (unfilteredCount > 0 || section === 'films' || section === 'series') && <div className="catalog-tools">
-                <Settings2 size={15}/>
-                <Select label={t("Сортировка")} value={chronologicalFeed && sort === 'popular' ? 'year' : sort} onChange={setSort} options={[
+                <Select leading={<Settings2 size={16}/>} label={t("Сортировка")} value={chronologicalFeed && sort === 'popular' ? 'year' : sort} onChange={setSort} options={[
                   ...(!chronologicalFeed ? [{ value: 'popular', label: query.trim() ? t("По соответствию") : section === 'favorites' ? t("По добавлению") : section === 'films' || section === 'series' ? t("По обновлению") : t("По популярности") }] : []),
                   { value: 'rating', label: t("По рейтингу") },
                   { value: 'year', label: t("Сначала новые") },
@@ -603,28 +603,60 @@ export default function App() {
   </div>
 }
 
-function RemoteToolbar({ tab, onNavigate, onWatch, onDetails, onRelated, watching, onProvider }: { tab: RemoteTab; onNavigate: (a: string, address?: string) => void; onWatch: () => void; onDetails: () => void; onRelated: () => void; watching: boolean; onProvider: (p: number, t: number) => void }) {
+function BrowserToolbar({ tab, onNavigate, onWatch, watching }: { tab: RemoteTab; onNavigate: (a: string, address?: string) => void; onWatch: () => void; watching: boolean }) {
   const [address, setAddress] = useState(tab.url)
   useEffect(() => { setAddress(tab.url) }, [tab.url])
   return <div className="remote-toolbar">
-    {tab.kind === 'player' && tab.movie && <button className="quiet-button player-back" aria-label={t("К описанию фильма")}  onClick={onDetails}><ArrowLeft size={18}/><span>{t("К фильму")}</span></button>}
-    {tab.kind === 'site' ? <>
-      <div className="browser-nav">
-        <button className="icon-button" aria-label={t("Назад")} disabled={!tab.canBack} onClick={() => onNavigate('back')}><ArrowLeft size={16} /></button>
-        <button className="icon-button" aria-label={t("Вперёд")} disabled={!tab.canForward} onClick={() => onNavigate('forward')}><ArrowRight size={16} /></button>
-        <button className="icon-button" aria-label={t("Обновить")} onClick={() => onNavigate('reload')}><RotateCw size={16} className={tab.loading ? 'spin' : ''} /></button>
-      </div>
-      <form className="browser-address-form" onSubmit={e => { e.preventDefault(); onNavigate('address', /^https?:\/\//i.test(address.trim()) ? address.trim() : 'https://' + address.trim()) }}>
-        <input className="browser-address" aria-label={t("Адрес сайта")} value={address} onChange={e => setAddress(e.target.value)} />
-      </form>
-      {tab.detected && <button className="primary-button compact-button" disabled={watching} onClick={onWatch}><Play size={14} fill="currentColor" />{t("Смотреть")}</button>}
-    </> : tab.kind === 'trailer' ? <div className="player-options"><button className="quiet-button" onClick={onDetails}><ArrowLeft size={16} />{tab.movie?.type === 'series' ? t("О сериале") : t("О фильме")}</button><span>{t("Трейлер")}</span></div> : <div className="player-options">
-      <Select label={t("Плеер")} prefix={t("Плеер")} className="provider-select" includeCurrent value={String(tab.provider)} onChange={v => { if (Number(v) !== tab.provider) onProvider(Number(v), -1) }} options={tab.providers.map((p, i) => ({ value: String(i), label: p.name }))} />
-      {Boolean(tab.providers[tab.provider]?.translations.length) && <Select label={t("Озвучка")} className="translation-select" value={String(tab.translation)} onChange={v => onProvider(tab.provider, Number(v))} options={[{ value: '-1', label: t("Озвучка в плеере") }, ...tab.providers[tab.provider].translations.map((t, i) => ({ value: String(i), label: t.name + (t.quality ? ` · ${t.quality}` : '') }))]} />}
-    </div>}
-    {tab.kind !== 'site' && <PlayerMenu details={tab.kind === 'player' ? onDetails : undefined} related={tab.kind === 'player' ? onRelated : undefined} reload={() => onNavigate('reload')}/>}
+    <div className="browser-nav">
+      <button className="icon-button" aria-label={t("Назад")} disabled={!tab.canBack} onClick={() => onNavigate('back')}><ArrowLeft size={16} /></button>
+      <button className="icon-button" aria-label={t("Вперёд")} disabled={!tab.canForward} onClick={() => onNavigate('forward')}><ArrowRight size={16} /></button>
+      <button className="icon-button" aria-label={t("Обновить")} onClick={() => onNavigate('reload')}><RotateCw size={16} className={tab.loading ? 'spin' : ''} /></button>
+    </div>
+    <form className="browser-address-form" onSubmit={e => { e.preventDefault(); onNavigate('address', /^https?:\/\//i.test(address.trim()) ? address.trim() : 'https://' + address.trim()) }}>
+      <input className="browser-address" aria-label={t("Адрес сайта")} value={address} onChange={e => setAddress(e.target.value)} />
+    </form>
+    {tab.detected && <button className="primary-button compact-button" disabled={watching} onClick={onWatch}><Play size={14} fill="currentColor" />{t("Смотреть")}</button>}
     <button className="icon-button" aria-label={t("Открыть в браузере")} onClick={() => onNavigate('external')}><ExternalLink size={16} /></button>
     <button className="icon-button" aria-label={t("Полный экран (F11)")} onClick={() => api?.window('fullscreen')}><Maximize2 size={16} /></button>
+  </div>
+}
+
+function PlaybackToolbar({ tab, onDetails, onRelated, onProvider, onNavigate, onClose }: {
+  tab: RemoteTab; onDetails: () => void; onRelated: () => void; onProvider: (provider: number, voice: number) => void;
+  onNavigate: (action: 'external' | 'reload') => void; onClose?: () => void;
+}) {
+  const trailer = tab.kind === 'trailer'
+  const episode = tab.playback?.episode
+  const providers = tab.providers.map((provider, i) => ({ value: String(i), label: provider.name }))
+  const voices = tab.providers[tab.provider]?.translations ?? []
+  const metadata = trailer ? t('Трейлер') : episode ? t('Сезон {0} · Серия {1}', episode.season, episode.episode) : tab.movie?.year
+  return <div className="remote-toolbar playback-toolbar">
+    <div className="playback-heading">
+      <button type="button" className="icon-button playback-back" aria-label={t('К описанию фильма')} title={t('К описанию фильма')} onClick={onDetails}><ArrowLeft size={20}/></button>
+      <div className="playback-heading-copy">
+        <h1 title={tab.movie?.title || tab.title}>{tab.movie?.title || tab.title}</h1>
+        {metadata && <p>{metadata}</p>}
+      </div>
+    </div>
+    {!trailer && providers.length > 0 && <div className="playback-choices">
+      <Select label={t('Плеер')} playbackIcon="source" className="provider-select" value={String(tab.provider)}
+        onChange={value => { if (Number(value) !== tab.provider) onProvider(Number(value), -1) }} options={providers} />
+      {voices.length > 0 && <Select label={t('Озвучка')} playbackIcon="audio" className="translation-select" value={String(tab.translation)}
+        onChange={value => { if (Number(value) !== tab.translation) onProvider(tab.provider, Number(value)) }} options={[
+          { value: '-1', label: t('Озвучка в плеере') },
+          ...voices.map((voice, i) => ({ value: String(i), label: voice.name, secondary: voice.quality })),
+        ]} />}
+    </div>}
+    <div className="playback-tools">
+      <PlayerMenu related={!trailer ? onRelated : undefined} reload={() => onNavigate('reload')}/>
+      <button type="button" className="icon-button playback-external" aria-label={t('Открыть в браузере')} title={t('Открыть в браузере')} onClick={() => onNavigate('external')}><ExternalLink size={17}/></button>
+      <button type="button" className="icon-button playback-fullscreen" aria-label={t('Полный экран (F11)')} title={t('Полный экран (F11)')} onClick={() => api?.window('fullscreen')}>
+        <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M9 5H5v4"/><path d="M15 5h4v4"/><path d="M9 19H5v-4"/><path d="M15 19h4v-4"/>
+        </svg>
+      </button>
+      {onClose && <button type="button" className="icon-button playback-close" aria-label={t('Закрыть {0}', tab.title)} title={t('Закрыть {0}', tab.title)} onClick={onClose}><X size={18}/></button>}
+    </div>
   </div>
 }
 
@@ -678,6 +710,7 @@ const MovieCard = memo(function MovieCard({ movie, saved, showType, favorite, de
     <Bookmark size={16} fill={saved ? 'currentColor' : undefined}/>
   </button>
   return <article className="movie-card" data-movie-id={movie.id}
+    onClick={list ? event => { if (!(event.target as Element).closest('button')) detail(movie) } : undefined}
     onContextMenu={event => { event.preventDefault(); contextMenu() }}
     onKeyDown={event => {
       if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {

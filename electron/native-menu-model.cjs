@@ -1,4 +1,4 @@
-const ICONS = new Set(['ThumbUp','Play','Volume2','User','Clock3','Palette','Settings','Info','RotateCw','ShieldCheck','Bell','Film','Tv','X']);
+const ICONS = new Set(['Star','ThumbDown','EyeOff','ThumbUp','Play','Volume2','User','Clock3','Palette','Settings','Info','RotateCw','ShieldCheck','Bell','Film','Tv','X']);
 function text(value, limit = 240) { return typeof value === 'string' ? value.slice(0, limit) : ''; }
 function normalizeMenu(input) {
   if (!input || typeof input.id !== 'string' || !input.id || input.id.length > 100) throw Error('Invalid menu');
@@ -7,9 +7,9 @@ function normalizeMenu(input) {
   if (!Array.isArray(input.items) || input.items.length > 120) throw Error('Invalid menu items');
   const items = input.items.map(item => {
     if (!item || typeof item.value !== 'string' || item.value.length > 100 || typeof item.label !== 'string') throw Error('Invalid menu item');
-    return { value:item.value, label:text(item.label), icon:ICONS.has(item.icon)?item.icon:undefined, checked:item.checked===true, unread:item.unread===true, checkable:typeof item.checked==='boolean', disabled:item.disabled===true, secondary:text(item.secondary), time:text(item.time,80), auxiliary:item.auxiliary&&typeof item.auxiliary.value==='string'?{value:text(item.auxiliary.value,100),label:text(item.auxiliary.label)}:undefined };
+    return { value:item.value, label:text(item.label), ...(item.provider===true && input.variant==='playback' ? {provider:true}:{}), icon:ICONS.has(item.icon)?item.icon:undefined, checked:item.checked===true, unread:item.unread===true, checkable:typeof item.checked==='boolean', disabled:item.disabled===true, secondary:text(item.secondary), time:text(item.time,80), auxiliary:item.auxiliary&&typeof item.auxiliary.value==='string'?{value:text(item.auxiliary.value,100),label:text(item.auxiliary.label)}:undefined };
   });
-  return { id:input.id, rect:{x:rect.x,y:rect.y,width:Math.ceil(rect.width),height:Math.ceil(rect.height)}, label:text(input.label), role:input.role==='listbox'?'listbox':'menu', items, focus:input.focus==='last'?'last':input.focus==='first'?'first':null, variant:input.variant==='notices'?'notices':undefined, title:text(input.title), empty:text(input.empty), headerAction:input.headerAction&&typeof input.headerAction.value==='string'?{value:text(input.headerAction.value,100),label:text(input.headerAction.label),disabled:input.headerAction.disabled===true}:undefined };
+  return { id:input.id, rect:{x:rect.x,y:rect.y,width:Math.ceil(rect.width),height:Math.ceil(rect.height)}, label:text(input.label), role:input.role==='listbox'?'listbox':'menu', items, focus:input.focus==='last'?'last':input.focus==='first'?'first':null, variant:['notices','playback'].includes(input.variant)?input.variant:undefined, title:text(input.title), empty:text(input.empty), headerAction:input.headerAction&&typeof input.headerAction.value==='string'?{value:text(input.headerAction.value,100),label:text(input.headerAction.label),disabled:input.headerAction.disabled===true}:undefined };
 }
 function menuActionAllowed(model, value) {
   return typeof value==='string' && (model.items.some(item=>!item.disabled&&(item.value===value||item.auxiliary?.value===value)) || Boolean(model.headerAction&&!model.headerAction.disabled&&model.headerAction.value===value));

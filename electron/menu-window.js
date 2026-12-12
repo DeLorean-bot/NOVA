@@ -12,8 +12,11 @@ async function render(next) {
   const previousIndex = previousButtons.indexOf(active);
   config = next;
   document.documentElement.dataset.theme = next.theme;
+  document.documentElement.dataset.motion = next.motion ? 'on' : 'off';
   document.body.classList.toggle('light', next.theme === 'light');
   panel.classList.toggle('notices', next.model.variant === 'notices');
+  const playback = next.model.variant === 'playback';
+  panel.classList.toggle('playback', playback);
   panel.hidden = false;
   panel.setAttribute('aria-label', next.model.label);
   panel.setAttribute('role', next.model.role);
@@ -48,18 +51,36 @@ async function render(next) {
     button.setAttribute('role', next.model.role === 'listbox' ? 'option' : item.checkable ? 'menuitemcheckbox' : 'menuitem');
     if (next.model.role === 'listbox') button.setAttribute('aria-selected', String(item.checked));
     else if (item.checkable) button.setAttribute('aria-checked', String(item.checked));
-    if (item.icon) button.append(icon(item.icon));
+    if (item.provider) {
+      const mark = document.createElement('span');
+      mark.className = 'provider-mark';
+      mark.dataset.provider = item.label.trim();
+      mark.textContent = mark.dataset.provider.charAt(0);
+      mark.setAttribute('aria-hidden', 'true');
+      button.append(mark);
+    } else if (item.icon) {
+      button.dataset.icon = item.icon;
+      const glyph = icon(item.icon);
+      if (item.icon === 'Star') glyph.textContent = '';
+      button.append(glyph);
+    }
     const copy = document.createElement('span');
     copy.className = 'copy';
     const title = document.createElement('strong');
     title.textContent = item.label;
     copy.append(title);
-    if (item.secondary || item.time) {
+    if ((!playback && item.secondary) || item.time) {
       const meta = document.createElement('small');
       meta.textContent = [item.secondary, item.time].filter(Boolean).join(' · ');
       copy.append(meta);
     }
     button.append(copy);
+    if (playback && item.secondary) {
+      const quality = document.createElement('span');
+      quality.className = 'audio-quality';
+      quality.textContent = item.secondary;
+      button.append(quality);
+    }
     if (item.checked) button.append(icon('Check', 'check'));
     if (item.unread) {
       const dot = document.createElement('i');

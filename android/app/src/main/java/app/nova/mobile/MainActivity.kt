@@ -21,6 +21,8 @@ import android.view.WindowInsetsController
 import android.view.WindowManager
 import android.webkit.WebChromeClient
 import android.webkit.PermissionRequest
+import android.webkit.ServiceWorkerClient
+import android.webkit.ServiceWorkerController
 import android.webkit.WebMessage
 import android.webkit.WebMessagePort
 import android.webkit.WebResourceRequest
@@ -49,7 +51,7 @@ class MainActivity : Activity() {
         runOnUiThread { sendUpdateMessage("update-status", update.json()) }
     }
     private var cameraRequest: PermissionRequest? = null
-    private val playerAdBlock by lazy { assets.open("player-ad-rules.txt").bufferedReader().use { PlayerAdBlock(it.readLines()) } }
+    private lateinit var playerAdBlock: Lazy<PlayerAdBlock>
     private var watching = false
     private var safeArea = Rect()
     private var orientationBeforePlayback: Int? = null
@@ -60,6 +62,13 @@ class MainActivity : Activity() {
         super.onCreate(state)
         configureEdgeToEdge()
         themeMode = getSharedPreferences("nova.appearance", MODE_PRIVATE).getString("theme", "system") ?: "system"
+        val applicationAssets = application.assets
+        val adFilter = lazy { PlayerAdBlock.bundled(applicationAssets) }
+        playerAdBlock = adFilter
+        syncThread.execute { adFilter.value }
+        ServiceWorkerController.getInstance().setServiceWorkerClient(object : ServiceWorkerClient() {
+            override fun shouldInterceptRequest(request: WebResourceRequest) = adFilter.value.intercept(request)
+        })
         root = FrameLayout(this)
         browser = WebView(this).apply {
             setBackgroundColor(getColor(R.color.nova_background))
@@ -432,7 +441,7 @@ class MainActivity : Activity() {
 
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
             val url = request.url
-            if (!request.isForMainFrame) return url.scheme != "https" || url.host == appHost || playerAdBlock.blocks(url)
+            if (!request.isForMainFrame) return url.scheme != "https" || url.host == appHost || playerAdBlock.value.blocks(request)
             if (url.scheme == "https" && url.host == appHost && url.path == appPage) return false
             if (!watching && url.scheme == "https" && request.hasGesture()) {
                 runCatching { startActivity(Intent(Intent.ACTION_VIEW, url)) }
@@ -442,13 +451,7 @@ class MainActivity : Activity() {
 
         override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
             val url = request.url
-            if (url.host != appHost || url.scheme != "https") {
-                if (!request.isForMainFrame && playerAdBlock.blocks(url)) {
-                    return WebResourceResponse("text/plain", "UTF-8", 204, "No Content",
-                        emptyMap(), ByteArrayInputStream(byteArrayOf()))
-                }
-                return null
-            }
+            if (url.host != appHost || url.scheme != "https") return playerAdBlock.value.intercept(request)
             if (request.method != "GET") return response(405)
             if (url.path?.startsWith("/mobile-api/") == true) return catalog.route(url)
             val asset = url.path?.removePrefix("/app/") ?: return response(404)

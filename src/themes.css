@@ -103,7 +103,6 @@ html, body { background: var(--canvas); color: var(--fg); }
 .app .load-more:hover { background: var(--hover); }
 .select-trigger { background: var(--panel) !important; border-color: var(--edge) !important; color: var(--secondary) !important; border-radius: 12px; min-height: 38px; }
 .select-trigger:hover, .select-trigger[aria-expanded='true'] { background: var(--hover) !important; color: var(--fg) !important; }
-.select-trigger[aria-expanded='true'] > .material-symbol { transform: rotate(180deg); }
 .catalog-tools .select-trigger { color: var(--secondary) !important; }
 .genre-select { border-color: var(--edge) !important; }
 .select-menu { background: var(--panel); color: var(--fg); border-color: var(--edge); box-shadow: var(--popover-shadow); border-radius: 14px; padding: 6px; font-size: 12px; }

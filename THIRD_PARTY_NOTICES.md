@@ -22,3 +22,6 @@ Unmodified dependency licenses remain in the respective packages. The source arc
 
 
 - **Liquid Glass 0.0.2**, Glass-HQ, https://github.com/Glass-HQ/liquid-glass . MIT; licenses/Liquid-Glass-MIT.txt. Used in the desktop interface for optical glass surfaces. It does not composite the separate native video surface. Base UI, @lisse/core and vgpu licenses remain in their installed packages.
+## Playback sources
+
+The [Alloha TV](https://allohatv.com/favicon.ico) and [Turbo](https://turbo.ms/favicon.png) site icons identify the corresponding playback sources. Each mark belongs to its respective owner.

@@ -4,7 +4,7 @@
 .control-menu.lg-surface { border-radius: 16px !important; }
 .control-menu::backdrop { background: transparent; pointer-events: none; }
 .control-menu > button { position: relative; z-index: 1; display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 8px 12px; border: 0; border-radius: 9px; color: var(--secondary); background: transparent; font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
-.control-menu > button > span:not(.material-symbol) { flex: 1; }
+.control-menu > button > span:not(.material-symbol, .provider-mark, .playback-quality) { flex: 1; }
 .control-menu > button:is(:hover,:focus-visible) { background: transparent; color: var(--fg); }
 .control-menu.player-menu > button:is(:hover,:focus-visible) { background: var(--selection); }
 .control-menu > button:focus-visible { outline: 1px solid var(--accent); outline-offset: -1px; }
@@ -31,7 +31,7 @@
 .country-filter-option input:checked + .country-filter-mark { visibility: visible; }
 .country-filter-list p { margin: 8px; color: var(--secondary); }
 .country-filter .country-filter-reset { min-height: 32px; }
-.select-trigger > .material-symbol { transition: rotate 180ms cubic-bezier(.25,1,.5,1); }
+.select-trigger > .material-symbol:last-child { transition: rotate 180ms cubic-bezier(.25,1,.5,1); }
 .select-trigger[aria-expanded=true] > .material-symbol:last-child { rotate: 180deg; }
 .remote-container .remote-toolbar { margin-bottom: 0; }
 .docs-search-panel[data-expanded=false] .docs-search-scroll { overflow: hidden; }
@@ -117,13 +117,31 @@
 .hero-details { display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 14px 0 16px; border-radius: 999px; border: 1px solid #ffffff29; background: #151519c9; backdrop-filter: blur(10px); color: #fff; font: inherit; font-size: 13px; font-weight: 550; cursor: pointer; }
 .hero-details:hover { background: #303036ed; }
 .taste-page .taste-card-grid { grid-template-columns: repeat(auto-fill,minmax(min(152px,100%),1fr)); gap: 20px; }
-.taste-movie { display: grid; grid-template-rows: auto 2.6em auto auto; align-items: start; gap: 6px; }
+.taste-movie { display: grid; grid-template-rows: auto 40px auto auto; align-content: start; align-items: start; gap: 6px; min-width: 0; }
 .taste-movie-art { display: grid; place-items: center; width: 100%; aspect-ratio: 2 / 3; padding: 0; border: 0; border-radius: 16px; overflow: hidden; background: var(--raised); color: var(--muted); cursor: pointer; }
 .taste-movie-art img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.taste-movie .movie-title { margin: 0; }
+.taste-movie .movie-title { margin: 0; line-height: 20px; }
 .taste-movie .movie-meta { margin: 0; }
-.taste-movie .select-trigger { width: 100%; justify-content: space-between; }
-.taste-movie .select-trigger > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.taste-cover { position: relative; margin-bottom: 5px; }
+.app .taste-cover .taste-score {
+  position: absolute; inset: 9px auto auto 9px;
+  min-height: 30px; gap: 5px; padding: 5px 8px !important;
+  color: #fff !important; background: #101117ce !important;
+  border: 1px solid #ffffff24 !important; border-radius: 9px; box-shadow: none;
+}
+.taste-score svg { color: #ffd26b; }
+.app .taste-movie .taste-opinion {
+  width: 100%; gap: 6px; padding: 7px 10px !important; min-height: 36px;
+  margin-top: 5px; background: var(--raised) !important; box-shadow: none; backdrop-filter: none;
+}
+.taste-opinion > span:nth-child(2) { flex: 1; text-align: start; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.taste-opinion-group { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 32px; }
+.taste-opinion-group h2 { flex-basis: 100%; margin: 0 0 8px; }
+.app .taste-opinion-group .quiet-button { background: var(--raised); border-radius: 999px; }
+.app .taste-movie .select-trigger:is(:hover,[aria-expanded=true]),.app .taste-opinion-group .quiet-button:hover { box-shadow: inset 0 0 0 1px var(--secondary); }
+.app .filterbar .select-trigger,.app .catalog-layout.nav-pill { box-shadow: 0 2px 6px #0000000a; }
+:root[data-theme=light] .movie-list-actions .poster-rating { background: #e4f2e8; color: #22623c; }
+:root[data-theme=light] .movie-list-actions .poster-rating.neutral-rating { background: var(--raised); color: var(--secondary); }
 .settings-page .settings-content { padding-top: 0; }
 .settings-page .settings-about { margin: 24px 0 0; }
 .settings-content .setting-copy h2 { margin: 0; font-size: 14px; line-height: 20px; }
@@ -164,3 +182,20 @@
 
 .catalog-autoload { overflow-anchor: none; }
 .catalog-page-end { overflow-anchor: none; }
+/* Follow the action indicated by each glyph. Keep hit areas stationary. */
+.app .select-trigger > .material-symbol:last-child { transform: none; }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion=off]) :is(.hero-pagination button,.page-back,.detail-save,.save-button,.poster-save,.detail-links .text-button,.taste-opinion-group button,.catalog-tools .select-trigger) > .material-symbol,
+  :root:not([data-motion=off]) :is(.catalog-layout-icon,.taste-score svg) {
+    transition: translate 175ms var(--ease-out), rotate 215ms var(--ease-out), scale 175ms var(--ease-out), transform 180ms var(--ease-out);
+  }
+  :root:not([data-motion=off]) :is(.hero-pagination button:first-child,.page-back):is(:hover,:focus-visible) > .material-symbol { translate: -3px 0; }
+  :root:not([data-motion=off]) .hero-pagination button:last-child:is(:hover,:focus-visible) > .material-symbol { translate: 3px 0; }
+  :root:not([data-motion=off]) :is(.detail-save,.save-button,.poster-save):is(:hover,:focus-visible) > .material-symbol { translate: 0 -2px; scale: 1.08; }
+  :root:not([data-motion=off]) .detail-links button:is(:hover,:focus-visible) > .material-symbol:last-child { translate: 2px -2px; }
+  :root:not([data-motion=off]) .taste-opinion-group button:is(:hover,:focus-visible) > .material-symbol { rotate: 90deg; }
+  :root:not([data-motion=off]) .taste-score:is(:hover,:focus-visible) svg { rotate: 15deg; scale: 1.12; }
+  :root:not([data-motion=off]) .catalog-layout button:is(:hover,:focus-visible) > .grid { rotate: 90deg; }
+  :root:not([data-motion=off]) .catalog-layout button:is(:hover,:focus-visible) > .list { translate: 2px 0; }
+  :root:not([data-motion=off]) .catalog-tools .select-trigger:is(:hover,:focus-visible) > .material-symbol:first-child { scale: 1.12; }
+}
