@@ -91,6 +91,22 @@
 @keyframes reveal-tracks { from { opacity:0; transform:translateY(24px) } }
 @media (prefers-reduced-motion:no-preference) {
   :root:not([data-motion=off]) .track-sheet[open] { animation:reveal-tracks .24s var(--ease-out); }
+  @supports (transition-behavior: allow-discrete) and (overlay: auto) {
+    :root:not([data-motion=off]) .track-sheet {
+      opacity:0;
+      transform:translateY(24px);
+      transition:opacity 150ms ease-out, transform 150ms var(--ease-out),
+        overlay 150ms allow-discrete, display 150ms allow-discrete;
+    }
+    :root:not([data-motion=off]) .track-sheet[open] {
+      animation:none;
+      opacity:1;
+      transform:none;
+      transition-duration:250ms;
+      @starting-style { opacity:0; transform:translateY(24px); }
+    }
+    .track-sheet:not([open]) { pointer-events:none; }
+  }
   :root:not([data-motion=off]) .player-island :is(svg,path) { transform-origin:center;transition:transform .15s,translate .15s; }
 }
 @media (prefers-reduced-transparency:reduce),(forced-colors:active) {

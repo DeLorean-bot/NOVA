@@ -89,7 +89,6 @@ img { -webkit-user-drag: none; user-select: none; }
 .recommendation-error { margin: 0 0 16px; font-size: 12px; line-height: 20px; color: var(--secondary); }
 .recommendation-strip .movie-grid { gap: 16px; }
 .movie-grid { gap: 24px 16px; }
-.movie-card { animation: card-enter var(--duration-move) var(--ease-out) both; }
 .poster-wrap { border-radius: 16px; box-shadow: none; transition: transform var(--duration-move) var(--ease-out); }
 .movie-card:hover .poster-wrap { transform: translateY(-4px); }
 .poster-hover { transition: opacity var(--duration-fade) var(--ease-out); }

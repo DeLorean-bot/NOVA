@@ -1,4 +1,5 @@
 import { t } from './i18n'
+import './catalog-motion.css'
 import { useEffect, useRef, useState } from 'react'
 import { Film } from './icons'
 import type { Movie } from './types'

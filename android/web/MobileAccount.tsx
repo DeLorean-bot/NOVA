@@ -30,7 +30,11 @@ export function applyMobileAccount(account: Account) {
   const resolvedTheme = account.theme === 'system' ? (systemTheme.matches ? 'dark' : 'light') : account.theme
   setLanguage(resolvedLanguage)
   document.documentElement.dataset.mobileTheme = resolvedTheme
-  document.documentElement.dataset.motion = account.motion ? 'on' : 'off'
+  const motion = account.motion ? 'on' : 'off'
+  if (document.documentElement.dataset.motion !== motion) {
+    document.documentElement.dataset.motion = motion
+    window.dispatchEvent(new Event('kadr:motion-change'))
+  }
   mobileCommand('theme-' + account.theme)
 }
 

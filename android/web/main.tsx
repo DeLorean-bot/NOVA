@@ -1,4 +1,5 @@
 import { ResumeShelf, resumeCaption } from '../../src/ResumeShelf'
+import { useSectionTransition } from '../../src/useSectionTransition'
 import { useViewingHistory, ViewingHistory } from '../../src/ViewingHistory'
 import '../../electron/menu-icons.css'
 import { AudioLines, Bookmark, Check, ChevronLeft, ChevronRight, Compass, Download, Layers2, Library, Maximize, Play, Search, X } from 'lucide-react'
@@ -397,6 +398,11 @@ function App() {
   const { account, patchAccount } = useMobileAccount()
   const [position, setPosition] = useState<{ page: Page; movie?: Movie; playing?: boolean }>({ page: 'home' })
   const [format, setFormat] = useState<Format>('films')
+  const content = useRef<HTMLElement>(null)
+  // Keep the search field, scroll anchors and player alive across data updates.
+  const screen = position.movie ? (position.playing ? 'player' : 'details-' + position.movie.id)
+    : position.page === 'home' ? format : position.page
+  useSectionTransition(content, screen)
   const [library, setLibrary] = useState(initialCollection)
   const [query, setQuery] = useState('')
   const [details, setDetails] = useState<Movie>()
@@ -517,7 +523,7 @@ function App() {
         if (position.page !== page || movie) navigate({ page })
       }}/>
     </header>
-    <main>
+    <main ref={content}>
       {position.page !== 'updates' && !movie && (updates.status.phase === 'ready' || updates.status.phase === 'available') &&
         <button className="mobile-update-banner" onClick={openUpdates}><Download size={19}/>
           <span>{updates.status.phase === 'ready' ? label('Обновление готово', 'Update ready') : label('Доступно обновление', 'Update available')}</span>

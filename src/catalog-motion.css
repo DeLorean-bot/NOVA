@@ -1,0 +1,12 @@
+/* Only the leading cards animate. Pagination and scroll never animate the whole grid. */
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-motion=on] :where(.movie-grid, .mobile-grid) > :where(.movie-card, .mobile-card):nth-child(-n+6) {
+    animation: poster-arrive 250ms var(--ease-out) backwards;
+  }
+  :root[data-motion=on] :where(.movie-grid, .mobile-grid) > :where(.movie-card, .mobile-card):nth-child(n+3):nth-child(-n+6) {
+    animation-delay: 50ms;
+  }
+}
+@keyframes poster-arrive {
+  from { opacity: .3; transform: translateY(10px); }
+}

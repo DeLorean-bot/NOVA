@@ -14,13 +14,14 @@ export function useSectionTransition(target: RefObject<HTMLElement | null>, sect
     // current visual state instead of flashing back to the first keyframe.
     const current = node && animation.current ? getComputedStyle(node) : null
     const opacity = current?.opacity
+    const transform = current?.transform
     animation.current?.cancel()
     animation.current = null
     if (!node || reduced || (instant && document.documentElement.dataset.input !== 'pointer') || document.documentElement.dataset.input === 'keyboard' || before === section) return
     const next = node.animate([
-      { opacity: opacity ?? .72 },
-      { opacity: 1 },
-    ], { duration: 160, easing: 'cubic-bezier(.25,1,.5,1)' })
+      { opacity: opacity ?? .18, transform: transform ?? 'translateY(16px)' },
+      { opacity: 1, transform: 'translateY(0)' },
+    ], { duration: 300, easing: getComputedStyle(node).getPropertyValue('--ease-out').trim() || 'ease-out' })
     animation.current = next
     next.finished.then(() => { if (animation.current === next) animation.current = null }).catch(() => {})
   }, [target, section, instant, reduced])

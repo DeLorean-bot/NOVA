@@ -88,7 +88,6 @@
 .sidebar-compact .brand-monogram { opacity: 1; }
 .app[data-navigation-instant='true'] .sidebar,.app[data-navigation-instant='true'] .sidebar .nav-item,.app[data-navigation-instant='true'] .sidebar .nav-label,.app[data-navigation-instant='true'] .sidebar .nav-item small,.app[data-navigation-instant='true'] .brand-logo { transition: none; }
 /* Route motion owns the group; dozens of posters do not cascade in separately. */
-.movie-card { animation: none; }
 .movie-grid { transition: opacity 160ms ease-out; }
 @starting-style { .movie-grid { opacity: 0; } }
 .app :is(.settings-dialog,.taste-dialog,.movie-detail) { animation: panel-enter var(--motion-panel) var(--ease-out); }
@@ -108,3 +107,26 @@
 :root[data-input='keyboard'] .app button:active { transform: none !important; }
 :root[data-motion='off'] *, :root[data-motion='off'] *::before, :root[data-motion='off'] *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 @media(prefers-reduced-motion:reduce) { *,*::before,*::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+
+@media (prefers-reduced-motion:no-preference) {
+  :is(.hero-copy > h2, .hero-meta, .playback-heading, .playback-choices, .player-preview, .settings-panel) {
+    animation: nova-rise var(--duration-move) var(--ease-out);
+  }
+  :is(.hero-meta, .playback-choices) {
+    animation-delay: 40ms;
+    animation-fill-mode: backwards;
+  }
+  :root[data-input=keyboard] :is(.hero-copy > h2, .hero-meta, .playback-heading, .playback-choices, .player-preview, .settings-panel, .movie-grid > .movie-card) {
+    animation-duration: 0s;
+    animation-delay: 0s;
+  }
+  .app :is(.poster-button, .hero-details, .detail-save, .save-button, .playback-tools button, .resume-open) {
+    transition-property: scale, background-color, color, transform;
+    transition-duration: var(--duration-fast);
+    transition-timing-function: var(--ease-out);
+  }
+  :root[data-motion=on][data-input=pointer] .app :is(.poster-button, .hero-details, .detail-save, .save-button, .playback-tools button, .resume-open):active {
+    scale: .96;
+  }
+}
+@keyframes nova-rise { from { opacity: 0; transform: translateY(10px); } }
