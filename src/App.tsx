@@ -1,3 +1,5 @@
+import { ResumeShelf } from './ResumeShelf'
+import { useViewingHistory, ViewingHistory } from './ViewingHistory'
 import { genreLabel, getLanguage, setLanguage, t, useLanguage, type LanguageMode } from './i18n'
 import { MoviePoster } from './MoviePoster'
 import { excludesCountry, matchesRegions } from './catalog-regions'
@@ -349,6 +351,10 @@ export default function App() {
     ? queryResults
     : section === 'search' ? [] : section === 'favorites' ? state.favorites : section === 'history' ? state.history : section === 'home' || section === 'trending' ? overview : feedMovies
   const unfilteredCount = visible.length
+  const viewing = useViewingHistory(state.history)
+  if (viewing.hidden && !query.trim() && ['home','trending','new','films','series'].includes(section)) {
+    visible = visible.filter(movie => !viewing.excluded.has(movie.id))
+  }
   if (regions.length || excludedCountries.length) {
     const countries = new Map(all.filter(movie => movie.country).map(movie => [movie.id, movie.country]))
     visible = visible.filter(movie => {
@@ -364,19 +370,19 @@ export default function App() {
   if (sort === 'year' && !['films', 'series'].includes(section)) visible = [...visible].sort((a, b) => (b.year || 0) - (a.year || 0))
   const recommended = useMemo(() => {
     const pool = [...picks.movies, ...movies.films.slice(0, 30), ...movies.series.slice(0, 30)]
-    return recommendations(pool.filter(movie => movie.poster && !excludesCountry(movie.country, excludedCountries)), state.history, state.favorites, picks.seed, picks.seen, state.taste, state.scores)
-  }, [picks.movies, movies.films, movies.series, state.history, state.favorites, picks.seed, picks.seen, state.taste, state.scores, excludedCountries])
+    return recommendations(pool.filter(movie => !viewing.excluded.has(movie.id) && movie.poster && !excludesCountry(movie.country, excludedCountries)), state.history, state.favorites, picks.seed, picks.seen, state.taste, state.scores)
+  }, [viewing.excluded, picks.movies, movies.films, movies.series, state.history, state.favorites, picks.seed, picks.seen, state.taste, state.scores, excludedCountries])
   // A backdrop must be a backdrop, never a portrait poster enlarged to 1100px.
   const reservedForShelf = new Set(recommended.slice(-12).map(movie => movie.id))
   const heroMovies = [...new Map([...recommended, ...movies.films.slice(0, 30)]
-    .filter(movie => movie.cover && !reservedForShelf.has(movie.id) && !badCovers.has(movie.id) &&
+    .filter(movie => movie.cover && !viewing.excluded.has(movie.id) && !reservedForShelf.has(movie.id) && !badCovers.has(movie.id) &&
       !state.scores[movie.id] && allowedSuggestion(movie, state.taste) && !excludesCountry(movie.country, excludedCountries))
     .map(movie => [movie.id, movie])).values()].slice(0, 8)
   const hero = heroMovies[heroIndex % Math.max(1, heroMovies.length)]
   const heroIds = new Set(heroMovies.map(movie => movie.id))
   const shelfMovies = recommended.filter(movie => !heroIds.has(movie.id)).slice(0, 12)
   const communityMovies = community.titles.map(({ movie }) => movie).filter(movie =>
-    allowedSuggestion(movie, state.taste, false) && !excludesCountry(movie.country, excludedCountries))
+    !viewing.excluded.has(movie.id) && allowedSuggestion(movie, state.taste, false) && !excludesCountry(movie.country, excludedCountries))
   const hasPersonalScores = Boolean(Object.keys(state.scores).length || state.taste.liked.length || state.taste.disliked.length)
   const exposure=JSON.stringify([...(hero?[hero.id]:[]),...shelfMovies.map(m=>m.id)])
   useEffect(()=>{
@@ -482,7 +488,7 @@ export default function App() {
       const enabled = await api!.setCommunityConsent(value)
       if (enabled) notify(t('Обмен оценками включён. Его можно отключить в настройках.'), { label: t('Настройки'), run: openCommunity })
     }} languageMode={languageMode} changeLanguage={changeLanguage} changeMotion={value=>changeToggle('motion', value)} changeBackground={value=>changeToggle('glassBackground', value)}/></Suspense></PageFrame>
-    : profileOpen ? <PageFrame title={t("Профиль")} parent="" back={backPanel}><Suspense fallback={<p role="status">{t("Открываем профиль…")}</p>}><ProfilePage state={state} save={patch=>api!.updateProfile(patch)} collection={()=>go('favorites')} history={()=>go('history')} taste={openTaste} settings={openSettings}/></Suspense></PageFrame>
+    : profileOpen ? <PageFrame title={t("Профиль")} parent="" back={backPanel}><Suspense fallback={<p role="status">{t("Открываем профиль…")}</p>}><ProfilePage summary={<ViewingHistory data={viewing} english={getLanguage() === 'en'}/>} state={state} save={patch=>api!.updateProfile(patch)} collection={()=>go('favorites')} history={()=>go('history')} taste={openTaste} settings={openSettings}/></Suspense></PageFrame>
     : null
   const availableUpdate = update.phase === 'ready' || update.phase === 'downloading' || update.phase === 'external' ? update : null
   const updateKey = availableUpdate && `${availableUpdate.version}:${availableUpdate.phase}`
@@ -501,13 +507,12 @@ export default function App() {
           {parkedPlayer.movie ? <MoviePoster key={parkedPlayer.movie.id} movie={parkedPlayer.movie} lazy={false} decorative/> : <Film size={24}/>}
         </span>
         <span className="player-preview-copy">
-          <strong title={parkedPlayer.title}>{parkedPlayer.title}</strong>
+          <strong>{parkedPlayer.title}</strong>
           <span>{t('Продолжить просмотр')}</span>
         </span>
         <ArrowRight size={19}/>
       </button>
-      <button type="button" className="player-preview-close" aria-label={t('Закрыть плеер «{0}»', parkedPlayer.title)}
-        title={t('Закрыть плеер')} onClick={() => perform(() => api!.closeTab(parkedPlayer.id))}><X size={16}/></button>
+      <button type="button" className="player-preview-close" aria-label={t('Закрыть плеер «{0}»', parkedPlayer.title)} onClick={() => perform(() => api!.closeTab(parkedPlayer.id))}><X size={16}/></button>
     </div>}
 
     <div className="workspace">
@@ -519,6 +524,7 @@ export default function App() {
         <div className="remote-slot" ref={remoteSlot}>{remoteStill && <img className="remote-still" src={remoteStill} alt="" />}</div>
       </div> : <Suspense fallback={<div className="catalog-loading" role="status">{t("Загружаем каталог…")}</div>}><CatalogScene title={section === 'home' ? undefined : section === 'search' ? t("Результаты поиска") : newReleases ? t("Новинки") : group === 'catalog' ? t("Каталог") : group === 'library' ? t("Медиатека") : t("Скоро в NOVA")} anchorVersion={isCatalog ? visible.length : undefined} pageCursor={startupDone && !overlay && !unsafeMenu ? nextCatalogPage : undefined} loadNext={loadMore} subtitle={section === 'history' ? t("Фильмы и сериалы, для которых вы открывали плеер") : undefined} sectionKey={section === 'releases' ? section + releaseTab : section} instant={navigationInstant} viewKey={catalogViewKey + (section === 'releases' ? releaseTab : '')} positions={catalogPositions.current} navigation={localNavigation}>
         {section === 'releases' && !query.trim() ? <UpcomingPage selectedTab={releaseTab} onTabChange={setReleaseTab} hideNavigation taste={state.taste} history={state.history} favorites={state.favorites} items={state.releases} follow={m => api!.followRelease(m)} remove={id => api!.unfollowRelease(id)} check={() => api!.checkReleases()} detail={showDetails} /> : <>
+        {section === 'favorites' && !query.trim() && <ResumeShelf history={state.history} watch={requestWatch} busy={watching}/>}
         {showHero && <>
           <div className="page-heading"><h1 className="heading-5">{t("Обзор")}</h1></div>
           {hero ? <section className="hero" aria-label={hero.title} onMouseEnter={() => setHeroPaused(true)} onMouseLeave={() => setHeroPaused(false)} onFocusCapture={() => setHeroPaused(true)} onBlurCapture={e => { if (!e.currentTarget.contains(e.relatedTarget)) setHeroPaused(false) }}>
@@ -629,17 +635,18 @@ function PlaybackToolbar({ tab, onDetails, onRelated, onProvider, onNavigate, on
   const episode = tab.playback?.episode
   const providers = tab.providers.map((provider, i) => ({ value: String(i), label: provider.name }))
   const voices = tab.providers[tab.provider]?.translations ?? []
-  const metadata = trailer ? t('Трейлер') : episode ? t('Сезон {0} · Серия {1}', episode.season, episode.episode) : tab.movie?.year
+  const metadata = trailer ? t('Трейлер') : episode ? t('Сезон {0} · Серия {1}', episode.season, episode.episode) : null
   return <div className="remote-toolbar playback-toolbar">
     <div className="playback-heading">
-      <button type="button" className="icon-button playback-back" aria-label={t('К описанию фильма')} title={t('К описанию фильма')} onClick={onDetails}><ArrowLeft size={20}/></button>
+      <button type="button" className="icon-button playback-back" aria-label={t('К описанию фильма')} onClick={onDetails}><ArrowLeft size={20}/></button>
+      {tab.movie && <span className="playback-art"><MoviePoster movie={tab.movie} decorative lazy={false}/></span>}
       <div className="playback-heading-copy">
-        <h1 title={tab.movie?.title || tab.title}>{tab.movie?.title || tab.title}</h1>
+        <div className="playback-title"><h1>{tab.movie?.title || tab.title}</h1>{!!tab.movie?.year && <small>{tab.movie.year}</small>}</div>
         {metadata && <p>{metadata}</p>}
       </div>
     </div>
     {!trailer && providers.length > 0 && <div className="playback-choices">
-      <Select label={t('Плеер')} playbackIcon="source" className="provider-select" value={String(tab.provider)}
+      <Select label={t('Источник')} playbackIcon="source" className="provider-select" value={String(tab.provider)}
         onChange={value => { if (Number(value) !== tab.provider) onProvider(Number(value), -1) }} options={providers} />
       {voices.length > 0 && <Select label={t('Озвучка')} playbackIcon="audio" className="translation-select" value={String(tab.translation)}
         onChange={value => { if (Number(value) !== tab.translation) onProvider(tab.provider, Number(value)) }} options={[
@@ -649,13 +656,13 @@ function PlaybackToolbar({ tab, onDetails, onRelated, onProvider, onNavigate, on
     </div>}
     <div className="playback-tools">
       <PlayerMenu related={!trailer ? onRelated : undefined} reload={() => onNavigate('reload')}/>
-      <button type="button" className="icon-button playback-external" aria-label={t('Открыть в браузере')} title={t('Открыть в браузере')} onClick={() => onNavigate('external')}><ExternalLink size={17}/></button>
-      <button type="button" className="icon-button playback-fullscreen" aria-label={t('Полный экран (F11)')} title={t('Полный экран (F11)')} onClick={() => api?.window('fullscreen')}>
+      <button type="button" className="icon-button playback-external" aria-label={t('Открыть в браузере')} onClick={() => onNavigate('external')}><ExternalLink size={17}/></button>
+      <button type="button" className="icon-button playback-fullscreen" aria-label={t('Полный экран (F11)')} onClick={() => api?.window('fullscreen')}>
         <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
           <path d="M9 5H5v4"/><path d="M15 5h4v4"/><path d="M9 19H5v-4"/><path d="M15 19h4v-4"/>
         </svg>
       </button>
-      {onClose && <button type="button" className="icon-button playback-close" aria-label={t('Закрыть {0}', tab.title)} title={t('Закрыть {0}', tab.title)} onClick={onClose}><X size={18}/></button>}
+      {onClose && <button type="button" className="icon-button playback-close" aria-label={t('Закрыть {0}', tab.title)} onClick={onClose}><X size={18}/></button>}
     </div>
   </div>
 }
@@ -702,7 +709,7 @@ const MovieCard = memo(function MovieCard({ movie, saved, showType, favorite, de
 }) {
   useLanguage()
   const contextMenu = () => { void api?.filmMenu(movie).catch(() => {}) }
-  const rating = community ? <span className="poster-rating" title={t('Оценок NOVA · {0}', community.count)}>NOVA {community.average.toFixed(1)}</span>
+  const rating = community ? <span className="poster-rating" aria-description={t('Оценок NOVA · {0}', community.count)}>NOVA {community.average.toFixed(1)}</span>
     : movie.rating ? <span className={`poster-rating ${movie.rating < 7 ? 'neutral-rating' : ''}`}>{movie.rating.toFixed(1)}</span> : null
   const save = <button className={`poster-save ${saved ? 'is-saved' : ''}`}
     aria-label={saved ? t("Убрать «{0}» из коллекции", movie.title) : t("Сохранить «{0}»", movie.title)}

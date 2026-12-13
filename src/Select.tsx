@@ -32,8 +32,8 @@ export function Select({ value, options, onChange, label, className = '', typeah
   const alternatives = options.filter(option => option.value !== value)
   const finish = (focus=false) => {setOpen(false);if(focus)trigger.current?.focus({preventScroll:true})}
   const optionIcon = (option:Choice):MenuIconName|undefined=>option.icon||(!playbackIcon ? (label===t('Озвучка')?'Volume2':label===t('Плеер')?'Play':undefined) : undefined)
-  const preferredWidth = playbackIcon === 'audio' ? 328 : playbackIcon === 'source' ? 216 : label === t('Озвучка') ? 300 : 200
-  const native=useNativeMenu({open,id,label,anchor:trigger,width:Math.max(trigger.current?.offsetWidth||0,preferredWidth),title:playbackIcon?label:undefined,variant:playbackIcon?'playback':undefined,align:playbackIcon?'end':undefined,focus:focusMenu.current,items:alternatives.map(option=>({...option,label:t(option.label),icon:optionIcon(option),provider:playbackIcon==='source',checked:false})),action:next=>{if(options.some(option=>option.value===next))onChange(next)},close:finish})
+  const preferredWidth = playbackIcon ? 334 : label === t('Озвучка') ? 300 : 200
+  const native=useNativeMenu({open,id,label,anchor:trigger,width:Math.max(trigger.current?.offsetWidth||0,preferredWidth),title:playbackIcon && selected?t(selected.label):undefined,maxHeight:playbackIcon?372:undefined,variant:playbackIcon?'playback':undefined,align:playbackIcon?'end':undefined,focus:focusMenu.current,items:alternatives.map(option=>({...option,label:t(option.label),icon:optionIcon(option),provider:playbackIcon==='source',checked:false})),action:next=>{if(options.some(option=>option.value===next))onChange(next)},close:finish})
   const close = (focus = false) => {
     if (native.enabled) void window.kadr?.closeMenu?.(id)
     finish(focus)
@@ -73,16 +73,15 @@ export function Select({ value, options, onChange, label, className = '', typeah
     return()=>{document.removeEventListener('scroll',scroll,true);window.removeEventListener('resize',place);popup.hidePopover()}
   },[open,options.length,label,id,native.enabled])
   return <>
-    <button ref={trigger} type="button" role="combobox" aria-label={label} aria-haspopup="listbox" aria-expanded={open} aria-controls={open&&!native.enabled?id:undefined} disabled={!alternatives.length} data-icon={selected?.icon} className={`select-trigger ${className}${playbackIcon?' playback-select':''}`} title={playbackIcon && selected ? t(selected.label) : undefined} onClick={event=>{if(open)close();else{focusMenu.current=event.detail===0?'first':null;setOpen(true)}}} onKeyDown={event=>{
+    <button ref={trigger} type="button" role="combobox" aria-label={label} aria-description={playbackIcon && selected ? t(selected.label) : undefined} aria-haspopup="listbox" aria-expanded={open} aria-controls={open&&!native.enabled?id:undefined} disabled={!alternatives.length} data-icon={selected?.icon} className={`select-trigger ${className}${playbackIcon?' playback-select':''}`} onClick={event=>{if(open)close();else{focusMenu.current=event.detail===0?'first':null;setOpen(true)}}} onKeyDown={event=>{
       findByYear(event)
       if(event.key==='ArrowDown'||event.key==='ArrowUp'){event.preventDefault();focusMenu.current=event.key==='ArrowUp'?'last':'first';if(open&&native.enabled)native.focus(focusMenu.current);else if(open){const items=[...menu.current!.querySelectorAll<HTMLButtonElement>('[role=option]')];(focusMenu.current==='last'?items.at(-1):items[0])?.focus()}else setOpen(true)}
       if(event.key==='Escape'&&open){event.preventDefault();close(true)}
     }}>{playbackIcon ? <>
       {playbackIcon === 'audio' ? <AudioWaves/> : <PlayerScreen/>}
-      <span className="playback-select-copy"><span className="playback-select-label">{label}</span><span className="playback-select-value">{selected ? t(selected.label) : value}</span></span>
-      {selected?.secondary && <span className="playback-quality">{selected.secondary}</span>}
+      <span className="playback-select-value">{playbackIcon === 'audio' && value === '-1' ? label : selected ? t(selected.label) : value}</span>
     </> : <>{leading}{prefix && <span className="select-prefix">{prefix}</span>}{selected&&optionIcon(selected)&&<MenuIcon name={optionIcon(selected)!}/>}<span>{selected ? t(selected.label) : value}</span></>}
-    {alternatives.length > 0&&<ChevronDown className={playbackIcon?'playback-chevron':undefined} size={14}/>}</button>
+    {!playbackIcon && alternatives.length > 0&&<ChevronDown size={14}/>}</button>
     {open&&!native.enabled&&createPortal(<div ref={menu} id={id} className={`control-menu${playbackIcon?' playback-options-menu':''}`} popover="manual" role="listbox" aria-label={label} onKeyDown={event=>{
       findByYear(event)
       const buttons=[...menu.current!.querySelectorAll<HTMLButtonElement>('[role=option]')],index=buttons.indexOf(document.activeElement as HTMLButtonElement)

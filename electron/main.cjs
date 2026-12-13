@@ -16,6 +16,7 @@ const fs = require('node:fs/promises');
 const { randomBytes } = require('node:crypto');
 const { createLanSync } = require('./lan-sync.cjs');
 const librarySync = require('./library-sync.cjs');
+const playbackChoice = require('./playback-choice.cjs');
 const { pathToFileURL } = require('node:url');
 const { SOURCE, API, webUrl, contentInfo, movieId, normalizeMovie, parseBlacklist, normalizePlayers, contentWarnings } = require('./core.cjs');
 const adblock = require('./adblock.cjs');
@@ -527,16 +528,40 @@ function providerHost(provider) {
   return ['alloha', 'turbo', 'veoveo'].includes(provider?.name.toLowerCase()) ? `${SOURCE}/` : '';
 }
 
-function remoteTab({ title, url, kind = 'site', movie = null, providers = [], embedTrailer = true, previewRect }) {
+function remoteTab({ title, url, kind = 'site', movie = null, providers = [], translation = -1, embedTrailer = true, previewRect }) {
   const id = `tab-${nextTab++}`;
   const hostUrl = kind === 'trailer' && embedTrailer ? `${SOURCE}/` : kind === 'player' ? providerHost(providers[0]) : '';
-  const t = { id, title, url, hostUrl, targetUrl: url, kind, movie, providers, provider: 0, translation: -1, error: '', blocked: 0, recoveryAttempts: 0 };
+  const t = { id, title, url, hostUrl, targetUrl: url, kind, movie, providers, provider: 0, translation, error: '', blocked: 0, recoveryAttempts: 0 };
   if (previewRect) { t.preview = true; t.previewOwner = active; t.previewRect = previewRect; }
   tabs.set(id, t);
   attachRemoteView(t);
   if (t.preview) layout(); else activate(id);
   loadRemote(t);
   return id;
+}
+
+function switchPlayback(t, provider, translation, manual) {
+  const p = t.providers[provider];
+  clearWarningProbe(t);
+  clearTimeout(t.recoveryTimer); t.recoveryAttempts = 0;
+  const old = state.history.find(item => item.id === t.movie?.id);
+  const episode = t.playback?.episode || old?.resumeEpisode;
+  const time = t.playback?.time ?? old?.resumePosition;
+  t.provider = provider; t.translation = translation; t.error = ''; t.playback = null; t.probedAt = 0; t.resume = undefined;
+  const url = translation === -1 ? p.url : p.translations[translation].url;
+  t.targetUrl = t.movie?.type === 'series' && episode ? librarySync.collapsEpisodeUrl(url, episode, time) || url : url;
+  if (t.movie?.type === 'film' && time > 5 && !old?.completed) t.resume = { time, expires: Date.now() + 12000 };
+  t.hostUrl = providerHost(p);
+  if (manual) {
+    t.failedProviders = new Set();
+    if (t.movie) state.playbackChoices = playbackChoice.remember(state.playbackChoices || [], t.movie.id, p, translation);
+    state.preferredProvider = p.name;
+    save().catch(() => {});
+  }
+  const wc = t.view.webContents;
+  if (t.recovering || wc.isCrashed()) { rebuildRemote(t); return; }
+  loadRemote(t);
+  emit();
 }
 
 function loadRemote(t) {
@@ -674,7 +699,25 @@ function attachRemoteView(t) {
   });
   wc.on('page-title-updated', (_, value) => { if (kind !== 'player') t.title = value.slice(0, 100); notify(); });
   wc.on('did-fail-load', (_, code, description, _url, isMainFrame) => {
-    if (isMainFrame && code !== -3) { t.error = `Страница не загрузилась (${description}). Попробуйте другой плеер или обновите страницу.`; notify(); }
+    if (!isMainFrame || code === -3 || tabs.get(id) !== t || t.view !== view) return;
+    if (kind === 'player' && active === id && _url === (t.hostUrl || t.targetUrl) &&
+        [-7, -100, -101, -102, -105, -118].includes(code)) {
+      // Only retry a failing navigation, never a paused or buffering video.
+      t.failedProviders ??= new Set();
+      const failed = t.provider;
+      if (t.translation < 0) t.failedProviders.add(failed);
+      const next = t.translation >= 0 ? failed : t.providers.findIndex((_, i) => !t.failedProviders.has(i));
+      if (next >= 0) {
+        const failedUrl = t.targetUrl;
+        setImmediate(() => {
+          if (tabs.get(id) !== t || t.view !== view || t.targetUrl !== failedUrl || t.provider !== failed || active !== id) return;
+          switchPlayback(t, next, -1, false);
+        });
+        return;
+      }
+    }
+    t.error = `Страница не загрузилась (${description}). Попробуйте другой плеер или обновите страницу.`;
+    notify();
   });
   wc.on('render-process-gone', (_event, details) => {
     if (tabs.get(id) !== t || t.view !== view) return;
@@ -1025,22 +1068,24 @@ function registerHandlers() {
     const providers = [...await playersFor(movie.id)];
     if (!providers.length) throw new Error('Источник пока не нашёл плеер. Добавьте фильм в «Ожидаю», чтобы узнать о появлении.');
     await preparePlayerSession();
-    const preferred = providers.findIndex(p => p.name.toLowerCase() === state.preferredProvider?.toLowerCase());
-    const initial = preferred >= 0 ? preferred : providers.findIndex(p => p.name.toLowerCase() === 'collaps');
-    if (initial > 0) providers.unshift(providers.splice(initial, 1)[0]);
     const previous = [...tabs.values()].find(t => t.kind === 'player');
     if (previous) closeTab(previous.id);
     if (tabs.size >= 10) throw new Error('Открыто 10 вкладок. Закройте одну из них.');
     const old = state.history.find(m => m.id === movie.id);
-    let url = providers[0].url;
-    if (!old?.completed && old?.resumeEpisode && movie.type === 'series') {
-      const supported = providers.findIndex(provider => librarySync.collapsEpisodeUrl(provider.url, old.resumeEpisode));
-      if (supported >= 0) {
-        providers.unshift(providers.splice(supported, 1)[0]);
-        url = librarySync.collapsEpisodeUrl(providers[0].url, old.resumeEpisode, old.resumePosition);
-      }
+    const choice = state.playbackChoices?.find(item => item.id === movie.id);
+    const episode = !old?.completed && movie.type === 'series' && old?.resumeEpisode;
+    const ordered = playbackChoice.orderSources(providers, choice, state.preferredProvider || 'Collaps',
+      p => episode && librarySync.collapsEpisodeUrl(p.url, episode));
+    const first = ordered[0];
+    let track = playbackChoice.preferredTrack(first, choice);
+    let url = first.translations[track]?.url || first.url;
+    if (episode) {
+      const resumed = librarySync.collapsEpisodeUrl(url, episode, old.resumePosition);
+      const base = librarySync.collapsEpisodeUrl(first.url, episode, old.resumePosition);
+      if (!resumed && base) track = -1;
+      url = resumed || base || url;
     }
-    const id = remoteTab({ title: movie.title, url, kind: 'player', movie, providers });
+    const id = remoteTab({ title: movie.title, url, kind: 'player', movie, providers: ordered, translation: track });
     if (movie.type === 'film' && !old?.completed && old?.resumePosition > 5) {
       tabs.get(id).resume = { time: old.resumePosition, expires: Date.now() + 12000 };
     }
@@ -1054,18 +1099,10 @@ function registerHandlers() {
     if (!t || t.kind !== 'player' || !Number.isInteger(provider) || !t.providers[provider]) throw new Error('Плеер не найден');
     const p = t.providers[provider];
     if (!Number.isInteger(translation) || translation < -1 || translation >= p.translations.length) throw new Error('Озвучка не найдена');
-    clearWarningProbe(t);
-    clearTimeout(t.recoveryTimer); t.recoveryAttempts = 0;
-    t.provider = provider; t.translation = translation; t.error = ''; t.playback = null; t.probedAt = 0; t.resume = undefined;
-    const url = translation === -1 ? p.url : p.translations[translation].url;
-    t.targetUrl = url;
-    t.hostUrl = providerHost(p);
-    state.preferredProvider = p.name;
-    save().catch(() => {});
-    const wc = t.view.webContents;
-    if (t.recovering || wc.isCrashed()) { rebuildRemote(t); return; }
-    loadRemote(t);
-    emit();
+    if (provider !== t.provider && translation === -1) {
+      translation = playbackChoice.preferredTrack(p, state.playbackChoices?.find(c => c.id === t.movie?.id));
+    }
+    switchPlayback(t, provider, translation, true);
   });
   handle('favorite', async input => {
     const movie = cleanMovie(input);
@@ -1209,6 +1246,7 @@ async function createWindow() {
       try { const movie = cleanMovie(score.movie); return [[movie.id, { movie, value: score.value }]]; } catch { return []; }
     }));
     state.sidebarCollapsed = saved.sidebarCollapsed === true;
+    state.playbackChoices = Array.isArray(saved.playbackChoices) ? saved.playbackChoices.filter(c => Number.isSafeInteger(c?.id)).slice(0,100) : [];
     state.preferredProvider = typeof saved.preferredProvider === 'string' ? saved.preferredProvider.slice(0, 100) : '';
     state.favorites = (saved.favorites || []).flatMap(m => { try { return [cleanMovie(m)]; } catch { return []; } });
     state.history = (saved.history || []).flatMap(m => { try { return [{ ...cleanMovie(m), openedAt: String(m.openedAt || ''), watchedSeconds: Math.max(0, Math.min(1e8, Number(m.watchedSeconds) || 0)), lastWatchedAt: String(m.lastWatchedAt || ''), watchedDuration: Number(m.watchedDuration) > 600 && Number(m.watchedDuration) < 200000 ? Number(m.watchedDuration) : undefined, watchedRanges: (Array.isArray(m.watchedRanges) ? m.watchedRanges : []).filter(r => Array.isArray(r) && r.length === 2 && r.every(Number.isFinite) && r[0] >= 0 && r[1] > r[0] && r[1] < 200000).slice(-300), completed: m.completed === true }]; } catch { return []; } }).slice(0, 80);

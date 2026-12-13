@@ -97,7 +97,8 @@ function AccountRow({ title, icon, onClick }: { title: string; icon: ReactNode; 
   return <button className="account-row" onClick={onClick}>{icon}<span>{title}</span><ChevronRight size={17} aria-hidden="true"/></button>
 }
 
-export function MobileProfile({ account, change, open }: {
+export function MobileProfile({ account, change, open, summary }: {
+  summary: React.ReactNode
   account: Account; change: (data: Partial<Account>) => void; open: (page: AccountPage | 'library') => void
 }) {
   const [name, setName] = useState<string>()
@@ -124,6 +125,7 @@ export function MobileProfile({ account, change, open }: {
         <button className="pill" type="button" onClick={() => setName(undefined)}>{mobileText('Отмена', 'Cancel')}</button>
       </form>}
     </div>
+    {summary}
     {error && <p role="alert">{mobileText('Не удалось открыть изображение.', 'Could not open the image.')}</p>}
     <div className="account-rows">
       <AccountRow title={mobileText('Моя коллекция', 'My collection')} icon={<Bookmark size={19}/>} onClick={() => open('library')}/>

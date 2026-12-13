@@ -5,7 +5,7 @@ import { Bookmark, Camera, Check, ChevronRight, Clock3, Pencil, Settings, X } fr
 import { ProfileAvatar } from './ProfileAvatar'
 import type { AppState, LocalProfile } from './types'
 
-export default function ProfilePage({ state, save, collection, history, taste, settings }: { state: AppState; save: (patch: Partial<LocalProfile>) => Promise<void>; collection: () => void; history: () => void; taste: () => void; settings: () => void }) {
+export default function ProfilePage({ summary, state, save, collection, history, taste, settings }: { summary: React.ReactNode; state: AppState; save: (patch: Partial<LocalProfile>) => Promise<void>; collection: () => void; history: () => void; taste: () => void; settings: () => void }) {
   const profile = state.profile
   const [editing, setEditing] = useState(false), [name, setName] = useState(t(profile.name)), [error, setError] = useState(''), [busy, setBusy] = useState(false)
   const input = useRef<HTMLInputElement>(null), file = useRef<HTMLInputElement>(null), pencil = useRef<HTMLButtonElement>(null), alive = useRef(true)
@@ -46,6 +46,7 @@ export default function ProfilePage({ state, save, collection, history, taste, s
       {profile.avatar && <button className="profile-reset-photo" disabled={busy} onClick={async()=>{setBusy(true);setError('');try{await save({avatar:''})}catch(e){if(alive.current)setError((e as Error).message)}finally{if(alive.current)setBusy(false)}}}>{t("Убрать аватарку")}</button>}
     </div>
     {error && <p className="profile-error" role="alert">{error}</p>}
+    {summary}
     <div className="profile-library">
       <h2>{t("Медиатека")}</h2>
       <div className="profile-destinations">

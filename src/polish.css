@@ -1,14 +1,14 @@
-/* Shared Neverlose-style material for navigation, selectors and feedback. */
-.control-menu { position: fixed; inset: auto; margin: 0; padding: 8px; width: 256px; max-width: calc(100vw - 24px); max-height: min(320px,calc(100dvh - 48px)); overflow: auto; border: 0; border-radius: 16px; color: var(--fg); background: var(--menu-glass); backdrop-filter: var(--menu-blur); box-shadow: var(--menu-shadow); isolation: isolate; scrollbar-width: thin; scrollbar-color: var(--edge) transparent; }
+/* Shared NOVA material for navigation, selectors and feedback. */
+.control-menu { position: fixed; inset: auto; margin: 0; padding: 8px; width: 256px; max-width: calc(100vw - 24px); max-height: min(320px,calc(100dvh - 48px)); overflow: auto; border: 0; border-radius: 22px; color: var(--fg); background: var(--menu-glass); backdrop-filter: var(--menu-blur); box-shadow: var(--menu-shadow); isolation: isolate; scrollbar-width: thin; scrollbar-color: var(--edge) transparent; }
 .control-menu:popover-open { display: block; animation: control-menu-enter 180ms cubic-bezier(.25,1,.5,1); }
-.control-menu.lg-surface { border-radius: 16px !important; }
+.control-menu.lg-surface { border-radius: 22px !important; }
 .control-menu::backdrop { background: transparent; pointer-events: none; }
 .control-menu > button { position: relative; z-index: 1; display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 8px 12px; border: 0; border-radius: 9px; color: var(--secondary); background: transparent; font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
 .control-menu > button > span:not(.material-symbol, .provider-mark, .playback-quality) { flex: 1; }
 .control-menu > button:is(:hover,:focus-visible) { background: transparent; color: var(--fg); }
 .control-menu.player-menu > button:is(:hover,:focus-visible) { background: var(--selection); }
 .control-menu > button:focus-visible { outline: 1px solid var(--accent); outline-offset: -1px; }
-.control-menu > .selection-highlight { border-radius: 9px; background: var(--selection); }
+.control-menu > .selection-highlight { border-radius: 14px; background: var(--selection); }
 .control-menu > button[aria-selected=true] { color: var(--fg); }
 .control-menu > button[aria-selected=true] > .material-symbol { color: #9bacff; }
 .app .select-trigger { border: 0; border-radius: 999px; background: var(--nav-glass); box-shadow: var(--nav-shadow); backdrop-filter: blur(12px); }
@@ -42,14 +42,16 @@
 .poster-hover > .poster-liquid-action { display: flex; flex-direction: column; justify-content: center; gap: 0; width: 44px; min-width: 44px; height: 44px; min-height: 44px; max-width: calc(100% - 24px); padding: 0; border-radius: 16px; background: #ffffff16; box-shadow: inset 0 0 0 1px #ffffff26,inset 0 1px 0 #ffffff38,0 12px 32px #0005; color: white; transform: scale(.94); transition: transform 180ms cubic-bezier(.25,1,.5,1); }
 .poster-wrap:hover .poster-liquid-action,.poster-button:focus-visible .poster-liquid-action { transform: scale(1); }
 @media (prefers-reduced-transparency: no-preference) and (forced-colors: none) {
-  .app:not([data-catalog-scrolling]) .poster-wrap:hover .poster-liquid-action,
-  .app:not([data-catalog-scrolling]) .poster-button:focus-visible .poster-liquid-action { backdrop-filter: blur(10px) saturate(1.2); }
+  .poster-wrap:hover .poster-liquid-action,
+  .poster-button:focus-visible .poster-liquid-action { backdrop-filter: blur(10px) saturate(1.2); }
 }
 .catalog-results > .movie-grid .poster-wrap { content-visibility: auto; }
-.app[data-catalog-scrolling] .catalog-content .poster-wrap { transform: none; transition: none; }
+/* Keep glass live. Only suppress the lift on the card passing under the pointer. */
+.catalog-content.is-scrolling .movie-card:hover .poster-wrap { transform: none; transition: none; }
 .poster-liquid-action .material-symbol { --icon-weight: 400; }
 .kadr-topnav .movie-detail-page { background: transparent; border: 0; box-shadow: none; }
-.header-menu { width: 240px; }
+.header-menu { width: 240px; border-radius:24px; }
+.header-menu .header-menu-indicator,.header-menu-content button { border-radius:16px; }
 .header-notices { width: 320px; }
 .header-notices .header-menu-content {
   display: flex;

@@ -75,20 +75,17 @@ export default function CatalogScene({ sectionKey, instant = false, viewKey, pos
   useLayoutEffect(() => {
     const root = viewport.current, target = pageEnd.current, edge = bottomEdge.current
     if (!root || !target || !edge) return
-    const app = root.closest('.app')
     let idle: ReturnType<typeof setTimeout> | undefined
     let scrolling = false
     const stop = () => {
       scrolling = false
       root.classList.remove('is-scrolling')
-      app?.removeAttribute('data-catalog-scrolling')
     }
     const scroll = () => {
       if (!pending.current) position.current.top = root.scrollTop
       if (!scrolling) {
         scrolling = true
         root.classList.add('is-scrolling')
-        app?.setAttribute('data-catalog-scrolling', '')
       }
       clearTimeout(idle)
       idle = setTimeout(stop, 180)

@@ -1,4 +1,9 @@
 declare module '*.cjs' {
+  type Source = import('./catalog').Source
+  export type PlaybackChoice = { id: number; provider: string; voice: string; quality: string }
+  export function remember(items: PlaybackChoice[], id: number, provider: Source, track: number): PlaybackChoice[]
+  export function preferredTrack(provider: Source, choice?: PlaybackChoice): number
+  export function orderSources(items: Source[], choice: PlaybackChoice | undefined, fallback: string, supports: (provider: Source) => boolean): Source[]
   export function observe(records: import('./sync-types').SyncRecords, library: import('./sync-types').SyncLibrary, writer: string): import('./sync-types').SyncRecords
   export function merge(local: import('./sync-types').SyncRecords, remote: import('./sync-types').SyncRecords): import('./sync-types').SyncRecords
   export function apply(records: import('./sync-types').SyncRecords, library: import('./sync-types').SyncLibrary): import('./sync-types').SyncLibrary

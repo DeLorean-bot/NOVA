@@ -117,8 +117,8 @@ export function AppNavigation({ state, group, instant, navigate, search, setting
     </nav>
     <div className="header-actions">
       {otherTabs.length>0&&<Select label={t("Открытые плееры")} className="header-players" value="" onChange={value=>{if(value)activateTab(value)}} options={[{value:'',label:t("Открытые плееры")},...otherTabs.map(tab=>({value:tab.id,label:tab.title}))]}/>}
-      <button className="header-search global-search-launch" aria-label={t("Открыть поиск")} aria-description={t("Поиск · Ctrl L")} onClick={search}><Search size={18} className="header-search-icon"/><span>{t("Поиск")}</span></button>
-      {updateTitle && <button className="nav-round" aria-label={updateTitle} title={updateTitle} onClick={openUpdates}><ArrowDown size={18} className="header-update-icon"/><span className="header-notice-dot" aria-hidden="true"/></button>}
+      <button className="header-search global-search-launch nav-round" aria-label={t("Открыть поиск")} aria-description={t("Поиск · Ctrl L")} onClick={search}><Search size={18} className="header-search-icon"/><span>{t("Поиск")}</span><kbd aria-hidden="true">Ctrl L</kbd></button>
+      {updateTitle && <button className="nav-round" aria-label={updateTitle} onClick={openUpdates}><ArrowDown size={18} className="header-update-icon"/><span className="header-notice-dot" aria-hidden="true"/></button>}
       <button className="nav-round" ref={notices} aria-label={t("Уведомления о премьерах")}  aria-haspopup="menu" aria-expanded={open === 'notices'} aria-controls={open==='notices'&&!native.enabled?id:undefined} onClick={event => toggle('notices',event.detail===0)} onKeyDown={event=>menuKeys('notices',event)}><Bell size={18} className="header-bell-icon"/>{hasUnread && <span className="header-notice-dot" />}</button>
       <button className="nav-round header-theme" aria-label={state.theme === 'dark' ? t("Светлая тема") : t("Тёмная тема")}  onClick={event => { const r = event.currentTarget.getBoundingClientRect(); theme({x:r.x+r.width/2,y:r.y+r.height/2}) }}><span className="theme-symbol"><span data-active={state.theme === 'dark'}><Sun size={19}/></span><span data-active={state.theme === 'light'}><Moon size={19}/></span></span></button>
       <button className="header-profile nav-pill" ref={profile} aria-haspopup="menu" aria-expanded={open === 'profile'} aria-label={t(state.profile.name)} aria-controls={open==='profile'&&!native.enabled?id:undefined} onClick={event => toggle('profile',event.detail===0)} onKeyDown={event=>menuKeys('profile',event)}><ProfileAvatar profile={state.profile}/><span className="profile-label">{t(state.profile.name)}</span><ChevronDown size={12} className="header-profile-chevron"/></button>
@@ -209,7 +209,7 @@ export function CatalogLayoutToggle({ value, change }: { value: CatalogLayout; c
     <SelectionHighlight container={root} axis="horizontal" value={value} />
     {(['list', 'grid'] as const).map(mode => {
       const label = t(mode === 'list' ? 'Списком' : 'Карточками')
-      return <button key={mode} type="button" data-selection-key={mode} aria-label={label} title={label} aria-pressed={mode === value} onClick={() => change(mode)}>
+      return <button key={mode} type="button" data-selection-key={mode} aria-label={label} aria-pressed={mode === value} onClick={() => change(mode)}>
         <span className={`catalog-layout-icon ${mode}`} aria-hidden="true" />
       </button>
     })}

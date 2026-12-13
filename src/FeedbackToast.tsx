@@ -41,8 +41,8 @@ export function FeedbackToast({ notice, title = notice?.movie.title, message, cl
     onFocusCapture={() => setFocused(true)} onBlurCapture={event => { if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false) }}>
     <span className="feedback-toast-art" aria-hidden="true">{notice ? <MoviePoster movie={notice.movie} lazy={false} decorative/> : <Info size={18}/>}</span>
     <div className="feedback-toast-copy" role="status" aria-atomic="true">
-      {title && <strong title={title}>{title}</strong>}
-      <span title={text}>{text}</span>
+      {title && <strong>{title}</strong>}
+      <span>{text}</span>
     </div>
     {command && <button className="feedback-undo" disabled={busy} onClick={async () => {
       setBusy(true)

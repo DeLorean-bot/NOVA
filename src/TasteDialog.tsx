@@ -61,7 +61,7 @@ export default function TasteDialog({ taste, scores = {}, scoreTitle, detail, ra
       </article>)}
     </div>
     {taste.blockedGenres.length > 0 && <section className="taste-opinion-group"><h2>{t("Скрытые жанры")}</h2>{taste.blockedGenres.map(genre =>
-      <button key={genre} className="quiet-button" title={t("Вернуть")} aria-label={t("Вернуть") + ' · ' + genreLabel(genre)} onClick={() => clearGenre(genre).catch(failure => setError(failure.message))}>{genreLabel(genre)}<X size={15}/></button>,
+      <button key={genre} className="quiet-button" aria-label={t("Вернуть") + ' · ' + genreLabel(genre)} onClick={() => clearGenre(genre).catch(failure => setError(failure.message))}>{genreLabel(genre)}<X size={15}/></button>,
     )}</section>}
   </section>
 }

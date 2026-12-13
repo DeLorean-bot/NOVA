@@ -85,7 +85,7 @@ export function WatchFinale({ movie, next, still, score, saved, busy, suspended,
   }}>
     {backdrop && <img className="finale-backdrop" src={backdrop} alt="" onError={() => setUnavailableArt(art => [...art, backdrop])} />}
     <div className="finale-stage" inert={ratingOpen}>
-      <button type="button" className="icon-button finale-dismiss" aria-label={t('Вернуться к плееру')} title={t('Вернуться к плееру')} onClick={close}><X size={20}/></button>
+      <button type="button" className="icon-button finale-dismiss" aria-label={t('Вернуться к плееру')} onClick={close}><X size={20}/></button>
       {next && <div className="finale-trailer" data-preview={Boolean(preview || loading)} ref={slot} aria-label={t('Трейлер')} />}
       <div className="finale-dock">
         <div className="finale-next">
@@ -98,8 +98,7 @@ export function WatchFinale({ movie, next, still, score, saved, busy, suspended,
               <button className="quiet-button" type="button" disabled={loading} onClick={preview ? closeTrailer : () => void openTrailer()}>
                 <Clapperboard size={17}/>{t(preview ? 'Закрыть трейлер' : loading ? 'Загружаем трейлер…' : 'Смотреть трейлер')}
               </button>
-              <button className="quiet-button finale-bookmark" type="button" aria-pressed={saved} aria-label={t(saved ? 'В коллекции' : 'Буду смотреть')}
-                title={t(saved ? 'В коллекции' : 'Буду смотреть')} onClick={() => favorite(next)}>{saved ? <Check size={18}/> : <Bookmark size={18}/>}</button>
+              <button className="quiet-button finale-bookmark" type="button" aria-pressed={saved} aria-label={t(saved ? 'В коллекции' : 'Буду смотреть')} onClick={() => favorite(next)}>{saved ? <Check size={18}/> : <Bookmark size={18}/>}</button>
             </div>
           </>}
         </div>

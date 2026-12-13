@@ -3,7 +3,7 @@ let config=null,base=null,lastSerial=0,backdropRevision=0;
 const send=(type,value,keyboard=false)=>{if(config)api.command({serial:config.serial,type,value,keyboard})};
 function icon(name,extra=''){const node=document.createElement('span');node.className=`icon ${extra}`;node.setAttribute('aria-hidden','true');node.textContent=String.fromCodePoint(base.icons[name]||base.icons.Info);return node}
 const focusable = () => [...panel.querySelectorAll('button:not(:disabled)')];
-function focus(edge){const buttons=focusable();(edge==='last'?buttons.at(-1):buttons.find(button=>button.getAttribute('aria-selected')==='true')||buttons[0]||header.querySelector('button'))?.focus({preventScroll:true})}
+function focus(edge){const buttons=focusable();(edge==='last'?buttons.at(-1):buttons.find(button=>button.getAttribute('aria-selected')==='true')||items.querySelector('button:not(:disabled)')||buttons[0]||header.querySelector('button'))?.focus({preventScroll:true})}
 async function render(next) {
   const initial = lastSerial !== next.serial;
   const previousButtons = focusable();
@@ -26,7 +26,25 @@ async function render(next) {
   if (initial) backdrop.removeAttribute('src');
   lastSerial = next.serial;
 
-  if (next.model.title) {
+  const picker = playback && !!next.model.title;
+  panel.classList.toggle('picker', picker);
+  if (picker) {
+    panel.setAttribute('role','group');
+    items.setAttribute('role','listbox');
+    items.setAttribute('aria-label',next.model.label);
+    const title = document.createElement('strong');
+    title.textContent = next.model.title;
+    const dismiss = document.createElement('button');
+    dismiss.className = 'dismiss';
+    dismiss.setAttribute('aria-label',next.model.closeLabel || 'Close');
+    dismiss.append(icon('X'));
+    dismiss.onclick = () => send('dismiss',null,true);
+    header.append(title,dismiss);
+  } else {
+    items.removeAttribute('role');
+    items.removeAttribute('aria-label');
+  }
+  if (!picker && next.model.title) {
     const title = document.createElement('span');
     title.textContent = next.model.title;
     header.append(title);
@@ -108,7 +126,7 @@ async function render(next) {
     empty.textContent = next.model.empty || 'Нет вариантов';
     items.append(empty);
   }
-  items.scrollTop = initial ? 0 : previousScroll;
+  items.scrollTop = initial || picker ? 0 : previousScroll;
   if (!initial && previousIndex >= 0) {
     const buttons = focusable();
     const replacement = buttons.find(button => button.dataset.value === activeValue)

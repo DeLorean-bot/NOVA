@@ -1,3 +1,4 @@
+import { resumeCaption } from './ResumeShelf'
 import { genreLabel, getLanguage, t } from './i18n'
 import { mergeMovieDetails, movieUnavailable } from './movie-availability'
 import { OpinionButtons } from './OpinionButtons'
@@ -15,8 +16,8 @@ function Tomato({ score }: { score?: number }) {
 }
 
 export default function MovieDetails({ initial, progress, saved, followed, busy, close, watch, favorite, follow, notify, taste, rate, shareConfigured, sharePending }: { initial: Movie; progress?: Movie; saved: boolean; followed: boolean; busy: boolean; close: () => void; watch: (m: Movie) => void; favorite: (m: Movie) => void; follow: (m: Movie) => void; notify: (s: string) => void; taste:import('./types').Taste;rate:(m:Movie,a:import('./types').FilmOpinion)=>void; shareConfigured: boolean; sharePending: boolean }) {
-  const episode = !progress?.completed && progress?.resumeEpisode
-  const watchLabel = progress?.completed ? 'Смотреть снова' : episode || (progress?.resumePosition ?? 0) > 5 ? 'Продолжить' : 'Смотреть'
+  const caption = resumeCaption(progress)
+  const watchLabel = progress?.completed ? 'Смотреть снова' : caption ? 'Продолжить' : 'Смотреть'
   const dialog = useRef<HTMLElement>(null)
   const [movie, setMovie] = useState(initial)
   const [loading, setLoading] = useState(true)
@@ -68,7 +69,7 @@ export default function MovieDetails({ initial, progress, saved, followed, busy,
           <button type="button" className="primary-button detail-watch" onClick={() => unavailable ? follow(movie) : watch(movie)} disabled={busy || (unavailable && followed)} aria-busy={busy}>
             {busy ? <RotateCw size={18} className="spin"/> : unavailable ? <Bell size={20}/> : <span className="detail-play-icon" aria-hidden="true"/>}
             <span className="detail-watch-copy" role={busy ? 'status' : undefined}>{actionLabel}
-              {!busy && !unavailable && episode && <small>{t('Сезон {0} · Серия {1}', episode.season, episode.episode)}</small>}
+              {!busy && !unavailable && caption && <small>{caption}</small>}
             </span>
           </button>
           <button className="quiet-button detail-trailer" data-icon="Film" onClick={trailer} disabled={trailerBusy}>{trailerBusy ? <RotateCw size={18} className="spin" /> : <Film size={18} />}{movie.trailer ? t("Трейлер") : t("Трейлеры на Кинопоиске")}</button>
@@ -77,7 +78,7 @@ export default function MovieDetails({ initial, progress, saved, followed, busy,
         <div className="movie-ratings" role="group" aria-label={t("Рейтинги")}>
           {movie.rating !== null && <button className="movie-rating" onClick={() => openRating(`https://www.kinopoisk.ru/${movie.type}/${movie.id}/`)}><span className="kp-rating-logo" aria-hidden="true">{t("КП")}</span><span><strong>{movie.rating.toFixed(1)}<small>/10</small></strong><span className="rating-provider">{t("Кинопоиск")}</span></span></button>}
           {movie.imdbRating&&<button className="movie-rating" disabled={!movie.imdbId} onClick={() => openRating(`https://www.imdb.com/title/${movie.imdbId}/`)}><span className="imdb-rating-logo" aria-hidden="true">IMDb</span><span><strong>{movie.imdbRating.toFixed(1)}<small>/10</small></strong><span className="rating-provider">IMDb</span></span></button>}
-          {tomato?.rating&&<button className="movie-rating tomato-rating" disabled={!tomato?.url} onClick={() => tomato?.url && openRating(tomato.url)} title={t("Tomatometer — доля положительных рецензий критиков")}><Tomato score={tomato.rating.score} /><span><strong>{`${tomato.rating.score}%`}</strong><span className="rating-provider">Tomatometer</span></span></button>}
+          {tomato?.rating&&<button className="movie-rating tomato-rating" disabled={!tomato?.url} onClick={() => tomato?.url && openRating(tomato.url)} aria-description={t("Tomatometer — доля положительных рецензий критиков")}><Tomato score={tomato.rating.score} /><span><strong>{`${tomato.rating.score}%`}</strong><span className="rating-provider">Tomatometer</span></span></button>}
           {communityRating && <div className="movie-rating community-rating"><span className="community-rating-logo" aria-hidden="true">NOVA</span><span><strong>{communityRating.average.toFixed(1)}<small>/10</small></strong><span className="rating-provider">{t('Оценок NOVA · {0}', communityRating.count)}</span></span></div>}
         </div>
         {(ratingsBusy||tomato?.rating)&&<div className="detail-rating-note" role="status">{ratingsBusy ? t("Обновляем рейтинги…") : tomato?.rating?.source === 'Wikidata' ? t("Rotten Tomatoes · данные Wikidata на {0}", new Date(tomato.rating.checkedAt).toLocaleDateString(getLanguage())) : t("Rotten Tomatoes · оценки критиков")}</div>}

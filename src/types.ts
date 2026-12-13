@@ -34,7 +34,7 @@ export type RemoteTab = {
 export type LocalProfile = { name: string; avatar: string }
 export type MenuIconName = 'Star'|'ThumbDown'|'EyeOff'|'ThumbUp'|'Play'|'Volume2'|'User'|'Palette'|'Settings'|'Info'|'RotateCw'|'ShieldCheck'|'Bell'|'Film'|'Tv'|'Clock3'|'X'
 export type NativeMenuItem = { value:string;label:string;provider?:boolean;icon?:MenuIconName;checked?:boolean;disabled?:boolean;secondary?:string;time?:string;unread?:boolean;auxiliary?:{value:string;label:string} }
-export type NativeMenuModel = { id:string;label:string;role:'menu'|'listbox';rect:{x:number;y:number;width:number;height:number};items:NativeMenuItem[];focus:'first'|'last'|null;title?:string;empty?:string;variant?:'notices'|'playback';headerAction?:{value:string;label:string;disabled?:boolean} }
+export type NativeMenuModel = { closeLabel?:string; id:string;label:string;role:'menu'|'listbox';rect:{x:number;y:number;width:number;height:number};items:NativeMenuItem[];focus:'first'|'last'|null;title?:string;empty?:string;variant?:'notices'|'playback';headerAction?:{value:string;label:string;disabled?:boolean} }
 export type AppState = {
   profile: LocalProfile;
   favorites: Movie[]; history: Movie[]; releases: Release[]; sites: { id: string; name: string; url: string }[];

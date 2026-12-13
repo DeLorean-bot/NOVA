@@ -1,0 +1,31 @@
+.resume-shelf { min-width:0; margin-bottom:22px; }
+.resume-shelf h2 { font-size:clamp(18px,2vw,22px); margin:0 0 12px; letter-spacing:-.025em; }
+.resume-strip { display:flex; gap:12px; overflow-x:auto; scroll-snap-type:x proximity; scrollbar-width:thin; padding-bottom:6px; }
+.resume-entry {
+  display:flex; flex:0 0 min(100%,372px); align-items:center; min-width:0; padding:4px;
+  scroll-snap-align:start; border-radius:23px; background:var(--panel,var(--surface));
+  box-shadow:inset 0 0 0 1px var(--edge,var(--line)),inset 0 1px 1px #ffffff12;
+}
+.resume-entry button {
+  min-width:0; padding:0; display:flex; align-items:center; justify-content:center;
+  border:none; background:transparent; color:inherit; border-radius:19px; cursor:pointer;
+}
+.resume-entry button:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; }
+.resume-entry .resume-open { flex:1; padding:5px 8px 5px 5px; gap:12px; text-align:left; }
+.resume-art { width:48px; height:72px; overflow:hidden; flex:none; border-radius:14px; display:grid; }
+.resume-art img { width:100%;height:72px;object-fit:cover; }
+.resume-art .poster-unavailable { position:static; display:grid; place-items:center; padding:0; }
+.resume-art .poster-unavailable span {display:none}
+.resume-caption { flex:1; min-width:0; display:grid; gap:5px; }
+.resume-caption strong { font-size:15px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.resume-caption small { color:var(--secondary,var(--muted)); font-size:12px; font-variant-numeric:tabular-nums; }
+.resume-line { margin-top:4px; background:var(--edge,var(--line)); height:4px; border-radius:4px; overflow:hidden; }
+.resume-line span { display:block; height:100%; background:var(--accent); border-radius:inherit; }
+.resume-open svg { flex:none; }
+.resume-entry .resume-hide { flex:none; width:48px; height:82px; color:var(--secondary,var(--muted)); }
+.resume-entry button:active { background:var(--selection,var(--selected)); }
+@media(hover:hover) { .resume-entry button:hover { background:var(--selection,var(--selected)); } }
+@media(prefers-reduced-motion:no-preference) {
+  :root:not([data-motion=off]) .resume-entry button { transition:background-color .15s,transform .15s; }
+  :root:not([data-motion=off]) .resume-entry button:active { transform:scale(.97); }
+}

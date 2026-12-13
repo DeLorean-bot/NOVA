@@ -9,6 +9,6 @@ export default defineConfig({
   build: {
     outDir: fileURLToPath(new URL('../app/build/web', import.meta.url)),
     emptyOutDir: true,
-    commonjsOptions: { include: [/node_modules/, /electron[\\/](core|library-source|plot-lookup|library-sync)\.cjs$/] },
+    commonjsOptions: { include: [/node_modules/, /electron[\\/](core|library-source|plot-lookup|library-sync|playback-choice)\.cjs$/] },
   },
 })

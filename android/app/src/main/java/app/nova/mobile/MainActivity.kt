@@ -2,6 +2,8 @@ package app.nova.mobile
 
 import android.Manifest
 import android.app.Activity
+import android.app.PictureInPictureParams
+import android.util.Rational
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
@@ -15,6 +17,7 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.util.Base64
+import android.view.MotionEvent
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowInsetsController
@@ -101,6 +104,18 @@ class MainActivity : Activity() {
                     if (fullscreenView != null) { callback.onCustomViewHidden(); return }
                     fullscreenView = view
                     fullscreenCallback = callback
+                    if (Build.VERSION.SDK_INT >= 31 && watching && supportsPip()) {
+                        view.post {
+                            if (view === fullscreenView && !isFinishing && !isDestroyed) {
+                                val bounds = android.graphics.Rect()
+                                if (view.getGlobalVisibleRect(bounds)) {
+                                    setPictureInPictureParams(PictureInPictureParams.Builder()
+                                        .setAspectRatio(Rational(16, 9)).setSourceRectHint(bounds)
+                                        .setAutoEnterEnabled(true).build())
+                                }
+                            }
+                        }
+                    }
                     root.addView(view, FrameLayout.LayoutParams(-1, -1))
                     browser.visibility = View.INVISIBLE
                     updatePlaybackOrientation()
@@ -152,6 +167,10 @@ class MainActivity : Activity() {
                     "update-status" -> {
                         sendUpdateMessage("update-status", AndroidUpdates.current(this@MainActivity).json())
                         sendUpdateNotificationPermission()
+                        return
+                    }
+                    "selection-feedback" -> {
+                        browser.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
                         return
                     }
                     "update-check" -> { AndroidUpdates.check(this@MainActivity, manual = true); return }
@@ -388,10 +407,25 @@ class MainActivity : Activity() {
         }
     }
 
+    private val gestures by lazy { PlayerGestures(this, root) }
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        if (watching && fullscreenView != null && !isInPictureInPictureMode && gestures.handle(event) {
+            val cancel = MotionEvent.obtain(event)
+            cancel.action = MotionEvent.ACTION_CANCEL
+            try { super.dispatchTouchEvent(cancel) } finally { cancel.recycle() }
+        }) return true
+        return super.dispatchTouchEvent(event)
+    }
+
     private fun exitFullscreen(restoreOrientation: Boolean = true) {
         val view = fullscreenView ?: return
+        gestures.clear()
         root.removeView(view)
         fullscreenView = null
+        if (Build.VERSION.SDK_INT >= 31 && !isFinishing && !isDestroyed && supportsPip()) {
+            setPictureInPictureParams(PictureInPictureParams.Builder().setAutoEnterEnabled(false).build())
+        }
         browser.visibility = View.VISIBLE
         showBars(true)
         if (restoreOrientation) updatePlaybackOrientation()
@@ -407,7 +441,31 @@ class MainActivity : Activity() {
         else finish()
     }
 
-    override fun onPause() { browser.onPause(); super.onPause() }
+    private fun supportsPip() = packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (!watching || fullscreenView == null || isInPictureInPictureMode || isFinishing ||
+            Build.VERSION.SDK_INT >= 31 || !supportsPip()) return
+        val params = PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9)).build()
+        // The user can disable PiP for this app in system settings.
+        try { enterPictureInPictureMode(params) } catch (_: IllegalStateException) { }
+    }
+
+    override fun onPause() {
+        if (fullscreenView == null && !isInPictureInPictureMode) browser.onPause()
+        super.onPause()
+    }
+
+    override fun onStop() {
+        browser.onPause()
+        super.onStop()
+    }
+
+    override fun onPictureInPictureModeChanged(active: Boolean, config: Configuration) {
+        super.onPictureInPictureModeChanged(active, config)
+        if (active) { gestures.clear(); browser.onResume() }
+    }
     override fun onResume() {
         super.onResume()
         browser.onResume()

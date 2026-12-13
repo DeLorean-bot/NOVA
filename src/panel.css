@@ -13,16 +13,22 @@
   --tab-selected: rgba(120,120,128,.18); --header-fade: rgba(255,255,255,.92);
 }
 .app-header { position: absolute; inset: 32px 0 auto; z-index: 6; display: block; isolation: isolate; padding: 16px 20px; background: none; box-shadow: none; border: 0; pointer-events: none; }
+/* Keep contrast over bright artwork without swapping materials on scroll. */
+.app-header-row {
+  --nav-glass: rgba(18,19,23,.57);
+  --pill-hover: rgba(34,35,40,.64);
+  --pill-press: rgba(43,44,50,.7);
+}
+:root[data-theme='light'] .app-header-row {
+  --nav-glass: rgba(255,255,255,.77);
+  --pill-hover: rgba(245,246,250,.83);
+  --pill-press: rgba(236,237,242,.88);
+}
 .app-header-row { display: flex; align-items: center; gap: 8px; width: 100%; max-width: 1280px; height: 44px; margin-inline: auto; pointer-events: none; }
 .app-header-row > :not(.header-actions),.app-header .header-actions > button { pointer-events: auto; }
 .app-header .header-actions { pointer-events: none; }
-.app-header::before { content: ''; position: absolute; inset: 0 0 -28px; z-index: -1; pointer-events: none; background: linear-gradient(to bottom,var(--header-fade) 0%,transparent 78%); opacity: 0; transition: opacity 400ms var(--ease-menu); }
+.app-header::before { content: ''; position: absolute; inset: 0 0 -28px; z-index: -1; pointer-events: none; background: linear-gradient(to bottom,var(--header-fade) 0%,transparent 78%); opacity: 0; transition: opacity 120ms ease-out; }
 .app-header[data-scrolled='true']::before { opacity: 1; }
-.app[data-catalog-scrolling] .app-header-row :is(.nav-pill, .nav-round),
-.app[data-catalog-scrolling] .player-preview {
-  backdrop-filter: none;
-  background: color-mix(in srgb, var(--panel) 94%, transparent);
-}
 .global-caption { position: relative; z-index: 7; background: var(--canvas); }
 .kadr-topnav .workspace { position: relative; }
 .kadr-topnav .catalog-content { padding-top: 100px; scroll-padding-top: 100px; }

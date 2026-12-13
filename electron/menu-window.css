@@ -28,3 +28,11 @@
   text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums;
 }
 .light .playback .audio-quality { background: #242a3710; color: #4a5160; }
+
+#panel.picker { border-radius: 26px; box-shadow: var(--menu-shadow), inset 0 1px 1px #ffffff30; }
+.picker #header { display: grid; grid-template-columns: minmax(0,1fr) 36px; grid-template-rows: 36px; gap: 6px; height: 48px; padding: 9px 12px 3px; color: inherit; }
+.picker #header strong { margin-left: 8px; font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.picker #header .dismiss { display:grid;place-items:center; height:34px;width:34px;border-radius:50%;background: #80808926;color:inherit; }
+.picker #header .dismiss:hover { background:#80808944; }
+#panel.picker #items { max-height:calc(100% - 48px); }
+.picker .item { border-radius:18px; padding-inline:12px; color:inherit; }

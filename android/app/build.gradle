@@ -17,8 +17,8 @@ android {
         applicationId 'app.nova.mobile'
         minSdk 26
         targetSdk 34
-        versionCode 10
-        versionName '0.1.9'
+        versionCode 11
+        versionName '0.1.10'
     }
 
     compileOptions {
@@ -63,6 +63,7 @@ def webBuild = tasks.register('buildMobileWeb', Exec) {
     inputs.file new File(desktopRoot, 'electron/library-source.cjs')
     inputs.file new File(desktopRoot, 'electron/plot-lookup.cjs')
     inputs.file new File(desktopRoot, 'electron/library-sync.cjs')
+    inputs.file new File(desktopRoot, 'electron/playback-choice.cjs')
     inputs.file new File(desktopRoot, 'electron/locales/en.json')
     inputs.file new File(desktopRoot, 'package-lock.json')
     outputs.dir layout.buildDirectory.dir('web')
