@@ -33,20 +33,22 @@ html:not([data-theme]),html:not([data-theme]) body { background: transparent; }
 /* Keep the popover in the top layer until its exit has actually completed. */
 .header-menu { padding: 0; overflow: visible; border: 0; background: transparent; backdrop-filter: none; box-shadow: none; transition: display 220ms allow-discrete,overlay 220ms allow-discrete; }
 .header-menu:popover-open { animation: none; }
-.header-menu-surface { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; background: var(--menu-glass); backdrop-filter: var(--menu-blur); box-shadow: var(--menu-shadow); opacity: 0; transition: opacity 150ms ease-out,background-color 150ms ease-out; }
+.header-menu-surface { transform-origin: var(--menu-anchor, 85%) top; transform:translateY(-6px) scale(.96); position: absolute; inset: 0; border-radius: inherit; pointer-events: none; background: var(--menu-glass); backdrop-filter: var(--menu-blur); box-shadow: var(--menu-shadow); opacity: 0; transition: opacity 150ms ease-out,transform 220ms var(--ease-menu),background-color 150ms ease-out; }
 .header-menu:hover .header-menu-surface { background: var(--menu-glass-hover); }
-.header-menu-visual { position: relative; z-index: 1; opacity: 0; filter: blur(6px); transform: translateY(-6px); transition: opacity 220ms var(--ease-menu),filter 220ms var(--ease-menu),transform 220ms var(--ease-menu); }
+.header-menu-visual { transform-origin: var(--menu-anchor, 85%) top; position: relative; z-index: 1; opacity: 0; filter: blur(6px); transform: translateY(-6px) scale(.96); transition: opacity 220ms var(--ease-menu),filter 220ms var(--ease-menu),transform 220ms var(--ease-menu); }
 .header-menu-content { position: relative; padding: 8px; max-height: calc(100dvh - 128px); overflow: auto; border-radius: inherit; }
-.header-menu:popover-open .header-menu-surface,.header-menu:popover-open .header-menu-visual { opacity: 1; }
+.header-menu:popover-open .header-menu-surface,.header-menu:popover-open .header-menu-visual { opacity: 1; transform:none; }
 .header-menu:popover-open .header-menu-visual { filter: blur(0); transform: translateY(0); }
 .header-menu:not(:popover-open) { pointer-events: none; }
-.header-menu-indicator { position: absolute; left: 0; top: 0; z-index: 0; border-radius: 9px; background: var(--selection); pointer-events: none; transition: transform 180ms var(--ease-menu),width 180ms var(--ease-menu),height 180ms var(--ease-menu),opacity 150ms ease-out; }
+.header-menu-indicator[data-visible=true] { opacity:1; }
+.header-menu-indicator[data-instant=true] { transition:none; }
+.header-menu-indicator { opacity:0; position: absolute; left: 0; top: 0; z-index: 0; border-radius: 9px; background: var(--selection); pointer-events: none; transition: transform 180ms var(--ease-menu),width 180ms var(--ease-menu),height 180ms var(--ease-menu),opacity 150ms ease-out; }
 .header-menu button { position: relative; z-index: 1; }
 .header-menu button:hover,.header-menu button:focus-visible { background: transparent; }
 .profile-menu-heading strong { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @starting-style {
-  .header-menu:popover-open .header-menu-surface { opacity: 0; }
-  .header-menu:popover-open .header-menu-visual { opacity: 0; filter: blur(6px); transform: translateY(-6px); }
+  .header-menu:popover-open .header-menu-surface { opacity: 0; transform:translateY(-6px) scale(.96); }
+  .header-menu:popover-open .header-menu-visual { opacity: 0; filter: blur(6px); transform: translateY(-6px) scale(.96); }
 }
 
 /* The reference has a plain page background and avatar-derived profile artwork. */

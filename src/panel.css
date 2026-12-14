@@ -43,14 +43,15 @@
 .app .nav-pill { transition: transform 160ms var(--ease-menu),background-color 150ms ease-out,box-shadow 150ms ease-out; transform-origin: center; }
 .app .nav-pill:hover,.app .nav-pill:has(:focus-visible),.app .header-actions .nav-round:hover { background-color: var(--pill-hover); }
 .app .nav-pill:active,.app .header-actions .nav-round:active { background-color: var(--pill-press); }
-.app .nav-pill:hover { transform: scale(1.02); }
-.app .nav-pill:active { transform: scale(.98); }
+.app button.nav-pill:hover { transform: scale(1.02); }
+.app button.nav-pill:active { transform: scale(.98); }
 .app .nav-pill > button { font-size: 14px; font-weight: 450; }
 .app .nav-pill > button[aria-current='page'] { -webkit-text-stroke: .25px currentColor; }
 .app .nav-pill > button:hover { background: transparent; }
 .nav-pill > .selection-highlight,.tabbar > .selection-highlight { border-radius: 9999px; background: var(--tab-selected); box-shadow: inset 0 1px 0 #ffffff0a; }
 .selection-highlight[data-axis='horizontal'] { transition: transform 220ms var(--ease-menu),width 220ms var(--ease-menu),height 220ms var(--ease-menu),opacity 130ms ease-out; }
 .selection-highlight[data-instant='true'] { transition: none; }
+:is(.selection-highlight,.header-menu-indicator):not([data-phase=move]) { transition-property: opacity; }
 .app .nav-pill > button:focus-visible { box-shadow: inset 0 0 0 1px var(--accent); }
 .format-tabs { height: 40px; }
 .app .format-tabs > button { height: 32px; font-size: 13px; }

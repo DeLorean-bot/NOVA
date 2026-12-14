@@ -1,3 +1,4 @@
+import { resumeCaption, ResumeLine } from './ResumeShelf'
 import { t } from './i18n'
 import { useDialogDismiss } from './useDialogDismiss'
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
@@ -21,8 +22,9 @@ export function SearchDialog({ query, change, movies, busy, phase, error, close,
   const [selected, setSelected] = useState(0)
   const [format, setFormat] = useState<Format>('all')
   const [filterOpen, setFilterOpen] = useState(false)
-  const expanded = Boolean(query.trim())
-  const rows = (expanded ? movies : []).filter(m => format === 'all' || m.type === (format === 'films' ? 'film' : 'series')).slice(0, 8)
+  const searching = Boolean(query.trim())
+  const expanded = searching || movies.length > 0
+  const rows = movies.filter(m => !searching || format === 'all' || m.type === (format === 'films' ? 'film' : 'series')).slice(0, 8)
   const direct = /^https?:|^[1-9]\d{0,11}$/.test(query.trim()) && !isExternalTitleQuery(query)
   const active = Math.min(selected, Math.max(0, rows.length - 1))
 
@@ -64,20 +66,21 @@ export function SearchDialog({ query, change, movies, busy, phase, error, close,
               if (e.nativeEvent.isComposing) return
               if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && rows.length) { e.preventDefault(); selectRow((active + (e.key === 'ArrowDown' ? 1 : -1) + rows.length) % rows.length) }
             }}/>
-            {expanded && <button type="button" className="docs-search-clear" aria-label={t("Очистить поиск")} onClick={() => { change(''); setFilterOpen(false); input.current?.focus() }}><X size={16}/></button>}
+            {query && <button type="button" className="docs-search-clear" aria-label={t("Очистить поиск")} onClick={() => { change(''); setFilterOpen(false); input.current?.focus() }}><X size={16}/></button>}
           </form>
           {expanded && <div className="docs-search-body">
-            <div className="docs-search-tools">
+            {!searching ? <h2 className="quick-access-label">{t("Быстрый доступ")}</h2> : <div className="docs-search-tools">
               <button ref={filterButton} type="button" aria-label={t("Формат поиска")} aria-haspopup="menu" aria-expanded={filterOpen} aria-controls={filterOpen ? 'search-format-menu' : undefined} className="docs-search-chip" onClick={() => setFilterOpen(v => !v)} onKeyDown={e => { if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); setFilterOpen(true) } }}>{format==='series'?<Tv size={15}/>:<Film size={15}/>}<span key={format}>{t(formats.find(f => f.value === format)?.label ?? '')}</span><ChevronDown size={12}/></button>
               {busy && <SearchProgress phase={phase} />}
-            </div>
-            {error && <p role="alert" className="docs-search-message">{error}</p>}
-            <div id="search-suggestions" role="listbox" aria-label={t("Результаты поиска")} aria-busy={busy}>
+            </div>}
+            {searching && error && <p role="alert" className="docs-search-message">{error}</p>}
+            <div id="search-suggestions" role="listbox" aria-label={t("Результаты поиска")} aria-busy={searching && busy}>
               {rows.map((m, i) => <button type="button" id={`suggestion-${m.id}`} role="option" aria-selected={i === active} className="docs-search-result" key={m.id} onPointerMove={() => { if (i !== active) setSelected(i) }} onClick={() => choose(m)}>
                 <span className="search-result-art"><MoviePoster movie={m} decorative/></span>
                 <span className="docs-search-result-text">
                   <strong>{m.title}</strong>
-                  <small>{[m.type === 'series' ? t("Сериал") : t("Фильм"), m.year, m.original !== m.title && m.original].filter(Boolean).join(' · ')}</small>
+                  <small>{(!searching && resumeCaption(m)) || [m.type === 'series' ? t("Сериал") : t("Фильм"), m.year, m.original !== m.title && m.original].filter(Boolean).join(' · ')}</small>
+                  {!searching && <ResumeLine movie={m}/>}
                 </span>
                 <ArrowRight size={16}/>
               </button>)}
@@ -88,7 +91,7 @@ export function SearchDialog({ query, change, movies, busy, phase, error, close,
               url.searchParams.set('q', `${query.trim()} ${t('фильм или сериал')}`)
               void window.kadr?.navigate('external-url', url.href)
             }}>{t('Искать в Google')}<ExternalLink size={15}/></button>}
-            <button className="docs-search-all" type="button" onClick={() => { if (direct) input.current?.form?.requestSubmit(); else allResults(format) }}>{direct ? t("Открыть ссылку или ID") : t("Все результаты")}<ArrowRight size={15}/></button>
+            {searching && <button className="docs-search-all" type="button" onClick={() => { if (direct) input.current?.form?.requestSubmit(); else allResults(format) }}>{direct ? t("Открыть ссылку или ID") : t("Все результаты")}<ArrowRight size={15}/></button>}
           </div>}
         </div>
       </div>

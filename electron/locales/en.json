@@ -1,4 +1,5 @@
 {
+  "Осталось {0} мин": "{0} min left",
   "Поддержать автора": "Support the developer",
   "Поддержать криптовалютой": "Donate with crypto",
   "Откройте счёт в Telegram или отсканируйте QR-код с телефона. Валюту можно выбрать в Crypto Bot.": "Open the invoice in Telegram or scan the QR code with your phone. Choose your currency in Crypto Bot.",
@@ -19,6 +20,7 @@
   "Сериалы": "TV shows",
   "Моя коллекция": "My collection",
   "Недавнее": "Recently watched",
+  "Быстрый доступ": "Quick access",
   "Скоро выйдет": "Coming soon",
   "Все годы": "All years",
   "Для работы с каталогом откройте приложение NOVA для Windows.": "Open NOVA for Windows to use the catalog.",

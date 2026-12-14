@@ -4,12 +4,13 @@ import { Select } from './Select'
 import { announceMenu } from './menu-layer'
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { createPortal } from 'react-dom'
-import { ArrowDown, Bell, Clock3, User, X, ChevronDown, ChevronRight, Moon, Search, Settings, Sun, ThumbUp } from './icons'
+import { ArrowDown, Bell, Clock3, X, ChevronDown, ChevronRight, Moon, Search, Settings, Sun, ThumbUp } from './icons'
 import { SelectionHighlight } from './SelectionHighlight'
 import { PRIMARY_SECTIONS, type NavigationGroup, type Section } from './navigation-model'
 import type { AppState, Movie } from './types'
 import { useReducedMotion } from './kit/reduced-motion'
 import { useFloatingHeader } from './useFloatingHeader'
+import { MoviePoster } from './MoviePoster'
 import { ProfileAvatar } from './ProfileAvatar'
 import type { ThemeOrigin } from './useThemeTransition'
 import monogram from './assets/nova-mark.png'
@@ -30,10 +31,10 @@ export function AppNavigation({ state, group, instant, navigate, search, setting
   const otherTabs = state.active ? [] : state.tabs.filter(tab => tab.kind !== 'player')
   const [open, setOpen] = useState<'profile' | 'notices' | null>(null)
   const [menu, setMenu] = useState<'profile' | 'notices'>('profile')
-  const [hover, setHover] = useState<{x:number;y:number;width:number;height:number}|null>(null)
+  const profileItems = useRef<HTMLDivElement>(null)
   const reduced = useReducedMotion()
   const focusMenu = useRef<'first'|'last'|null>(null)
-  const toggle = (value: 'profile' | 'notices', keyboard = false) => { focusMenu.current = keyboard ? 'first' : null; setHover(null); setMenu(value); setOpen(open === value ? null : value) }
+  const toggle = (value: 'profile' | 'notices', keyboard = false) => { focusMenu.current = keyboard ? 'first' : null; setMenu(value); setOpen(open === value ? null : value) }
   const id = useId()
   const notifications = useMemo(() => state.releases
     .filter(item => (item.available === true || item.unread) && !item.noticeDismissed)
@@ -46,10 +47,21 @@ export function AppNavigation({ state, group, instant, navigate, search, setting
   }
   const action = (fn: () => void) => { setOpen(null); fn() }
   const openNotice = (movie: Movie) => action(() => { readNotices(movie.id); details(movie) })
+  const ratingsCount = useMemo(() => new Set([
+    ...Object.values(state.scores).map(score => score.movie.id),
+    ...[state.taste.liked, state.taste.disliked, state.taste.hidden].flatMap(items => items.map(movie => movie.id)),
+  ]).size, [state.scores, state.taste])
+  const historyCount = state.history.length
   const nativeItems: NativeMenuItem[] = menu === 'profile'
-    ? [{value:'profile',label:t("Мой профиль"),icon:'User'}, {value:'history',label:t("История просмотров"),icon:'Clock3'}, {value:'taste',label:t("Мои оценки"),icon:'Star'}, {value:'settings',label:t("Настройки"),icon:'Settings'}, {value:'support',label:t("Поддержать автора"),icon:'ThumbUp'}]
+    ? [
+      { value: 'profile', label: t("Мой профиль"), icon: 'User' },
+      { value: 'history', label: t("История просмотров") + (historyCount ? ' · ' + historyCount : ''), icon: 'Clock3' },
+      { value: 'taste', label: t("Мои оценки") + (ratingsCount ? ' · ' + ratingsCount : ''), icon: 'Star' },
+      { value: 'settings', label: t("Настройки"), icon: 'Settings' },
+      { value: 'support', label: t("Поддержать автора"), icon: 'ThumbUp' },
+    ]
     : notifications.map(movie => ({
-      value: `notice:${movie.id}`, label: movie.title, secondary: t("Можно смотреть"),
+      value: `notice:${movie.id}`, label: movie.title, icon: movie.type === 'series' ? 'Tv' : 'Film', secondary: t("Можно смотреть"),
       time: notificationTime(movie.availableAt || movie.addedAt), unread: movie.unread,
       auxiliary: { value: `remove:${movie.id}`, label: t("Убрать уведомление о «{0}»", movie.title) },
     }))
@@ -69,7 +81,7 @@ export function AppNavigation({ state, group, instant, navigate, search, setting
   const native = useNativeMenu({
     open: Boolean(open), id, label: menu === 'profile' ? t('Моя NOVA') : t("Уведомления о премьерах"),
     role: 'menu', items: nativeItems, anchor: open === 'notices' ? notices : profile,
-    width: menu === 'notices' ? 320 : 240, maxHeight: 480, align: 'end', focus: focusMenu.current,
+    width: menu === 'notices' ? 356 : 268, maxHeight: 480, align: 'end', focus: focusMenu.current,
     variant: menu === 'notices' ? 'notices' : undefined, title: menu === 'notices' ? t("Уведомления") : undefined,
     empty: t("Уведомлений пока нет"),
     headerAction: menu === 'notices' && notifications.length ? { value: 'clear', label: t("Очистить все") } : undefined,
@@ -89,7 +101,9 @@ export function AppNavigation({ state, group, instant, navigate, search, setting
     if (!trigger) return
     const place = () => {
       const r = trigger.getBoundingClientRect()
-      element.style.left = `${Math.max(12, Math.min(r.right - element.offsetWidth, innerWidth - element.offsetWidth - 12))}px`
+      const left = Math.max(12, Math.min(r.right - element.offsetWidth, innerWidth - element.offsetWidth - 12))
+      element.style.left = left + 'px'
+      element.style.setProperty('--menu-anchor', (r.left + r.width / 2 - left) + 'px')
       element.style.top = `${r.bottom + 8}px`
       element.style.setProperty('--header-menu-room', `${Math.max(40, innerHeight - r.bottom - 20)}px`)
       announceMenu(id,element)
@@ -131,21 +145,29 @@ export function AppNavigation({ state, group, instant, navigate, search, setting
       if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) { e.preventDefault(); buttons[e.key === 'Home' ? 0 : e.key === 'End' ? buttons.length - 1 : (index + (e.key === 'ArrowDown' ? 1 : -1) + buttons.length) % buttons.length]?.focus() }
     }}>
       <span className="header-menu-surface" aria-hidden="true"/>
-      <div className="header-menu-visual"><div className="header-menu-content" onPointerMove={event => { if(menu==='notices')return; const item = (event.target as Element).closest('button'); if (!item || item.matches(':disabled')) { setHover(null); return }; const r = item.getBoundingClientRect(), p = event.currentTarget.getBoundingClientRect(), top = r.y - p.y + event.currentTarget.scrollTop; setHover(old => old?.x===r.x-p.x && old?.y===top && old?.width===r.width && old?.height===r.height ? old : {x:r.x-p.x,y:top,width:r.width,height:r.height}) }} onPointerLeave={()=>setHover(null)} onFocusCapture={event => { if(menu==='notices'||document.documentElement.dataset.input!=='keyboard')return;const item=(event.target as Element).closest('button');if(!item)return;const r=item.getBoundingClientRect(),p=event.currentTarget.getBoundingClientRect();setHover({x:r.x-p.x,y:r.y-p.y,width:r.width,height:r.height}) }}><span className="header-menu-indicator" aria-hidden="true" style={{opacity:hover&&menu==='profile'?1:0,width:hover?.width??0,height:hover?.height??0,transform:`translate(${hover?.x??0}px,${hover?.y??0}px)`}}/>
+      <div className="header-menu-visual"><div className="header-menu-content" ref={profileItems}>
+      {open === 'profile' && <SelectionHighlight container={profileItems} axis="horizontal" value={null} className="header-menu-indicator"/>}
       {menu === 'profile' ? <>
-        <button role="menuitem" data-icon="User" onClick={() => action(editProfile)}><User size={18}/><span>{t("Мой профиль")}</span></button>
-        <button role="menuitem" data-icon="Clock3" onClick={() => action(history)}><Clock3 size={18}/><span>{t("История просмотров")}</span></button>
-        <button role="menuitem" data-icon="Star" onClick={() => action(taste)}><Star size={18}/><span>{t("Мои оценки")}</span></button>
-        <button role="menuitem" data-icon="Settings" onClick={() => action(settings)}><Settings size={18}/><span>{t("Настройки")}</span></button>
-        <button role="menuitem" data-icon="ThumbUp" onClick={() => action(support)}><ThumbUp size={18}/><span>{t("Поддержать автора")}</span></button>
+        <button role="menuitem" data-selection-key="profile" className="profile-menu-heading" aria-label={t("Мой профиль")} onClick={() => action(editProfile)}>
+          <ProfileAvatar profile={state.profile}/>
+          <span><strong>{t(state.profile.name)}</strong><small>{t("Мой профиль")}</small></span>
+          <ChevronRight size={16}/>
+        </button>
+        <div className="header-menu-divider" role="separator"/>
+        <button role="menuitem" data-selection-key="Clock3" data-icon="Clock3" onClick={() => action(history)}><Clock3 size={18}/><span>{t("История просмотров")}</span>{historyCount > 0 && <small>{historyCount}</small>}</button>
+        <button role="menuitem" data-selection-key="Star" data-icon="Star" onClick={() => action(taste)}><Star size={18}/><span>{t("Мои оценки")}</span>{ratingsCount > 0 && <small>{ratingsCount}</small>}</button>
+        <div className="header-menu-divider" role="separator"/>
+        <button role="menuitem" data-selection-key="Settings" data-icon="Settings" onClick={() => action(settings)}><Settings size={18}/><span>{t("Настройки")}</span></button>
+        <button role="menuitem" data-selection-key="ThumbUp" data-icon="ThumbUp" onClick={() => action(support)}><ThumbUp size={18}/><span>{t("Поддержать автора")}</span></button>
       </> : <>
         <div className="header-menu-title">
           <strong>{t("Уведомления")}</strong>
           {notifications.length > 0 && <button className="notice-clear" role="menuitem" onClick={() => { notices.current?.focus({preventScroll:true}); dismissNotices(notifications.map(movie => movie.id)) }}>{t("Очистить все")}</button>}
         </div>
-        {notifications.length ? <div className="notice-list" onScroll={() => setHover(null)}>
+        {notifications.length ? <div className="notice-list">
           {notifications.map((movie, index) => <div className="notice-menu-row" key={movie.id}>
             <button className="notice-menu-item" role="menuitem" onClick={() => openNotice(movie)}>
+              <span className="notice-art"><MoviePoster movie={movie} decorative/></span>
               <span>
                 <strong>{movie.title}</strong>
                 <small>{t("Можно смотреть")}{notificationTime(movie.availableAt || movie.addedAt) && <> · <time>{notificationTime(movie.availableAt || movie.addedAt)}</time></>}</small>
@@ -162,7 +184,7 @@ export function AppNavigation({ state, group, instant, navigate, search, setting
               dismissNotices([movie.id])
             }}><X size={14}/></button>
           </div>)}
-        </div> : <p className="header-menu-empty" role="status">{t("Уведомлений пока нет")}</p>}
+        </div> : <p className="header-menu-empty" role="status"><Bell size={24}/>{t("Уведомлений пока нет")}</p>}
 
       </>}
     </div></div></div>, document.body)}

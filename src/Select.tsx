@@ -54,7 +54,9 @@ export function Select({ value, options, onChange, label, className = '', typeah
       const height=Math.min(280,alternatives.length*(playbackIcon?44:40)+(playbackIcon?50:16),innerHeight-48)
       const below=r.bottom+8+height<innerHeight-96||r.top-height-8<32
       popup.style.width=`${width}px`;popup.style.maxHeight=`${height}px`
-      popup.style.left=`${Math.max(12,Math.min(playbackIcon?r.right-width:r.left,innerWidth-width-12))}px`
+      const left = Math.max(12, Math.min(playbackIcon ? r.right - width : r.left, innerWidth - width - 12))
+      popup.style.left = left + 'px'
+      popup.style.transformOrigin = (r.left + r.width / 2 - left) + 'px ' + (below ? 'top' : 'bottom')
       popup.style.top=`${below?r.bottom+8:Math.max(12,r.top-height-8)}px`
       popup.dataset.side=below?'bottom':'top'
       announceMenu(id,popup)

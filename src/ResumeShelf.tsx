@@ -16,6 +16,35 @@ export function resumeCaption(movie?: Movie) {
   return [episode && t('Сезон {0} · Серия {1}', episode.season, episode.episode), time].filter(Boolean).join(' · ')
 }
 
+function timeline(movie: Movie) {
+  const duration = movie.watchedDuration || (movie.type === 'film' && movie.runtime ? movie.runtime * 60 : 0)
+  const time = movie.resumePosition || 0
+  if (movie.completed || (movie.type === 'series' && !movie.resumeEpisode) || !Number.isFinite(time) || time <= 5 || time > 200000 || !Number.isFinite(duration) || duration <= time) return null
+  return { time, duration }
+}
+
+export function ResumeLine({ movie }: { movie: Movie }) {
+  return <TimelineLine values={timeline(movie)}/>
+}
+
+function TimelineLine({ values }: { values: ReturnType<typeof timeline> }) {
+  if (!values) return null
+  const { time, duration } = values
+  return <span className="resume-line" aria-hidden="true"><span style={{ width: time / duration * 100 + '%' }}/></span>
+}
+
+export function DetailProgress({ movie }: { movie?: Movie }) {
+  const caption = resumeCaption(movie)
+  if (!movie || !caption) return null
+  const values = timeline(movie)
+  return <div className="detail-progress">
+    <div><span>{caption}</span>
+      {values && <span>{t('Осталось {0} мин', Math.ceil((values.duration - values.time) / 60))}</span>}
+    </div>
+    <TimelineLine values={values}/>
+  </div>
+}
+
 const hiddenKey = 'nova.hiddenResume'
 const stamp = (movie: Movie) => [movie.id, movie.lastWatchedAt, movie.resumeEpisode?.season, movie.resumeEpisode?.episode, movie.resumePosition].join('/')
 function readHidden(): string[] {
@@ -41,8 +70,6 @@ export function ResumeShelf({ history, watch, busy }: { history: Movie[]; watch:
     <div className="resume-strip">
       {entries.map(movie => {
         const name = getLanguage() === 'en' && movie.original ? movie.original : movie.title
-        const duration = movie.watchedDuration || (movie.type === 'film' && movie.runtime ? movie.runtime * 60 : 0)
-        const time = movie.resumePosition || 0
         return <div key={movie.id} className="resume-entry">
           <button type="button" className="resume-open" disabled={busy != null} aria-busy={busy === movie.id}
             onClick={() => watch(movie)}>
@@ -50,7 +77,7 @@ export function ResumeShelf({ history, watch, busy }: { history: Movie[]; watch:
             <span className="resume-caption">
               <strong>{name}</strong>
               <small>{resumeCaption(movie)}</small>
-              {time > 5 && duration > time && <span className="resume-line" aria-hidden="true"><span style={{ width: time / duration * 100 + '%' }}/></span>}
+              <ResumeLine movie={movie}/>
             </span>
             <svg width="17" height="17" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M5 3.8Q5 2 6.7 3L17 9Q18.6 10 17 11L6.7 17Q5 18 5 16.2Z"/></svg>
           </button>

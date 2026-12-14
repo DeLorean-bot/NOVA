@@ -21,6 +21,12 @@
 .resume-caption small { color:var(--secondary,var(--muted)); font-size:12px; font-variant-numeric:tabular-nums; }
 .resume-line { margin-top:4px; background:var(--edge,var(--line)); height:4px; border-radius:4px; overflow:hidden; }
 .resume-line span { display:block; height:100%; background:var(--accent); border-radius:inherit; }
+:is(.docs-search-result-text, .search-suggestions) .resume-line {
+  display: block;
+  width: min(100%, 10rem);
+  margin-top: 3px;
+  height: 3px;
+}
 .resume-open svg { flex:none; }
 .resume-entry .resume-hide { flex:none; width:48px; height:82px; color:var(--secondary,var(--muted)); }
 .resume-entry button:active { background:var(--selection,var(--selected)); }
@@ -29,3 +35,8 @@
   :root:not([data-motion=off]) .resume-entry button { transition:background-color .15s,transform .15s; }
   :root:not([data-motion=off]) .resume-entry button:active { transform:scale(.97); }
 }
+
+.detail-progress { font-size: 13px; font-weight: 550; line-height: 1.4; font-variant-numeric: tabular-nums; }
+.detail-progress > div { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 8px; }
+.detail-progress > div span + span { color: var(--secondary, var(--muted)); font-size: 12px; }
+.detail-progress .resume-line { display: block; margin-top: 7px; background: color-mix(in srgb, currentColor 16%, transparent); }

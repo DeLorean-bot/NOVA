@@ -64,7 +64,7 @@ function Avatar({ account }: { account: Account }) {
   </span>
 }
 
-export function AccountMenu({ account, open }: { account: Account; open: (page: AccountPage) => void }) {
+export function AccountMenu({ account, open, historyCount, ratingsCount }: { account: Account; historyCount: number; ratingsCount: number; open: (page: AccountPage) => void }) {
   const details = useRef<HTMLDetailsElement>(null)
   useEffect(() => {
     const closeOutside = (event: PointerEvent) => {
@@ -74,12 +74,18 @@ export function AccountMenu({ account, open }: { account: Account; open: (page: 
     return () => document.removeEventListener('pointerdown', closeOutside)
   }, [])
   const items = [
-    { page: 'profile', title: mobileText('Мой профиль', 'My profile'), icon: User },
-    { page: 'history', title: mobileText('История просмотров', 'Watch history'), icon: Clock3 },
-    { page: 'ratings', title: mobileText('Мои оценки', 'My ratings'), icon: Star },
-    { page: 'settings', title: mobileText('Настройки', 'Settings'), icon: Settings },
+
+    { page: 'history', title: mobileText('История просмотров', 'Watch history'), icon: Clock3, count: historyCount },
+    { page: 'ratings', title: mobileText('Мои оценки', 'My ratings'), icon: Star, count: ratingsCount },
+    { page: 'settings', title: mobileText('Настройки', 'Settings'), icon: Settings, count: 0 },
   ] as const
-  return <details className="mobile-account" ref={details} onKeyDown={event => {
+  const select = (page: AccountPage) => {
+    if (details.current) details.current.open = false
+    open(page)
+  }
+  return <details className="mobile-account" ref={details} onBlur={event => {
+    if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false
+  }} onKeyDown={event => {
     if (event.key === 'Escape' && event.currentTarget.open) {
       event.currentTarget.open = false
       event.currentTarget.querySelector('summary')?.focus()
@@ -89,10 +95,18 @@ export function AccountMenu({ account, open }: { account: Account; open: (page: 
       <Avatar account={account}/><span>{accountName(account)}</span><ChevronDown size={14} aria-hidden="true"/>
     </summary>
     <nav className="mobile-account-menu" aria-label={mobileText('Профиль', 'Profile')}>
-      {items.map(({ page, title, icon: Icon }) => <button key={page} onClick={() => {
-        if (details.current) details.current.open = false
-        open(page)
-      }}><Icon size={18} aria-hidden="true"/>{title}</button>)}
+      <button className="account-identity" aria-label={mobileText('Мой профиль', 'My profile')} onClick={() => select('profile')}>
+        <Avatar account={account}/>
+        <span><strong>{account.name || mobileText('Мой профиль', 'My profile')}</strong>
+          {account.name && <small>{mobileText('Мой профиль', 'My profile')}</small>}
+        </span>
+        <ChevronRight size={16} aria-hidden="true"/>
+      </button>
+      <hr/>
+      {items.map(({ page, title, icon: Icon, count }) => <button key={page} onClick={() => select(page)}>
+        <Icon size={19} aria-hidden="true"/>{title}
+        {count > 0 && <small>{count}</small>}
+      </button>)}
     </nav>
   </details>
 }

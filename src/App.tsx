@@ -1,4 +1,5 @@
 import { ResumeShelf } from './ResumeShelf'
+import { quickAccess } from './quickAccess'
 import { useViewingHistory, ViewingHistory } from './ViewingHistory'
 import { genreLabel, getLanguage, setLanguage, t, useLanguage, type LanguageMode } from './i18n'
 import { MoviePoster } from './MoviePoster'
@@ -446,10 +447,14 @@ export default function App() {
   const favoriteIds = useMemo(() => new Set(state.favorites.map(movie => movie.id)), [state.favorites])
   const toggleFavorite = useCallback((movie: Movie) => perform(() => api!.favorite(movie)), [perform])
   const closeSearch = () => { setSearchOpen(false); requestAnimationFrame(() => { document.querySelector<HTMLButtonElement>('.global-search-launch')?.focus({preventScroll:true}) }) }
-  const searchSuggestions = useMemo(() => searchOpen && searchDraft.trim()
-    ? mergeSearchResults(all, remoteResults.query === searchDraft.trim() ? remoteResults.movies : [], searchDraft)
-      .filter(movie => !excludesCountry(movie.country, excludedCountries))
-    : [], [all, searchDraft, searchOpen, remoteResults, excludedCountries])
+  const searchSuggestions = useMemo(() => {
+    if (!searchOpen) return []
+    const term = searchDraft.trim()
+    const suggestions = term
+      ? mergeSearchResults(all, remoteResults.query === term ? remoteResults.movies : [], searchDraft)
+      : quickAccess([state.history, state.favorites], viewing.excluded)
+    return suggestions.filter(movie => !excludesCountry(movie.country, excludedCountries))
+  }, [all, searchDraft, searchOpen, remoteResults, excludedCountries, state.history, state.favorites, viewing.excluded])
   const chooseSearch = (movie: Movie) => { if (searchDraft.trim()) beginSearch(searchDraft); else if (state.active) void api?.home(); showDetails(movie) }
 
 

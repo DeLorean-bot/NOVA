@@ -1,8 +1,10 @@
-import { ResumeShelf, resumeCaption } from '../../src/ResumeShelf'
+import { TabBar } from './TabBar'
+import { DetailProgress, ResumeLine, ResumeShelf, resumeCaption } from '../../src/ResumeShelf'
 import { useSectionTransition } from '../../src/useSectionTransition'
+import { quickAccess } from '../../src/quickAccess'
 import { useViewingHistory, ViewingHistory } from '../../src/ViewingHistory'
 import '../../electron/menu-icons.css'
-import { AudioLines, Bookmark, Check, ChevronLeft, ChevronRight, Compass, Download, Layers2, Library, Maximize, Play, Search, X } from 'lucide-react'
+import { AudioLines, Bookmark, ChevronLeft, ChevronRight, Compass, Download, Film, Layers2, Library, Maximize, Play, Search, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import '@fontsource-variable/geologica'
@@ -405,8 +407,9 @@ function App() {
   useSectionTransition(content, screen)
   const [library, setLibrary] = useState(initialCollection)
   const [query, setQuery] = useState('')
+  const searchInput = useRef<HTMLInputElement>(null)
   const [details, setDetails] = useState<Movie>()
-  const [feedback, setFeedback] = useState<{ title: string; saved: boolean; id: number }>()
+  const [feedback, setFeedback] = useState<{ movie: Movie; previousIndex: number; id: number }>()
   const feedbackId = useRef(0)
   const replica = useMemo(() => ({ favorites: library.saved, history: library.recent, scores: library.scores, taste: library.taste }), [library])
   const sync = useLanSync(replica, next => setLibrary({ saved: next.favorites, recent: next.history, scores: next.scores, taste: next.taste }))
@@ -439,7 +442,7 @@ function App() {
   useEffect(() => { localStorage.setItem('nova.mobile.library', JSON.stringify(library)) }, [library])
   useEffect(() => {
     if (!feedback) return
-    const timer = window.setTimeout(() => setFeedback(undefined), 2600)
+    const timer = window.setTimeout(() => setFeedback(current => current?.id === feedback.id ? undefined : current), 5200)
     return () => window.clearTimeout(timer)
   }, [feedback])
   useEffect(() => {
@@ -484,10 +487,13 @@ function App() {
   const isSaved = !!movie && library.saved.some(item => item.id === movie.id)
   const toggleSaved = (item: Movie) => {
     mobileCommand('selection-feedback')
-    const alreadySaved = library.saved.some(saved => saved.id === item.id)
-    setLibrary(previous => ({ ...previous, saved: alreadySaved
-      ? previous.saved.filter(saved => saved.id !== item.id) : [item, ...previous.saved] }))
-    setFeedback({ title: title(item), saved: !alreadySaved, id: ++feedbackId.current })
+    const previousIndex = library.saved.findIndex(saved => saved.id === item.id)
+    const original = library.saved[previousIndex] ?? item
+    setLibrary(previous => {
+      const remaining = previous.saved.filter(saved => saved.id !== item.id)
+      return { ...previous, saved: previousIndex < 0 ? [item, ...remaining] : remaining }
+    })
+    setFeedback({ movie: original, previousIndex, id: ++feedbackId.current })
   }
   const nav = [{page:'home', icon: Compass, name: label('Главная', 'Home')}, {page:'search', icon: Search, name: label('Поиск', 'Search')},
     {page:'library', icon: Library, name: label('Медиатека', 'Library')}] as const
@@ -497,29 +503,64 @@ function App() {
   const viewing = useViewingHistory(library.recent)
   const catalogMovies = useMemo(() => feed.movies.filter(item => !viewing.excluded.has(item.id)), [feed.movies, viewing.excluded])
   const hero = catalogMovies.find(item => item.cover)
-  const searchSuggestions = useMemo(() => {
-    const seen = new Set<number>()
-    return [...library.recent, ...library.saved, ...films.movies, ...series.movies].filter(entry => {
-      if (seen.has(entry.id) || viewing.excluded.has(entry.id)) return false
-      seen.add(entry.id)
-      return true
-    }).slice(0, 6)
-  }, [library.recent, library.saved, films.movies, series.movies, viewing.excluded])
+  const searchSuggestions = useMemo(() => quickAccess(
+    [library.recent, library.saved, films.movies, series.movies], viewing.excluded,
+  ), [library.recent, library.saved, films.movies, series.movies, viewing.excluded])
+  const changeQuery = (value: string) => {
+    if (window.scrollY) window.scrollTo(0, 0)
+    if (value.trim() !== activeQuery) search.reset()
+    setQuery(value)
+  }
   const isPersonalPage = ['profile', 'settings', 'sync', 'updates', 'ratings', 'history'].includes(position.page)
-  if (movie && position.playing) return <Player key={movie.id} movie={movie} close={() => history.back()} started={() => mark(movie)} position={resumeAt}
+  const collectionNotice = <div className="mobile-feedback">
+    {feedback && <div className="feedback-message" key={feedback.id}>
+      <span className="feedback-art"><MoviePoster movie={feedback.movie} lazy={false} decorative/></span>
+      <span className="feedback-copy" role="status" aria-atomic="true">
+        <strong>{title(feedback.movie)}</strong>
+        <span>{feedback.previousIndex < 0 ? label('В коллекции', 'Saved') : label('Удалено', 'Removed')}</span>
+      </span>
+      <button className="feedback-undo" onClick={() => {
+        mobileCommand('selection-feedback')
+        setLibrary(previous => {
+          const saved = [...previous.saved]
+          const index = saved.findIndex(entry => entry.id === feedback.movie.id)
+          if (feedback.previousIndex < 0) {
+            if (index < 0) return previous
+            saved.splice(index, 1)
+          } else {
+            if (index >= 0) return previous
+            saved.splice(feedback.previousIndex, 0, feedback.movie)
+          }
+          return { ...previous, saved }
+        })
+        setFeedback(undefined)
+      }}>{label('Отменить', 'Undo')}</button>
+      <button className="round" aria-label={label('Закрыть уведомление', 'Dismiss notification')} onClick={() => setFeedback(undefined)}><X size={16}/></button>
+    </div>}
+  </div>
+  if (movie && position.playing) return <><Player key={movie.id} movie={movie} close={() => history.back()} started={() => mark(movie)} position={resumeAt}
     episode={resumeEpisode} knownHistory={Boolean(progress)} saved={isSaved} toggleSaved={() => toggleSaved(movie)}
     recordPosition={(time, watched, complete, episode) => recordPosition(movie, time, watched, complete, episode)}
     rate={value => setLibrary(previous => ({ ...previous, scores: { ...previous.scores, [movie.id]: { movie, value } } }))}/>
+    {collectionNotice}</>
   return <div className="mobile-shell">
-    <header className="mobile-bar" data-home={position.page === 'home' && !movie}>
+    <header className="mobile-bar" data-home={position.page === 'home' && !movie} data-search={position.page === 'search' && !movie}>
       {(movie || isPersonalPage) && <button className="round" aria-label={label('Назад', 'Back')} onClick={() => history.back()}><ChevronLeft/></button>}
       {!movie && position.page === 'home' && <div className="segments" role="group" aria-label={label('Каталог', 'Catalog')}>
         <button aria-pressed={format === 'films'} onClick={() => setFormat('films')}>{label('Фильмы', 'Movies')}</button>
         <button aria-pressed={format === 'series'} onClick={() => setFormat('series')}>{label('Сериалы', 'TV shows')}</button>
       </div>}
-      {!movie && position.page === 'search' && <h1>{label('Поиск', 'Search')}</h1>}
+      {!movie && position.page === 'search' && <form className="mobile-search" role="search" onSubmit={event => {
+          event.preventDefault()
+          if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur()
+        }}>
+          <Search size={20} aria-hidden="true"/><input ref={searchInput} type="search" enterKeyHint="search" aria-label={label('Поиск в каталоге', 'Search the catalog')}
+            value={query} maxLength={500} onChange={event => changeQuery(event.target.value)}
+            placeholder={label('Название или сюжет', 'Title or plot')}/>
+          <button className="round search-clear" hidden={!query} type="button" aria-label={label('Очистить', 'Clear')} onClick={() => { changeQuery(''); searchInput.current?.focus() }}><X size={18}/></button>
+        </form>}
       {!movie && position.page === 'library' && <h1>{label('Медиатека', 'Library')}</h1>}
-      <AccountMenu account={account} open={page => {
+      <AccountMenu account={account} historyCount={library.recent.length} ratingsCount={Object.keys(library.scores).length} open={page => {
         if (position.page !== page || movie) navigate({ page })
       }}/>
     </header>
@@ -544,13 +585,13 @@ function App() {
             </div>}
           </div>
           <div className="detail-playback">
+            <DetailProgress movie={progress}/>
             <div className="detail-actions">
               <button className="primary" onClick={() => navigate({ ...position, playing: true })}><Play size={18} aria-hidden="true"/>
-                {progress?.completed ? label('Смотреть снова', 'Watch again') : resumeEpisode || (movie.type === 'film' && resumeAt > 5) ? label('Продолжить', 'Resume') : label('Смотреть', 'Watch')}</button>
-              {movie.trailer?.startsWith('https://') && <a className="pill trailer-link" href={movie.trailer}>{label('Трейлер', 'Trailer')}</a>}
+                {progress?.completed ? label('Смотреть снова', 'Watch again') : resumeCaption(progress) ? label('Продолжить', 'Resume') : label('Смотреть', 'Watch')}</button>
+              {movie.trailer?.startsWith('https://') && <a className="pill trailer-link" href={movie.trailer} aria-label={label('Трейлер', 'Trailer')}><Film size={19} aria-hidden="true"/><span>{label('Трейлер', 'Trailer')}</span></a>}
               <SaveMovie saved={isSaved} toggle={() => toggleSaved(movie)}/>
             </div>
-            {resumeCaption(progress) && <p className="detail-resume">{resumeCaption(progress)}</p>}
           </div>
         </div>
         <div className="detail-info">
@@ -577,15 +618,6 @@ function App() {
         <h2>{label('Коллекция', 'Collection')}</h2>
         {library.saved.length ? <Cards movies={library.saved} open={open}/> : <p>{label('Здесь будут сохранённые фильмы и сериалы.', 'Your saved movies and shows will appear here.')}</p>}
       </> : position.page === 'search' ? <>
-        <form className="mobile-search" role="search" onSubmit={event => {
-          event.preventDefault()
-          if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur()
-        }}>
-          <Search size={20} aria-hidden="true"/><input type="search" enterKeyHint="search" aria-label={label('Поиск в каталоге', 'Search the catalog')}
-            value={query} maxLength={500} onChange={event => { if (event.target.value.trim() !== activeQuery) search.reset(); setQuery(event.target.value) }}
-            placeholder={label('Название или сюжет', 'Title or plot')}/>
-          <button className="round search-clear" hidden={!query} type="button" aria-label={label('Очистить', 'Clear')} onClick={() => { search.reset(); setQuery('') }}><X size={18}/></button>
-        </form>
         <div className="mobile-search-status">
           {canSearch && search.status === 'loading' && <SearchProgress phase={search.phase}/>}
         </div>
@@ -593,7 +625,11 @@ function App() {
           <h2>{label('Быстрый доступ', 'Quick access')}</h2>
           {searchSuggestions.map(entry => <button key={entry.id} onClick={() => open(entry)}>
             <span className="quick-poster"><MoviePoster movie={entry} decorative/></span>
-            <span><strong>{title(entry)}</strong><small>{[entry.year, ...entry.genres.slice(0, 2)].filter(Boolean).join(' · ')}</small></span>
+            <span>
+              <strong>{title(entry)}</strong>
+              <small>{resumeCaption(entry) || [entry.year, ...entry.genres.slice(0, 2)].filter(Boolean).join(' · ')}</small>
+              <ResumeLine movie={entry}/>
+            </span>
             <ChevronRight size={17} aria-hidden="true"/>
           </button>)}
         </section>}
@@ -623,20 +659,24 @@ function App() {
         <div ref={nextPage} aria-hidden="true"/>
       </>}
     </main>
-    <nav className="mobile-nav" aria-label={label('Навигация', 'Navigation')}>
-      {nav.map(({ page, icon: Icon, name }) => <button key={page} aria-current={position.page === page || page === 'library' && ['history', 'ratings'].includes(position.page) ? 'page' : undefined}
-        onClick={() => { if (position.page !== page || movie) { mobileCommand('selection-feedback'); navigate({ page }) } }}><Icon size={21} aria-hidden="true"/>{name}</button>)}
-    </nav>
-    <div className="mobile-feedback" role="status">
-      {feedback && <div className="feedback-message" key={feedback.id}>
-        <span className="feedback-icon">{feedback.saved ? <Check size={18}/> : <Bookmark size={18}/>}</span>
-        <span className="feedback-copy">
-          <strong>{feedback.saved ? label('Добавлено в коллекцию', 'Added to collection') : label('Удалено из коллекции', 'Removed from collection')}</strong>
-          <span>{feedback.title}</span>
-        </span>
-        <button className="round" aria-label={label('Закрыть уведомление', 'Dismiss notification')} onClick={() => setFeedback(undefined)}><X size={16}/></button>
-      </div>}
-    </div>
+    <TabBar tabs={nav} label={label('Навигация', 'Navigation')}
+      active={['history', 'ratings'].includes(position.page) ? 'library' : position.page}
+      minimize={!movie && (position.page === 'home' || position.page === 'library')}
+      select={page => {
+        if (position.page === 'search' && page === 'search' && !movie) {
+          searchInput.current?.focus()
+          searchInput.current?.select()
+          return
+        }
+        if (position.page !== page || movie) {
+          mobileCommand('selection-feedback')
+          navigate({ page })
+        } else {
+          const instant = document.documentElement.dataset.motion === 'off' || matchMedia('(prefers-reduced-motion: reduce)').matches
+          window.scrollTo({top: 0, behavior: instant ? 'instant' : 'smooth'})
+        }
+      }}/>
+    {collectionNotice}
   </div>
 }
 

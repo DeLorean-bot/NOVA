@@ -1,4 +1,4 @@
-import { resumeCaption } from './ResumeShelf'
+import { DetailProgress, resumeCaption } from './ResumeShelf'
 import { genreLabel, getLanguage, t } from './i18n'
 import { mergeMovieDetails, movieUnavailable } from './movie-availability'
 import { OpinionButtons } from './OpinionButtons'
@@ -65,15 +65,16 @@ export default function MovieDetails({ initial, progress, saved, followed, busy,
         <h1 id="movie-detail-title" tabIndex={-1}>{movie.title}</h1>
         {movie.original && movie.original !== movie.title && <p className="detail-original">{movie.original}</p>}
         {movie.genres.length > 0 && <ul className="detail-genres">{movie.genres.map(genre => <li key={genre}>{genreLabel(genre)}</li>)}</ul>}
-        <div className="detail-main-actions">
-          <button type="button" className="primary-button detail-watch" onClick={() => unavailable ? follow(movie) : watch(movie)} disabled={busy || (unavailable && followed)} aria-busy={busy}>
-            {busy ? <RotateCw size={18} className="spin"/> : unavailable ? <Bell size={20}/> : <span className="detail-play-icon" aria-hidden="true"/>}
-            <span className="detail-watch-copy" role={busy ? 'status' : undefined}>{actionLabel}
-              {!busy && !unavailable && caption && <small>{caption}</small>}
-            </span>
-          </button>
-          <button className="quiet-button detail-trailer" data-icon="Film" onClick={trailer} disabled={trailerBusy}>{trailerBusy ? <RotateCw size={18} className="spin" /> : <Film size={18} />}{movie.trailer ? t("Трейлер") : t("Трейлеры на Кинопоиске")}</button>
-          <button className={`icon-button detail-save ${saved ? 'saved' : ''}`} aria-label={saved ? t("Убрать из коллекции") : t("В коллекцию")} aria-pressed={saved} onClick={() => favorite(movie)}>{saved ? <Check size={21} /> : <Bookmark size={21} />}</button>
+        <div className="detail-controls">
+          {!unavailable && <DetailProgress movie={progress}/>}
+          <div className="detail-main-actions">
+            <button type="button" className="primary-button detail-watch" onClick={() => unavailable ? follow(movie) : watch(movie)} disabled={busy || (unavailable && followed)} aria-busy={busy}>
+              {busy ? <RotateCw size={18} className="spin"/> : unavailable ? <Bell size={20}/> : <span className="detail-play-icon" aria-hidden="true"/>}
+              <span className="detail-watch-copy" role={busy ? 'status' : undefined}>{actionLabel}</span>
+            </button>
+            <button className="quiet-button detail-trailer" data-icon="Film" onClick={trailer} disabled={trailerBusy}>{trailerBusy ? <RotateCw size={18} className="spin" /> : <Film size={18} />}{movie.trailer ? t("Трейлер") : t("Трейлеры на Кинопоиске")}</button>
+            <button className={`icon-button detail-save ${saved ? 'saved' : ''}`} aria-label={saved ? t("Убрать из коллекции") : t("В коллекцию")} aria-pressed={saved} onClick={() => favorite(movie)}>{saved ? <Check size={21} /> : <Bookmark size={21} />}</button>
+          </div>
         </div>
         <div className="movie-ratings" role="group" aria-label={t("Рейтинги")}>
           {movie.rating !== null && <button className="movie-rating" onClick={() => openRating(`https://www.kinopoisk.ru/${movie.type}/${movie.id}/`)}><span className="kp-rating-logo" aria-hidden="true">{t("КП")}</span><span><strong>{movie.rating.toFixed(1)}<small>/10</small></strong><span className="rating-provider">{t("Кинопоиск")}</span></span></button>}

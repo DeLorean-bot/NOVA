@@ -5,6 +5,18 @@ const os = require('node:os');
 const path = require('node:path');
 const { version } = require('../package.json');
 
+async function checkHighlight(page, track, item, gap) {
+  const marker = track.locator('.selection-highlight,.header-menu-indicator');
+  await item.hover();
+  const key = await item.getAttribute('data-selection-key');
+  await track.locator('[data-target="' + key + '"]').waitFor();
+  const rect = () => marker.evaluate(el => [el.dataset.visible, el.style.transform, el.style.width, el.style.height]);
+  const before = await rect();
+  await gap();
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+  assert.deepEqual(await rect(), before, 'Highlight moved into a gap after ' + key);
+}
+
 async function verify() {
   const exe = process.env.NOVA_TEST_EXE || process.env.KADR_TEST_EXE;
   const profile = await fs.mkdtemp(path.join(os.tmpdir(), 'nova-release-'));
@@ -30,7 +42,15 @@ async function verify() {
     assert.ok(report.startup.logo < report.startup.reveal && report.startup.reveal < report.startup.done);
     assert.equal(await page.locator('.intro-burst,.header-help,.settings-help').count(), 0);
 
+    const nav = page.locator('.primary-navigation');
+    const tabs = nav.locator('button');
+    await checkHighlight(page, nav, tabs.nth(2), async () => {
+      const a = await tabs.nth(2).boundingBox(), b = await tabs.nth(3).boundingBox();
+      await page.mouse.move((a.x + a.width + b.x) / 2, a.y + a.height / 2);
+    });
     await page.locator('.header-profile').click();
+    const menu = page.locator('.header-menu:popover-open');
+    await checkHighlight(page, menu, menu.locator('[data-selection-key=Star]'), () => menu.locator('[role=separator]').last().hover());
     await page.getByRole('menuitem', {name:'Настройки',exact:true}).click();
     await page.getByRole('combobox', {name:'Язык интерфейса',exact:true}).click();
     await page.getByRole('option', {name:'English',exact:true}).click();
@@ -67,12 +87,16 @@ async function verify() {
     await poster.hover();
     const lens = poster.locator('.poster-liquid-action');
     assert.equal(await lens.evaluate(el => getComputedStyle(el).display), 'flex');
-    await poster.locator('.poster-liquid-lens').waitFor({state:'attached'});
+    const glass = await page.evaluate(() => matchMedia('(prefers-reduced-transparency: no-preference) and (forced-colors: none)').matches);
+    const checkGlass = async element => assert.equal(
+      await element.evaluate(el => getComputedStyle(el).backdropFilter.includes('blur(')), glass
+    );
+    await checkGlass(lens);
     await page.locator('.recommendations .poster-save').first().click();
     const toast = page.locator('.feedback-toast:popover-open');
     await toast.waitFor();
     await toast.getByText('Added to your collection',{exact:true}).waitFor();
-    assert.ok(await toast.evaluate(el => el.querySelector('.notice-refraction.lg-surface') && getComputedStyle(el).backdropFilter.includes('blur')));
+    await checkGlass(toast);
     await toast.getByRole('button',{name:'Dismiss notification'}).click();
     await toast.waitFor({state:'detached'});
 

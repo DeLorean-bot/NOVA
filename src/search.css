@@ -82,6 +82,23 @@
   cursor: pointer;
 }
 .docs-search-body { padding: 0 var(--search-edge) 8px; }
+.quick-access-label {
+  margin: 0;
+  padding: 14px 10px 8px;
+  color: var(--secondary);
+  font-size: 13px;
+  font-weight: 580;
+}
+.docs-search-field .docs-search-clear {
+  border-radius: 50%;
+  background: color-mix(in srgb, currentColor 9%, transparent);
+  transition: transform 150ms var(--ease-out);
+}
+.docs-search-clear:active { transform: scale(.92); }
+.docs-search-body .docs-search-result {
+  border-radius: 16px;
+  transition: background-color 150ms ease;
+}
 .docs-search-tools {
   display: flex;
   align-items: center;
