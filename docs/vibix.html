@@ -21,8 +21,11 @@
       const { searchParams } = new URL(location.href);
       const kp = searchParams.get('kp');
       const imdb = searchParams.get('imdb');
-      const type = /^[1-9]\d{0,11}$/.test(kp) ? 'kp' : /^tt\d{7,10}$/.test(imdb) ? 'imdb' : '';
-      const id = type === 'kp' ? kp : imdb;
+      const movie = searchParams.get('movie');
+      const series = searchParams.get('series');
+      const numericId = /^[1-9]\d{0,11}$/;
+      const type = numericId.test(movie) ? 'movie' : numericId.test(series) ? 'series' : numericId.test(kp) ? 'kp' : /^tt\d{7,10}$/.test(imdb) ? 'imdb' : '';
+      const id = type ? searchParams.get(type) : '';
       const container = document.currentScript.parentElement;
       if (type) {
         container.insertAdjacentHTML('beforeend', `<ins data-publisher-id="680661398" data-type="${type}" data-id="${id}" data-height="100%"></ins>`);
