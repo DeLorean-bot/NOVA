@@ -1,0 +1,40 @@
+.startup-intro {
+  position: fixed; inset: 30px 0 0; z-index: 10000; display: grid; place-items: center;
+  overflow: hidden; background: var(--canvas, var(--chrome)); transition: opacity 240ms var(--ease-out);
+}
+.startup-intro[data-mobile=true] { inset: 0; }
+.intro-wordmark {
+  display: flex; align-items: center; gap: 14px; color: var(--fg, inherit);
+  font-size: 44px; font-weight: 650; letter-spacing: -.035em; line-height: 1;
+  transition: filter 240ms var(--ease-out), transform 240ms var(--ease-out);
+}
+.nova-orbit { position: relative; width: 84px; transition: transform 360ms var(--ease-out); }
+.nova-orbit canvas { position: absolute; width: min(400px,100vw); top: 50%; left: 50%; transform: translate(-50%,-50%); }
+.nova-orbit img { position: relative; display: block; width: 100%; }
+.nova-orbit[data-still=false] img { animation: nova-assemble 530ms var(--ease-out) 1190ms backwards; }
+@keyframes nova-assemble {
+  from { opacity: 0; transform: scale(.54) rotate(-12deg); filter: blur(7px); }
+  to { opacity: 1; transform: none; }
+}
+.intro-wordmark span { transition: opacity 220ms ease-out, transform 340ms var(--ease-out), clip-path 340ms var(--ease-out); clip-path: inset(0); }
+.startup-intro[data-phase=logo] .nova-orbit { transform: translateX(calc(50% + 24px)); }
+.startup-intro[data-phase=logo] span { opacity: 0; transform: translateX(-20px); clip-path: inset(0 100% 0 0); }
+.startup-intro[data-phase=reveal] { opacity: 0; pointer-events: none; }
+.startup-intro[data-phase=reveal] .intro-wordmark { filter: blur(6px); transform: scale(1.05); }
+@media (prefers-color-scheme: light) {
+  .startup-intro[data-mobile=true] img { filter: brightness(0); }
+}
+.startup-intro[data-still=true], .startup-intro[data-still=true] * { transition: none; animation: none; }
+
+.nova-orbit i {
+  position: absolute; inset: 0; z-index: 1;
+  mask-size: contain; mask-repeat: no-repeat; mask-position: center;
+  background: linear-gradient(112deg,#fff 8%,#ffe8cd 22%,#ff4e70 31%,#ae83ff 42%,#52d4ff 53%,white 65%);
+  background-size: 230% 100%;
+  animation: nova-glint 660ms var(--ease-out) 1220ms both;
+}
+@keyframes nova-glint {
+  0% { opacity: 0; transform: scale(.61) rotate(-8deg); background-position: 0% 50%; }
+  35% { opacity: 1; transform: scale(1.02); }
+  100% { opacity: 0; transform: none; background-position: 100% 50%; }
+}

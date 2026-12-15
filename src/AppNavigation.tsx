@@ -1,4 +1,4 @@
-import { Star } from 'lucide-react'
+import { Star, House, LayoutGrid, CalendarDays, Library } from 'lucide-react'
 import { getLanguage, t } from './i18n'
 import { Select } from './Select'
 import { announceMenu } from './menu-layer'
@@ -16,6 +16,8 @@ import type { ThemeOrigin } from './useThemeTransition'
 import monogram from './assets/nova-mark.png'
 import { useNativeMenu } from './useNativeMenu'
 import type { NativeMenuItem } from './types'
+
+const sectionIcon = { home: House, catalog: LayoutGrid, releases: CalendarDays, library: Library }
 
 export function AppNavigation({ state, group, instant, navigate, search, settings, support, updateTitle, openUpdates, taste, theme, details, readNotices, editProfile, history, dismissNotices, pageKey, activateTab }: {
   support: () => void
@@ -127,7 +129,19 @@ export function AppNavigation({ state, group, instant, navigate, search, setting
     <button className="header-brand nav-round" aria-label={t("NOVA — главная")} onClick={e => navigate('home', e.detail === 0)}><img className="nova-mark" src={monogram} alt="" /></button>
     <nav ref={nav} className="primary-navigation nav-pill" aria-label={t("Основная навигация")} onKeyDown={e => pillKeys(e)}>
       <SelectionHighlight container={nav} axis="horizontal" value={group} instant={instant} />
-      {(Object.entries(PRIMARY_SECTIONS) as [NavigationGroup, string][]).map(([key, label]) => <button key={key} data-selection-key={key} aria-current={group === key ? 'page' : undefined} onClick={e => navigate(key, e.detail === 0)}>{t(label)}</button>)}
+      {(Object.entries(PRIMARY_SECTIONS) as [NavigationGroup, string][]).map(([key, label]) => {
+        const Icon = sectionIcon[key]
+        return <button key={key} data-selection-key={key} aria-current={group === key ? 'page' : undefined}
+          onClick={e => {
+            const view = document.querySelector<HTMLElement>('.workspace .catalog-content')
+            if (group === key && !state.active && view?.scrollTop) {
+              view.dispatchEvent(new Event('kadr:scroll-intent'))
+              view.scrollTo({ top: 0, behavior: reduced ? 'instant' : 'smooth' })
+            } else navigate(key, e.detail === 0)
+          }}>
+          <Icon size={16} aria-hidden="true"/>{t(label)}
+        </button>
+      })}
     </nav>
     <div className="header-actions">
       {otherTabs.length>0&&<Select label={t("Открытые плееры")} className="header-players" value="" onChange={value=>{if(value)activateTab(value)}} options={[{value:'',label:t("Открытые плееры")},...otherTabs.map(tab=>({value:tab.id,label:tab.title}))]}/>}

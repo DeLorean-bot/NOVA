@@ -17,8 +17,8 @@ android {
         applicationId 'app.nova.mobile'
         minSdk 26
         targetSdk 34
-        versionCode 13
-        versionName '0.1.12'
+        versionCode 14
+        versionName '0.1.13'
     }
 
     compileOptions {
@@ -73,6 +73,11 @@ def icon = tasks.register('copyLauncherIcon', Copy) {
     into layout.buildDirectory.dir('novaResources/drawable-nodpi')
     rename { 'nova_icon.png' }
 }
+def startupCue = tasks.register('copyStartupCue', Copy) {
+    from new File(desktopRoot, 'src/assets/nova-start.wav')
+    into layout.buildDirectory.dir('novaResources/raw')
+    rename { 'nova_start.wav' }
+}
 def playerRules = tasks.register('copyPlayerRules', Sync) {
     from new File(desktopRoot, 'filters')
     include 'kadr.txt', 'easylist.txt', 'ruadlist.txt'
@@ -83,4 +88,4 @@ def mobileLicenses = tasks.register('copyMobileLicenses', Copy) {
     from new File(desktopRoot, 'THIRD_PARTY_NOTICES.md')
     into layout.buildDirectory.dir('novaLicenses')
 }
-tasks.named('preBuild').configure { dependsOn webBuild, icon, playerRules, mobileLicenses }
+tasks.named('preBuild').configure { dependsOn webBuild, icon, startupCue, playerRules, mobileLicenses }

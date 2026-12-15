@@ -154,6 +154,22 @@ class MainActivity : Activity() {
         else request.deny()
     }
 
+    private var cue: android.media.MediaPlayer? = null
+    private var cuePlayed = false
+
+    private fun playStartupCue(offset: Int) {
+        if (cuePlayed || offset !in 0..500 || isFinishing || isDestroyed) return
+        cuePlayed = true
+        val audio = getSystemService(android.media.AudioManager::class.java)
+        if (audio.ringerMode != android.media.AudioManager.RINGER_MODE_NORMAL || audio.isMusicActive) return
+        runCatching {
+            cue = android.media.MediaPlayer.create(this, R.raw.nova_start)
+            cue?.setOnCompletionListener { it.release(); cue = null }
+            cue?.seekTo(offset)
+            cue?.start()
+        }.onFailure { cue?.release(); cue = null }
+    }
+
     private fun openSyncPort(view: WebView) {
         syncPort?.close()
         val ports = view.createWebMessageChannel()
@@ -163,6 +179,10 @@ class MainActivity : Activity() {
             override fun onMessage(sender: WebMessagePort, message: WebMessage) {
                 val data = message.data ?: return
                 if (data.length > LanTransport.maxBytes * 2 || sender !== syncPort) return
+                if (data.startsWith("startup-cue:")) {
+                    data.substringAfter(':').toIntOrNull()?.let { playStartupCue(it) }
+                    return
+                }
                 when (data) {
                     "update-status" -> {
                         sendUpdateMessage("update-status", AndroidUpdates.current(this@MainActivity).json())
@@ -453,6 +473,8 @@ class MainActivity : Activity() {
     }
 
     override fun onPause() {
+        cue?.release()
+        cue = null
         if (fullscreenView == null && !isInPictureInPictureMode) browser.onPause()
         super.onPause()
     }

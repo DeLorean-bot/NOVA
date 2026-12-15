@@ -1,3 +1,4 @@
+import { StartupIntro } from '../../src/StartupIntro'
 import { TabBar } from './TabBar'
 import { DetailProgress, ResumeLine, ResumeShelf, resumeCaption } from '../../src/ResumeShelf'
 import { useSectionTransition } from '../../src/useSectionTransition'
@@ -15,7 +16,7 @@ import { SearchProgress } from '../../src/SearchProgress'
 import { mergeSearchResults } from '../../src/search'
 import { catalog, sources, type Format, type Source } from './catalog'
 import { findMovies, movieDetails } from './mobile-search'
-import { mobileCommand, useLanSync } from './lan-sync'
+import { mobileCommand, subscribeMobileEvents, useLanSync } from './lan-sync'
 import { SyncPage } from './SyncPage'
 import { UpdatePage, useAndroidUpdates } from './UpdatePage'
 import { AccountMenu, applyMobileAccount, MobileProfile, MobileSettings, readMobileAccount, useMobileAccount, type AccountPage } from './MobileAccount'
@@ -395,9 +396,19 @@ function useMovieSearch(query: string, active: boolean) {
   }
 }
 
+function playStartupCue() {
+  const start = performance.now()
+  return subscribeMobileEvents(({event}) => {
+    if (event === 'platform-ready' && performance.now() - start < 500)
+      mobileCommand('startup-cue:' + Math.round(performance.now() - start))
+  })
+}
+
 function App() {
   const english = useLanguage() === 'en'
   const { account, patchAccount } = useMobileAccount()
+  const [started, setStarted] = useState(false)
+  const finishStartup = useCallback(() => setStarted(true), [])
   const [position, setPosition] = useState<{ page: Page; movie?: Movie; playing?: boolean }>({ page: 'home' })
   const [format, setFormat] = useState<Format>('films')
   const content = useRef<HTMLElement>(null)
@@ -463,10 +474,15 @@ function App() {
     observer.observe(nextPage.current)
     return () => observer.disconnect()
   }, [position.page, movie, feed.hasMore, feed.loading, feed.error, feed.load])
+  const offsets = useRef(new Map<string, number>())
   const navigate = (next: typeof position) => {
+    if (!movie) offsets.current.set(screen, window.scrollY)
+    const key = next.page === 'home' ? format : next.page
     history.pushState(next, '', location.pathname + (next.playing ? '#watch' : ''))
     setPosition(next)
     window.scrollTo(0, 0)
+    const top = !next.movie && offsets.current.get(key)
+    if (top) requestAnimationFrame(() => { if (history.state?.page === next.page) window.scrollTo(0, top) })
   }
   const open = (item: Movie) => navigate({ page: position.page, movie: item })
   const mark = (item: Movie) => setLibrary(previous => previous.recent[0]?.id === item.id ? previous :
@@ -507,6 +523,7 @@ function App() {
     [library.recent, library.saved, films.movies, series.movies], viewing.excluded,
   ), [library.recent, library.saved, films.movies, series.movies, viewing.excluded])
   const changeQuery = (value: string) => {
+    offsets.current.delete("search")
     if (window.scrollY) window.scrollTo(0, 0)
     if (value.trim() !== activeQuery) search.reset()
     setQuery(value)
@@ -544,6 +561,7 @@ function App() {
     rate={value => setLibrary(previous => ({ ...previous, scores: { ...previous.scores, [movie.id]: { movie, value } } }))}/>
     {collectionNotice}</>
   return <div className="mobile-shell">
+    {!started && <StartupIntro mobile playCue={playStartupCue} ready={!!feed.movies.length || !!feed.error || !feed.loading} onDone={finishStartup}/>}
     <header className="mobile-bar" data-home={position.page === 'home' && !movie} data-search={position.page === 'search' && !movie}>
       {(movie || isPersonalPage) && <button className="round" aria-label={label('Назад', 'Back')} onClick={() => history.back()}><ChevronLeft/></button>}
       {!movie && position.page === 'home' && <div className="segments" role="group" aria-label={label('Каталог', 'Catalog')}>
