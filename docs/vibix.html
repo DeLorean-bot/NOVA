@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta name="robots" content="noindex">
+  <title>NOVA — Vibix</title>
+  <script src="https://graphicslab.io/sdk/v2/rendex-sdk.min.js" async></script>
+  <script src="https://alt.graphicslab.io/sdk/v2/rendex-sdk.min.js" async></script>
+  <style>
+    html, body, main { height: 100%; margin: 0; }
+    body { background: #0e0f12; color: #f3f4f8; font: 1rem system-ui; }
+    main { display: grid; align-items: center; }
+    main > p { text-align: center; }
+  </style>
+</head>
+<body>
+  <main>
+    <script>
+      const { searchParams } = new URL(location.href);
+      const kp = searchParams.get('kp');
+      const imdb = searchParams.get('imdb');
+      const type = /^[1-9]\d{0,11}$/.test(kp) ? 'kp' : /^tt\d{7,10}$/.test(imdb) ? 'imdb' : '';
+      const id = type === 'kp' ? kp : imdb;
+      const container = document.currentScript.parentElement;
+      if (type) {
+        container.insertAdjacentHTML('beforeend', `<ins data-publisher-id="680661398" data-type="${type}" data-id="${id}" data-height="100%"></ins>`);
+      } else {
+        const label = document.createElement('p');
+        label.textContent = 'Не указан фильм или сериал.';
+        container.append(label);
+      }
+    </script>
+  </main>
+</body>
+</html>
