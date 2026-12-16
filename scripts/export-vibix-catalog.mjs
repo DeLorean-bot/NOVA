@@ -76,7 +76,7 @@ async function loadPage(type, page) {
     if (attempt === 6 || (status && status !== 429 && status < 500)) throw new Error(`Vibix request failed (${status || 'network'}) for ${type} page ${page}`);
     const wait = Math.max((status === 429 ? 15000 : 1000) * 2 ** attempt, Number.isFinite(retryAfter) ? retryAfter * 1000 : 0);
     console.log(`${type} page ${page}: ${status || 'network'}, retrying in ${Math.round(wait / 1000)}s`);
-    if (batch && (status === 429 || wait > 30000)) return { retryAt: Date.now() + Math.ceil(wait) };
+    if (batch && (wait > 30000 || attempt >= 2)) return { retryAt: Date.now() + Math.ceil(wait) };
     await delay(wait);
   }
 }
