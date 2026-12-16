@@ -130,12 +130,15 @@ function mergeCatalogMovies(primary, extra) {
 
 function vibixSource(id, imdbId, vibixId, type) {
   const url = new URL('https://delorean-bot.github.io/NOVA/vibix.html');
-  if (Number.isSafeInteger(vibixId) && vibixId > 0 && vibixId < 100_000_000_000) {
-    url.searchParams.set(type === 'series' ? 'series' : 'movie', String(vibixId));
+  // The publisher's /links row id is not necessarily the SDK's movie or series id.
+  if (Number.isSafeInteger(id) && id > 0 && id < VIBIX_ID_BASE) {
+    url.searchParams.set('kp', String(id));
   } else if (typeof imdbId === 'string' && /^tt\d{7,10}$/.test(imdbId)) {
     url.searchParams.set('imdb', imdbId);
+  } else if (Number.isSafeInteger(vibixId) && vibixId > 0 && vibixId < 100_000_000_000) {
+    url.searchParams.set(type === 'series' ? 'series' : 'movie', String(vibixId));
   } else {
-    url.searchParams.set('kp', String(movieId(id)));
+    throw new Error('Invalid Vibix playback identifier');
   }
   return { name: 'Vibix', url: url.href, translations: [] };
 }

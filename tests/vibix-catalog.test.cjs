@@ -87,3 +87,9 @@ test('Catalog export fails closed for reflected secrets, including cached pages'
   assert.equal(result.status, 0);
   assert.deepEqual(JSON.parse(await fs.readFile(output, 'utf8')), [{ id: 1, name: 'Film' }]);
 });
+
+test('WebView prefers verified external identifiers over publisher row numbers', () => {
+  assert.equal(new URL(vibixSource(5928, 'tt0104431', 907059, 'film').url).search, '?kp=5928');
+  assert.equal(new URL(vibixSource(6391711, 'tt28288478', 1065653, 'series').url).search, '?kp=6391711');
+  assert.equal(new URL(vibixSource(VIBIX_ID_BASE + 907059, 'tt0104431', 907059, 'film').url).search, '?imdb=tt0104431');
+});
