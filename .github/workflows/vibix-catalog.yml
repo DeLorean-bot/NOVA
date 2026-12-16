@@ -1,0 +1,40 @@
+name: Refresh NOVA catalog
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 * * * *'
+permissions:
+  contents: write
+concurrency:
+  group: nova-vibix-catalog
+  cancel-in-progress: false
+jobs:
+  refresh:
+    if: github.ref == 'refs/heads/main' && github.repository == 'DeLorean-bot/NOVA'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/checkout@v4
+        with:
+          ref: vibix-catalog
+          path: catalog-data
+      - name: Fetch public metadata
+        env:
+          NOVA_VIBIX_TOKEN: ${{ secrets.NOVA_VIBIX_TOKEN }}
+        run: node scripts/export-vibix-catalog.mjs --batch catalog-data
+      - name: Publish completed batch
+        working-directory: catalog-data
+        run: |
+          git add progress.json
+          for file in films.json series.json; do
+            if test -f "$file"; then git add "$file"; fi
+          done
+          if git diff --cached --quiet; then exit 0; fi
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Refresh NOVA catalog'
+          git push origin HEAD:vibix-catalog
