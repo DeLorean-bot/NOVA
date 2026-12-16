@@ -14,6 +14,8 @@ internal class CatalogGateway {
     private var checkedAt = 0L
     private var metadataEndpoint: Uri? = null
     private var metadataCheckedAt = 0L
+    private var vibixOrigin: String? = null
+    private var vibixCheckedAt = 0L
 
     fun route(uri: Uri): WebResourceResponse = try {
         when (uri.path) {
@@ -36,13 +38,51 @@ internal class CatalogGateway {
             "/mobile-api/players" -> {
                 val id = uri.getQueryParameter("id")?.toLongOrNull() ?: 0
                 if (id !in 1..999_999_999_999L || id in blacklist()) response(400)
-                else response(200, JSONObject(fetch("$api/api/players?kinopoisk=$id")).toString())
+                else {
+                    val players = runCatching { JSONObject(fetch("$api/api/players?kinopoisk=$id")) }
+                        .getOrNull()?.optJSONArray("data") ?: JSONArray()
+                    response(200, JSONObject().put("data", players).toString())
+                }
             }
             "/mobile-api/metadata" -> metadata(uri)
+            "/mobile-api/vibix" -> vibix(uri)
+            "/mobile-api/catalog-restrictions" -> response(200, JSONObject().put("ids", JSONArray(blacklist().toList())).toString())
             "/mobile-api/plot" -> plot(uri)
             else -> response(404)
         }
     } catch (_: Exception) { response(502) }
+
+    @Synchronized
+    private fun vibixBase(): String? {
+        val now = System.currentTimeMillis()
+        if (now - vibixCheckedAt < 300_000) return vibixOrigin
+        vibixCheckedAt = now
+        vibixOrigin = runCatching {
+            val config = JSONObject(fetch("https://delorean-bot.github.io/NOVA/vibix-catalog.json"))
+            val url = Uri.parse(config.optString("origin"))
+            if (url.scheme == "https" && !url.host.isNullOrBlank() && url.userInfo == null) {
+                Uri.Builder().scheme("https").authority(url.authority).build().toString()
+            } else null
+        }.getOrNull()
+        return vibixOrigin
+    }
+
+    private fun vibix(uri: Uri): WebResourceResponse {
+        val base = vibixBase() ?: return response(404)
+        val target = Uri.parse(base).buildUpon().path("/v1/vibix/catalog")
+        for (name in listOf("type", "page", "name", "year", "minYear")) {
+            uri.getQueryParameter(name)?.let { target.appendQueryParameter(name, it) }
+        }
+        val result = JSONObject(fetch(target.build().toString()))
+        val items = result.getJSONArray("items")
+        val blocked = blacklist()
+        val allowed = JSONArray()
+        for (i in 0 until items.length()) {
+            items.optJSONObject(i)?.takeIf { it.optLong("kp_id") !in blocked }?.let(allowed::put)
+        }
+        result.put("items", allowed)
+        return response(200, result.toString())
+    }
 
     private fun metadata(uri: Uri): WebResourceResponse {
         val name = uri.getQueryParameter("name")?.trim()

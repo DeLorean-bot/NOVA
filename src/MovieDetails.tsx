@@ -89,7 +89,7 @@ export default function MovieDetails({ initial, progress, saved, followed, busy,
         <OpinionButtons movie={movie} taste={taste} rate={rate}/>
         <div className="detail-links">
           {!unavailable&&<button className="text-button" data-icon="Bell" disabled={followed} onClick={() => follow(movie)}><Bell size={17} />{followed ? t("Вы ждёте этот релиз") : t("Сообщить о появлении")}</button>}
-          <button className="text-button" onClick={() => openRating(`https://www.kinopoisk.ru/${movie.type}/${movie.id}/`)}>{t("На Кинопоиске")}<ExternalLink size={14} /></button>
+          {(!movie.vibixId || movie.id < 900_000_000_000) && <button className="text-button" onClick={() => openRating(`https://www.kinopoisk.ru/${movie.type}/${movie.id}/`)}>{t("На Кинопоиске")}<ExternalLink size={14} /></button>}
         </div>
       </div>
     </div>

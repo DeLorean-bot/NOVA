@@ -1,3 +1,4 @@
+import { appendCatalogPage } from '../../src/appendCatalogPage'
 import { StartupIntro } from '../../src/StartupIntro'
 import { TabBar } from './TabBar'
 import { DetailProgress, ResumeLine, ResumeShelf, resumeCaption } from '../../src/ResumeShelf'
@@ -60,7 +61,7 @@ function useCatalog(format: Format) {
     const controller = new AbortController()
     setError(false); setLoading(true)
     catalog(format, page, controller.signal).then(result => {
-      setMovies(previous => [...new Map([...previous, ...result.movies].map(movie => [movie.id, movie])).values()])
+      setMovies(previous => appendCatalogPage(previous, result.movies))
       setHasMore(result.hasMore)
     }).catch(() => { if (!controller.signal.aborted) setError(true) })
       .finally(() => { if (!controller.signal.aborted) setLoading(false) })
@@ -195,7 +196,7 @@ function Player({ movie, close, started, position, episode, knownHistory, record
     const controller = new AbortController()
     if (retry) prepareSwitch()
     setOptions(null); setSelected(0); setVoice(0); setError(''); setReported(undefined)
-    sources(movie.id, controller.signal).then(result => {
+    sources({ id: movie.id, imdbId: movie.imdbId, vibixId: movie.vibixId, type: movie.type }, controller.signal).then(result => {
       if (controller.signal.aborted) return
       const choice = playbackChoices().find(c => c.id === movie.id)
       const episode = movie.type === 'series' && resume.current.episode
@@ -212,7 +213,7 @@ function Player({ movie, close, started, position, episode, knownHistory, record
       if (!result.length) setError(blocked())
     }).catch(() => { if (!controller.signal.aborted) setError(network()) })
     return () => controller.abort()
-  }, [movie.id, movie.type, retry])
+  }, [movie.id, movie.imdbId, movie.vibixId, movie.type, retry])
   const latest = useRef(resume.current)
   const rememberStream = (next: Source, audio: number) => {
     try {
@@ -376,8 +377,7 @@ function useMovieSearch(query: string, active: boolean) {
         if (controller.signal.aborted) return
         setResult(previous => ({
           query, nextPage: found.nextPage,
-          movies: [...new Map([...(page > 1 && previous.query === query ? previous.movies : []), ...found.movies]
-            .map(movie => [movie.id, movie])).values()],
+          movies: appendCatalogPage(page > 1 && previous.query === query ? previous.movies : [], found.movies),
         }))
         setStatus('done')
       } catch {

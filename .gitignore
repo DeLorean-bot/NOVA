@@ -13,3 +13,4 @@ test-results/
 AGENTS.md
 skills-lock.json
 community.sqlite*
+/public/vibix-catalog/

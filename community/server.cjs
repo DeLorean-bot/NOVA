@@ -1,11 +1,13 @@
 const { createServer } = require('node:http');
 const { createHash } = require('node:crypto');
 const { DatabaseSync } = require('node:sqlite');
+const { createVibixCatalog } = require('./vibix.cjs');
 
 const MOVIE_ID = /^[1-9]\d{0,11}$/;
 const writeLimit = 256 * 1024;
 
 function createCommunityServer(database = ':memory:') {
+  const vibixCatalog = createVibixCatalog(process.env.NOVA_VIBIX_TOKEN);
   const db = new DatabaseSync(database);
   db.exec(`
     PRAGMA journal_mode = WAL;
@@ -49,6 +51,10 @@ function createCommunityServer(database = ':memory:') {
     };
     const url = request.url;
     if (request.method === 'GET') {
+      if (url === '/v1/vibix/catalog' || url.startsWith('/v1/vibix/catalog?')) {
+        const { status, body } = await vibixCatalog(new URL(url, 'http://localhost').searchParams);
+        return send(status, body);
+      }
       if (url === '/v1/top') return send(200, { ratings: top.all() });
       const title = /^\/v1\/ratings\/([1-9]\d{0,11})$/.exec(url);
       if (title) return send(200, { rating: publicRating.get(Number(title[1])) ?? null });

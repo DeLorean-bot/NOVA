@@ -7,6 +7,7 @@ export type UpdateStatus =
 
 export type Movie = {
   id: number; type: 'film' | 'series'; title: string; original: string; year: number | null;
+  vibixId?: number;
   poster: string; cover: string; rating: number | null; age: string; genres: string[]; description: string;
   openedAt?: string;
   premiereDate?: string; premiereSource?: string;

@@ -24,6 +24,10 @@ Put an HTTPS reverse proxy in front of the service and verify that `GET /v1/top`
 
 GitHub stores the code and the public endpoint descriptor. The HTTP server and its database run on the deployment host.
 
+### Vibix catalog
+
+Set `NOVA_VIBIX_TOKEN` in the deployment host's secret store and expose `GET /v1/vibix/catalog` over HTTPS. Publish that HTTPS origin in `docs/vibix-catalog.json` on GitHub Pages as `{ "origin": "https://your-server.example" }`. The service requests catalog pages from Vibix and returns the metadata used by NOVA. The WebView still loads the player on the domain approved by Vibix.
+
 - The app starts with sharing off. After explicit consent it syncs title IDs, scores from 1 to 10, and a random installation credential. The SQLite database stores the credential hash. Public responses return aggregate scores and counts for titles with at least three votes.
 - Disabling sharing queues the removal of the installation's published votes. The app retries after a connection loss and keeps the user's scores on the device. The server retains the credential hash and last revision so a delayed upload can't restore withdrawn votes.
 - A public deployment should use a reverse proxy with TLS and request-rate limits. The service counts one vote per title and installation. Back up the SQLite file using an SQLite-aware backup.

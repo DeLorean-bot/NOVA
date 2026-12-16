@@ -5,10 +5,11 @@ import react from '@vitejs/plugin-react'
 export default defineConfig({
   root: fileURLToPath(new URL('.', import.meta.url)),
   base: './',
+  publicDir: fileURLToPath(new URL('../../public', import.meta.url)),
   plugins: [react()],
   build: {
     outDir: fileURLToPath(new URL('../app/build/web', import.meta.url)),
     emptyOutDir: true,
-    commonjsOptions: { include: [/node_modules/, /electron[\\/](core|library-source|plot-lookup|library-sync|playback-choice)\.cjs$/] },
+    commonjsOptions: { include: [/node_modules/, /electron[\\/](core|library-source|plot-lookup|library-sync|playback-choice|vibix-snapshot)\.cjs$/] },
   },
 })

@@ -18,7 +18,8 @@ const { createLanSync } = require('./lan-sync.cjs');
 const librarySync = require('./library-sync.cjs');
 const playbackChoice = require('./playback-choice.cjs');
 const { pathToFileURL } = require('node:url');
-const { SOURCE, API, webUrl, contentInfo, movieId, normalizeMovie, parseBlacklist, normalizePlayers, contentWarnings } = require('./core.cjs');
+const { SOURCE, API, VIBIX_ID_BASE, webUrl, contentInfo, movieId, normalizeMovie, parseBlacklist, normalizePlayers, contentWarnings, mergeCatalogMovies, vibixMovie, vibixSource } = require('./core.cjs');
+const { createVibixSnapshot } = require('./vibix-snapshot.cjs');
 const adblock = require('./adblock.cjs');
 const { metadataEndpoint, metadataPage, catalogParams, filterCatalogPage, externalTitle } = require('./library-source.cjs');
 const { plotWords, findPlotMovies } = require('./plot-search.cjs');
@@ -74,6 +75,60 @@ const searchCache = new Map(), metadataPending = new Map();
 let endpointPending, blacklistPending;
 const recommendationCandidates = createRecommendationSource({ catalog, browse: sourceBrowse, profile: () => state, blocked: restrictions });
 let fullscreenExit = null, fullscreenRestore = null, fullscreenWanted = false;
+let vibixOrigin, vibixOriginExpires = 0, vibixOriginPending;
+const vibixSnapshot = createVibixSnapshot(fetch, async type => {
+  const filename = path.join(__dirname, '..', 'dist', 'vibix-catalog', type + '.json');
+  return JSON.parse(await fs.readFile(filename, 'utf8'));
+});
+
+function vibixResult(items, nextPage, exclusions, page) {
+  const movies = items.flatMap(item => {
+    try {
+      const movie = vibixMovie(item);
+      if (exclusions.has(movie.id)) return [];
+      knownMovies.set(movie.id, { ...movie, ...knownMovies.get(movie.id), vibixId: movie.vibixId });
+      return [movie];
+    } catch { return []; }
+  });
+  return { movies, nextPage: Number.isSafeInteger(nextPage) && nextPage > Number(page) ? nextPage : null };
+}
+
+async function vibixPage(params, blocked) {
+  try {
+    const exclusions = blocked ?? await restrictions();
+    const snapshot = await vibixSnapshot(params, exclusions).catch(() => null);
+    if (!snapshot && (params.kp || params.imdb)) return null;
+    if (snapshot) return vibixResult(snapshot.items, snapshot.nextPage, exclusions, params.page);
+    if (Date.now() >= vibixOriginExpires) {
+      vibixOriginPending ??= (async () => {
+        const response = await fetch('https://delorean-bot.github.io/NOVA/vibix-catalog.json', { signal: AbortSignal.timeout(2500) });
+        const value = response.ok ? (await response.json()).origin : null;
+        const url = value ? new URL(value) : null;
+        vibixOrigin = url?.protocol === 'https:' && !url.username && !url.password ? url.origin : null;
+        vibixOriginExpires = Date.now() + 300_000;
+      })().finally(() => { vibixOriginPending = undefined; });
+      await vibixOriginPending;
+    }
+    if (!vibixOrigin) return null;
+    const url = new URL('/v1/vibix/catalog', vibixOrigin);
+    url.search = new URLSearchParams(params);
+    const response = await fetch(url, { signal: AbortSignal.timeout(8000), redirect: 'error' });
+    if (!response.ok) return null;
+    const { items, nextPage } = await response.json();
+    return vibixResult(items, nextPage, exclusions, params.page);
+  } catch { return null; }
+}
+
+function combineCatalogs(primary, extra) {
+  if (!extra) {
+    if (primary.status === 'rejected') throw primary.reason;
+    return primary.value;
+  }
+  const existing = primary.status === 'fulfilled' ? primary.value : { movies: [], nextPage: null };
+  const movies = mergeCatalogMovies(existing.movies, extra.movies);
+  for (const movie of movies) if (movie.vibixId) knownMovies.set(movie.id, movie);
+  return { movies, nextPage: existing.nextPage || extra.nextPage };
+}
 
 async function sourceSearch(query, page = 1) {
   if (typeof query !== 'string' || (!/^[1-9]\d{0,11}$/.test(query.trim()) && query.trim().length < 2) || query.length > 250 || !Number.isInteger(page) || page < 1 || page > 1000) throw new Error('Введите название, ID или ссылку на фильм');
@@ -81,11 +136,24 @@ async function sourceSearch(query, page = 1) {
   const info = contentInfo(text);
   const id = info?.id || (/^[1-9]\d{0,11}$/.test(text) ? movieId(text) : null);
   if (/^https?:\/\//i.test(text) && !info) return { movies: [], nextPage: null };
-  return metadataRequest(id ? { kp: String(id) } : { name: text, list: '1', page: String(page) }, page);
+  if (id) return lookupCatalogId({ kp: String(id) }, page);
+  const [primary, vibix] = await Promise.allSettled([
+    metadataRequest({ name: text, list: '1', page: String(page) }, page),
+    vibixPage({ name: text, page: String(page) }),
+  ]);
+  return combineCatalogs(primary, vibix.status === 'fulfilled' ? vibix.value : null);
+}
+
+async function lookupCatalogId(params, page) {
+  const [primary, extra] = await Promise.allSettled([
+    Number(params.kp) >= VIBIX_ID_BASE ? { movies: [], nextPage: null } : metadataRequest(params, page),
+    vibixPage({ ...params, page: String(page) }),
+  ]);
+  return combineCatalogs(primary, extra.status === 'fulfilled' ? extra.value : null);
 }
 
 async function externalTitleSearch({ imdb, tmdb, type }) {
-  const result = await metadataRequest(imdb ? { imdb } : { tmdb }, 1);
+  const result = imdb ? await lookupCatalogId({ imdb }, 1) : await metadataRequest({ tmdb }, 1);
   return { nextPage: null, movies: result.movies.filter(movie =>
     (imdb ? movie.imdbId === imdb : movie.tmdbId === tmdb) && (!type || movie.type === type)) };
 }
@@ -144,9 +212,16 @@ async function searchCatalog(query, page = 1, requestId) {
 }
 
 async function sourceBrowse(type, page = 1, options) {
-  const params = catalogParams(type, page, options);
-  const result = await metadataRequest(params, page);
-  return filterCatalogPage(result, type, options);
+  const params = catalogParams(type, Math.min(page, 1000), options);
+  if (!Number.isSafeInteger(page) || page < 1) throw new Error('Некорректная страница каталога');
+  const vibixParams = { type, page: String(page), order: options?.order || 'date' };
+  if (options?.year !== undefined) vibixParams.year = String(options.year);
+  if (options?.minYear !== undefined) vibixParams.minYear = String(options.minYear);
+  const [primary, vibix] = await Promise.allSettled([
+    page <= 1000 ? metadataRequest(params, page).then(result => filterCatalogPage(result, type, options)) : { movies: [], nextPage: null },
+    vibixPage(vibixParams),
+  ]);
+  return combineCatalogs(primary, vibix.status === 'fulfilled' ? vibix.value : null);
 }
 
 async function metadataRequest(params, page) {
@@ -192,6 +267,7 @@ function cleanMovie(m) {
   try { if (m?.trailer) trailer = webUrl(m.trailer); } catch {}
   return {
     id: movieId(m?.id), type: m.type === 'series' ? 'series' : 'film',
+    vibixId: Number.isSafeInteger(m.vibixId) && m.vibixId > 0 && m.vibixId < 100_000_000_000 ? m.vibixId : undefined,
     title: String(m.title || `Фильм ${m.id}`).slice(0, 250), original: String(m.original || '').slice(0, 250),
     year: Number(m.year) || null, rating: Number(m.rating) || null,
     poster: m.poster ? webUrl(m.poster) : '', cover: m.cover ? webUrl(m.cover) : '',
@@ -838,7 +914,17 @@ function registerHandlers() {
     languageWrite = write.catch(() => {});
     return write;
   });
-  handle('catalog', catalog);
+  handle('catalog', async (type, page) => {
+    if (!['films', 'series'].includes(type) || !Number.isSafeInteger(page) || page < 1) throw new Error('Некорректная страница каталога');
+    const [primary, extra] = await Promise.allSettled([
+      page <= 34 ? catalog(type, page) : { movies: [], hasMore: false, total: 0 },
+      vibixPage({ type, page: String(page) }),
+    ]);
+    const other = extra.status === 'fulfilled' ? extra.value : null;
+    const { movies } = combineCatalogs(primary, other);
+    const original = primary.status === 'fulfilled' ? primary.value : null;
+    return { movies, total: original?.total ?? movies.length, hasMore: Boolean(original?.hasMore || other?.nextPage) };
+  });
   handle('search', searchCatalog);
   handle('episode-ended', async () => {
     const tab = tabs.get(active);
@@ -912,6 +998,7 @@ function registerHandlers() {
   });
   handle('details', async input => {
     const movie = cleanMovie(input);
+    if (movie.id >= VIBIX_ID_BASE && movie.vibixId) return movie;
     let result;try { result = (await sourceSearch(String(movie.id))).movies[0]; } catch(error) { if(movie.description)return movie;throw error; }
     if (!result) return movie;
     return { ...movie, ...result, cover: movie.cover || knownMovies.get(movie.id)?.cover || '' };
@@ -1062,11 +1149,12 @@ function registerHandlers() {
     const known = knownMovies.get(movie.id);
     if (known) movie = { ...movie, ...known, age: known.age || movie.age,
       contentWarnings: known.contentWarnings?.length ? known.contentWarnings : movie.contentWarnings };
-    if (!movie.poster || /^Кинопоиск · |^Фильм \d+$/.test(movie.title)) {
+    if (movie.id < VIBIX_ID_BASE && (!movie.poster || /^Кинопоиск · |^Фильм \d+$/.test(movie.title))) {
       try { movie = (await sourceSearch(String(movie.id))).movies[0] || movie; } catch {}
     }
-    const providers = [...await playersFor(movie.id)];
-    if (!providers.length) throw new Error('Источник пока не нашёл плеер. Добавьте фильм в «Ожидаю», чтобы узнать о появлении.');
+    const vibix = { key: 'vibix', ...vibixSource(movie.id, movie.imdbId, movie.vibixId, movie.type) };
+    const primary = movie.id < VIBIX_ID_BASE ? await playersFor(movie.id).catch(() => []) : [];
+    const providers = [...primary, vibix];
     await preparePlayerSession();
     const previous = [...tabs.values()].find(t => t.kind === 'player');
     if (previous) closeTab(previous.id);

@@ -538,6 +538,7 @@ class MainActivity : Activity() {
             if (url.path?.startsWith("/app/") != true || !asset.matches(Regex("[\\w./-]+")) ||
                 asset.split('/').any { it == ".." || it.isEmpty() }) return response(404)
             val type = when (asset.substringAfterLast('.')) {
+                "json" -> if (asset in setOf("vibix-catalog/films.json", "vibix-catalog/series.json")) "application/json" else return response(404)
                 "html" -> "text/html"; "js" -> "text/javascript"; "css" -> "text/css"
                 "woff2" -> "font/woff2"; "png" -> "image/png"; "svg" -> "image/svg+xml"
                 else -> return response(404)

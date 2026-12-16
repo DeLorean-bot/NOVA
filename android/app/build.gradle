@@ -60,6 +60,8 @@ def webBuild = tasks.register('buildMobileWeb', Exec) {
     inputs.file new File(desktopRoot, 'electron/alloha.png')
     inputs.file new File(desktopRoot, 'electron/turbo.png')
     inputs.file new File(desktopRoot, 'electron/core.cjs')
+    inputs.file new File(desktopRoot, 'electron/vibix-snapshot.cjs')
+    inputs.files fileTree(new File(desktopRoot, 'public/vibix-catalog'))
     inputs.file new File(desktopRoot, 'electron/library-source.cjs')
     inputs.file new File(desktopRoot, 'electron/plot-lookup.cjs')
     inputs.file new File(desktopRoot, 'electron/library-sync.cjs')

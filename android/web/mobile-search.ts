@@ -2,14 +2,25 @@ import { externalTitle, metadataPage } from '../../electron/library-source.cjs'
 import { findPlotMovies, plotWords } from '../../electron/plot-lookup.cjs'
 import { getContent, searchMovies } from '../../src/search'
 import type { Movie, SearchPhase } from '../../src/types'
-import { request } from './catalog'
+import { request, vibixPage } from './catalog'
+import { mergeCatalogMovies, VIBIX_ID_BASE } from '../../electron/core.cjs'
 
 function getMetadata(params: Record<string, string>, page: number, signal: AbortSignal) {
   return request('metadata', { ...params, page: String(page) }, signal).then(result => metadataPage(result, page))
 }
 
+async function lookupId(params: Record<string, string>, signal: AbortSignal) {
+  const [primary, extra] = await Promise.allSettled([
+    Number(params.kp) >= VIBIX_ID_BASE ? { movies: [] } : getMetadata(params, 1, signal),
+    vibixPage({ ...params, page: '1' }, signal),
+  ])
+  const other = extra.status === 'fulfilled' ? extra.value : null
+  if (primary.status === 'rejected' && !other?.movies.length) throw primary.reason
+  return { movies: mergeCatalogMovies(primary.status === 'fulfilled' ? primary.value.movies : [], other?.movies ?? []) }
+}
+
 export async function movieDetails(id: number, signal: AbortSignal) {
-  const { movies } = await getMetadata({ kp: String(id) }, 1, signal)
+  const { movies } = await lookupId({ kp: String(id) }, signal)
   return movies.find(movie => movie.id === id)
 }
 
@@ -22,12 +33,18 @@ export async function findMovies(text: string, page: number, signal: AbortSignal
   const kp = content?.id ?? (/^[1-9]\d{0,11}$/.test(text) ? Number(text) : undefined)
   if (kp) return { movies: [await movieDetails(kp, signal)].filter((movie): movie is Movie => !!movie), nextPage: null }
   if (external) {
-    const result = await getMetadata(external.imdb ? { imdb: external.imdb } : { tmdb: external.tmdb! }, 1, signal)
+    const result = external.imdb ? await lookupId({ imdb: external.imdb }, signal) : await getMetadata({ tmdb: external.tmdb! }, 1, signal)
     return { movies: result.movies.filter(movie => !external.type || movie.type === external.type), nextPage: null }
   }
   const empty = { movies: [] as Movie[], nextPage: null }
   if (/^https?:\/\//i.test(text)) return empty
-  const titles = text.length <= 250 ? await getMetadata({ name: text }, page, signal) : empty
+  const [legacy, extra] = text.length <= 250 ? await Promise.allSettled([
+    getMetadata({ name: text }, page, signal), vibixPage({ name: text, page: String(page) }, signal),
+  ]) : []
+  const vibix = extra?.status === 'fulfilled' ? extra.value : null
+  if (legacy?.status === 'rejected' && !vibix) throw legacy.reason
+  const original = legacy?.status === 'fulfilled' ? legacy.value : empty
+  const titles = { movies: mergeCatalogMovies(original.movies, vibix?.movies ?? []), nextPage: original.nextPage || vibix?.nextPage || null }
   if (page > 1) return titles
   showTitles(titles.movies)
   const words = plotWords(text)

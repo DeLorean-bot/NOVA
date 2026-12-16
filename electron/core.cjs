@@ -85,4 +85,59 @@ function normalizePlayers(data) {
   });
 }
 
-module.exports = { SOURCE, API, webUrl, contentInfo, movieId, normalizeMovie, parseBlacklist, normalizePlayers, contentWarnings };
+const VIBIX_ID_BASE = 900_000_000_000;
+
+function vibixMovie(item) {
+  const providerId = Number(item?.id);
+  if (!Number.isSafeInteger(providerId) || providerId < 1 || providerId >= 100_000_000_000) throw new Error('Invalid Vibix ID');
+  const kp = Number(item.kp_id);
+  const id = Number.isSafeInteger(kp) && kp > 0 && kp < VIBIX_ID_BASE ? kp : VIBIX_ID_BASE + providerId;
+  const strings = values => (Array.isArray(values) ? values : []).filter(value => typeof value === 'string').slice(0, 12);
+  const text = (value, limit) => typeof value === 'string' ? value.trim().slice(0, limit) : '';
+  const rating = value => Number(value) > 0 && Number(value) <= 10 ? Number(value) : null;
+  return {
+    id, vibixId: providerId, type: ['series', 'serial'].includes(item.type) ? 'series' : 'film',
+    title: text(item.name_rus || item.name || item.name_original || item.name_eng, 250) || `Vibix ${providerId}`,
+    original: text(item.name_original || item.name_eng, 250), year: Number(item.year) || null,
+    poster: imageUrl(item.poster_url), cover: imageUrl(item.backdrop_url), age: '',
+    rating: id < VIBIX_ID_BASE ? rating(item.kp_rating) : null, imdbRating: rating(item.imdb_rating),
+    imdbId: /^tt\d{7,10}$/.test(item.imdb_id) ? item.imdb_id : '',
+    genres: strings(item.genre), country: strings(item.country).join(', '),
+    description: text(item.description || item.description_short, 4000), runtime: Number(item.duration) || null,
+  };
+}
+
+function mergeCatalogMovies(primary, extra) {
+  const movies = new Map(primary.map(movie => [movie.id, movie]));
+  const byImdb = new Map(primary.filter(movie => movie.imdbId).map(movie => [movie.type + ':' + movie.imdbId, movie.id]));
+  for (const movie of extra) {
+    const key = movie.type + ':' + movie.imdbId;
+    const id = movie.id >= VIBIX_ID_BASE && movie.imdbId ? byImdb.get(key) ?? movie.id : movie.id;
+    const original = movies.get(id);
+    if (!original) {
+      movies.set(id, movie);
+      continue;
+    }
+    const merged = { ...movie, ...original, vibixId: movie.vibixId ?? original.vibixId };
+    for (const field of ['poster', 'cover', 'description', 'original', 'imdbId', 'country', 'year', 'runtime', 'rating', 'imdbRating']) {
+      if (!original[field] && movie[field]) merged[field] = movie[field];
+    }
+    if (!original.genres?.length && movie.genres?.length) merged.genres = movie.genres;
+    movies.set(id, merged);
+  }
+  return [...movies.values()];
+}
+
+function vibixSource(id, imdbId, vibixId, type) {
+  const url = new URL('https://delorean-bot.github.io/NOVA/vibix.html');
+  if (Number.isSafeInteger(vibixId) && vibixId > 0 && vibixId < 100_000_000_000) {
+    url.searchParams.set(type === 'series' ? 'series' : 'movie', String(vibixId));
+  } else if (typeof imdbId === 'string' && /^tt\d{7,10}$/.test(imdbId)) {
+    url.searchParams.set('imdb', imdbId);
+  } else {
+    url.searchParams.set('kp', String(movieId(id)));
+  }
+  return { name: 'Vibix', url: url.href, translations: [] };
+}
+
+module.exports = { SOURCE, API, VIBIX_ID_BASE, webUrl, contentInfo, movieId, normalizeMovie, parseBlacklist, normalizePlayers, contentWarnings, mergeCatalogMovies, vibixMovie, vibixSource };

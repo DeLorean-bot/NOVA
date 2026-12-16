@@ -1,3 +1,4 @@
+import { appendCatalogPage } from './appendCatalogPage'
 import { ResumeShelf } from './ResumeShelf'
 import { quickAccess } from './quickAccess'
 import { useViewingHistory, ViewingHistory } from './ViewingHistory'
@@ -153,7 +154,7 @@ export default function App() {
     busy.current.add(type); setLoading(p => ({ ...p, [type]: true })); setErrors(p => ({ ...p, [type]: '' }))
     try {
       const result = await api.catalog(type, page)
-      setMovies(p => ({ ...p, [type]: [...new Map([...p[type], ...result.movies].map(m => [m.id, m])).values()] }))
+      setMovies(p => ({ ...p, [type]: appendCatalogPage(p[type], result.movies) }))
       setPages(p => ({ ...p, [type]: page })); setMore(p => ({ ...p, [type]: result.hasMore }))
     } catch (e) { setErrors(p => ({ ...p, [type]: (e as Error).message })) }
     finally { busy.current.delete(type); setLoading(p => ({ ...p, [type]: false })) }
@@ -166,7 +167,7 @@ export default function App() {
     setBrowse(previous => ({ ...previous, [key]: { ...(previous[key] ?? BROWSE_EMPTY), loading: true, error: '' } }))
     try {
       const result = await api.browse(type, page, options)
-      setBrowse(p => ({ ...p, [key]: { movies: [...new Map([...(p[key]?.movies ?? []), ...result.movies].map(m => [m.id, m])).values()], nextPage: result.nextPage, loading: false, error: '' } }))
+      setBrowse(p => ({ ...p, [key]: { movies: appendCatalogPage(p[key]?.movies ?? [], result.movies), nextPage: result.nextPage, loading: false, error: '' } }))
     } catch (e) { setBrowse(p => ({ ...p, [key]: { ...p[key], loading: false, error: (e as Error).message } })) }
     finally { busy.current.delete(key) }
   }, [])
@@ -222,7 +223,7 @@ export default function App() {
       const result = await api.search(text, page, revision)
       if (revision !== searchRevision.current) return
       const previous = searchCache.current.get(text)
-      const movies = [...new Map([...(page > 1 ? previous?.movies ?? [] : []), ...result.movies].map(movie => [movie.id, movie])).values()]
+      const movies = appendCatalogPage(page > 1 ? previous?.movies ?? [] : [], result.movies)
       const entry = { query: text, movies, nextPage: result.nextPage }
       searchCache.current.delete(text)
       searchCache.current.set(text, entry)

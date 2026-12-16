@@ -21,3 +21,47 @@ jobs:
       - run: npm run check
       - run: npm run build
       - run: npm test
+
+  android:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        if: github.repository == 'DeLorean-bot/NOVA'
+        with:
+          ref: vibix-catalog
+          path: catalog-data
+          sparse-checkout: |
+            films.json
+            series.json
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - if: github.repository == 'DeLorean-bot/NOVA'
+        run: |
+          mkdir -p public/vibix-catalog
+          cp catalog-data/films.json catalog-data/series.json public/vibix-catalog/
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - run: npm ci --ignore-scripts
+      - run: npx --no-install tsc --noEmit -p android/web
+      - run: gradle -p android :app:testDebugUnitTest :app:assembleRelease
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push'
+        with:
+          name: android-unsigned
+          path: android/app/build/outputs/apk/release/*unsigned.apk
+          retention-days: 1
+          if-no-files-found: error

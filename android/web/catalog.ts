@@ -1,4 +1,5 @@
-import { normalizeMovie } from '../../electron/core.cjs'
+import { mergeCatalogMovies, normalizeMovie, VIBIX_ID_BASE, vibixMovie, vibixSource } from '../../electron/core.cjs'
+import { createVibixSnapshot } from '../../electron/vibix-snapshot.cjs'
 import type { Movie } from '../../src/types'
 
 export type Format = 'films' | 'series'
@@ -13,11 +14,50 @@ export async function request(path: string, params: Record<string, string>, sign
 }
 
 export async function catalog(type: Format, page: number, signal?: AbortSignal): Promise<Catalog> {
-  const { items, hasMore } = await request('catalog', { type, page: String(page) }, signal)
-  if (!Array.isArray(items)) throw new Error('Invalid catalog')
-  return { movies: items.flatMap(item => {
-    try { return [normalizeMovie(item) as Movie] } catch { return [] }
-  }), hasMore: hasMore === true }
+  const [existing, vibix] = await Promise.allSettled([
+    page <= 34 ? request('catalog', { type, page: String(page) }, signal) : Promise.resolve({ items: [], hasMore: false }),
+    vibixPage({ type, page: String(page) }, signal),
+  ])
+  const extra = vibix.status === 'fulfilled' ? vibix.value : null
+  if (existing.status === 'rejected' && !extra) throw existing.reason
+  const items = existing.status === 'fulfilled' && Array.isArray(existing.value.items) ? existing.value.items : []
+  const movies = new Map<number, Movie>()
+  for (const item of items) {
+    try { const movie = normalizeMovie(item); movies.set(movie.id, movie) } catch { /* Skip invalid items. */ }
+  }
+  return { movies: mergeCatalogMovies([...movies.values()], extra?.movies ?? []), hasMore: (existing.status === 'fulfilled' && existing.value.hasMore === true) || Boolean(extra?.nextPage) }
+}
+
+const snapshot = createVibixSnapshot(fetch, async type => {
+  const response = await fetch('./vibix-catalog/' + type + '.json')
+  if (!response.ok) throw new Error('Missing local catalog')
+  return response.json()
+})
+let exclusions: Promise<Set<number>> | undefined
+let exclusionsExpire = 0
+
+function catalogExclusions() {
+  if (!exclusions || Date.now() >= exclusionsExpire) {
+    exclusionsExpire = Date.now() + 300_000
+    exclusions = request('catalog-restrictions', {}).then(({ ids }) => new Set<number>(ids)).catch(error => {
+      exclusions = undefined
+      throw error
+    })
+  }
+  return exclusions
+}
+
+export async function vibixPage(params: Record<string, string>, signal?: AbortSignal) {
+  try {
+    const data = await catalogExclusions().then(blocked => snapshot(params, blocked)).catch(() => null)
+      ?? (params.kp || params.imdb ? null : await request('vibix', params, signal))
+    if (!data || signal?.aborted) return null
+    const { items, nextPage } = data
+    const movies: Movie[] = items.flatMap((item: unknown) => {
+      try { return [vibixMovie(item)] } catch { return [] }
+    })
+    return { movies, nextPage: Number.isSafeInteger(nextPage) && nextPage > Number(params.page) ? nextPage as number : null }
+  } catch { return null }
 }
 
 type VideoEntry = { iframeUrl?: unknown; hlsUrl?: unknown; mp4Url?: unknown; type?: unknown; name?: unknown; quality?: unknown; translations?: VideoEntry[] }
@@ -34,8 +74,10 @@ function playable(entry?: VideoEntry) {
   }
 }
 
-export async function sources(id: number, signal?: AbortSignal): Promise<Source[]> {
-  const { data } = await request('players', { id: String(id) }, signal)
+export async function sources(movie: Pick<Movie, 'id' | 'imdbId' | 'vibixId' | 'type'>, signal?: AbortSignal): Promise<Source[]> {
+  const vibix = { ...vibixSource(movie.id, movie.imdbId, movie.vibixId, movie.type), embedded: true }
+  if (movie.id >= VIBIX_ID_BASE && movie.vibixId) return [vibix]
+  const { data } = await request('players', { id: String(movie.id) }, signal)
   if (!Array.isArray(data)) throw new Error('Invalid source')
   const options = (data as VideoEntry[]).flatMap((entry, index): Source[] => {
     const choices = (Array.isArray(entry?.translations) ? entry.translations : []).flatMap((voice, index): Translation[] => {
@@ -47,5 +89,7 @@ export async function sources(id: number, signal?: AbortSignal): Promise<Source[
     const translations = [...new Map(choices.filter(voice => voice.url !== stream.url).map(voice => [voice.url, voice])).values()]
     return [{ ...stream, name: String(entry.type || index + 1).slice(0, 100), translations }]
   })
-  return [...new Map(options.map(source => [source.url, source])).values()].sort((a, b) => Number(a.embedded) - Number(b.embedded))
+  const unique = [...new Map(options.map(source => [source.url, source])).values()]
+  unique.sort((a, b) => Number(a.embedded) - Number(b.embedded))
+  return [...unique, vibix]
 }

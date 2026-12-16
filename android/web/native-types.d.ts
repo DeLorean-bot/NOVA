@@ -10,6 +10,11 @@ declare module '*.cjs' {
   export function episodeCoordinates(value: unknown): import('../../src/types').Movie['resumeEpisode']
   export function collapsEpisodeUrl(url: string, episode: import('../../src/types').Movie['resumeEpisode'], time?: number): string | undefined
   export function normalizeMovie(value: unknown): import('../../src/types').Movie
+  export function mergeCatalogMovies(primary: import('../../src/types').Movie[], extra: import('../../src/types').Movie[]): import('../../src/types').Movie[]
+  export function vibixSource(id: number, imdbId?: string, vibixId?: number, type?: 'film' | 'series'): { name: string; url: string; translations: [] }
+  export function vibixMovie(value: unknown): import('../../src/types').Movie
+  export const VIBIX_ID_BASE: number
+  export function createVibixSnapshot(request: typeof fetch, bundled: (type: string) => Promise<unknown>): (params: Record<string, string>, blocked: Set<number>) => Promise<{ items: unknown[]; nextPage: number | null } | null>
   export function metadataPage(value: unknown, page: number): {
     movies: (import('../../src/types').Movie & { tmdbId?: string })[]; nextPage: number | null
   }
