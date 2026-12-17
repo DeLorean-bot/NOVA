@@ -39,16 +39,16 @@
   }
   function menu(open) {
     options.hidden = !open;
-    for (const id of ['settings','audio','episodes']) {
+    for (const id of ['settings','episodes']) {
       $(id).setAttribute('aria-expanded', String(open && id === (
-        panel === 'audio' ? 'audio' : ['episodes','seasons'].includes(panel) ? 'episodes' : 'settings'
+        ['episodes','seasons'].includes(panel) ? 'episodes' : 'settings'
       )));
     }
     reveal();
   }
   controls.hidden = !document.querySelector('main ins, main iframe');
   let state = {}, panel = 'settings', captionSize = 100, priorVolume = .8;
-  const headings = {settings:'Настройки',audio:'Озвучка и субтитры',quality:'Качество',rate:'Скорость',size:'Размер субтитров',seasons:'Сезоны',episodes:'Серии'};
+  const headings = {settings:'Настройки',audio:'Озвучка',captions:'Субтитры',quality:'Качество',rate:'Скорость',size:'Размер субтитров',seasons:'Сезоны',episodes:'Серии'};
   const list = name => Array.isArray(state[name]) ? state[name] : [];
   const active = name => list(name).find(x => x.active)?.label;
   const speed = rate => rate === 1 ? 'Обычная' : rate + '×';
@@ -75,7 +75,6 @@
     if (!next) return;
     state = next;
     $('episodes').hidden = !list('episodes').length;
-    $('audio').hidden = !list('audio').length && !list('captions').length;
     mixer.hidden = !Number.isFinite(state.volume);
     if (!mixer.hidden) {
       volume.hidden = $('sound').hidden = false;
@@ -104,7 +103,7 @@
       choices.animate([{opacity:.3,transform:'translateX(7px)'},{opacity:1,transform:'none'}],{duration:170,easing:'ease-out'});
     }
   }
-  for (const id of ['settings','audio','episodes']) $(id).onclick = () => {
+  for (const id of ['settings','episodes']) $(id).onclick = () => {
     if (!options.hidden && $(id).getAttribute('aria-expanded') === 'true') menu(false);
     else openPanel(id);
   };
@@ -132,6 +131,8 @@
     finally { loading = false; }
   }
   const icons = {
+    audio:'M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0z M5 10v1a7 7 0 0 0 14 0v-1 M12 18v4 M9 22h6',
+    captions:'M4 5h16q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V7q0-2 2-2 M6 11h3m4 0h5M6 15h6m4 0h2',
     quality:'M3 5h18v13H3z M9 21h6 M7 14v-2m5 2V9m5 5V7',
     rate:'M4 18a10 10 0 1 1 16 0H4z M12 14l5-6 M7 11h.1 M11 7h.1',
     size:'M3 19 9 5l6 14 M5 15h8 M16 11h6m-3 0v8'
@@ -171,7 +172,7 @@
     const unit = count%100 >= 11 && count%100 <= 14 ? 'серий' : ({1:'серия',2:'серии',3:'серии',4:'серии'}[count%10] || 'серий');
     $('heading').textContent = episodes ? (season ? season+' · ' : '') + count+' '+unit : headings[panel];
     $('all').hidden = !episodes || list('seasons').length < 2;
-    $('up').hidden = !['seasons','rate','quality','size'].includes(panel);
+    $('up').hidden = !['seasons','rate','quality','size','audio','captions'].includes(panel);
     options.classList.toggle('wide',episodes);
     choices.replaceChildren();
     function select(name, i, item) {
@@ -186,7 +187,12 @@
       }
     }
     if (panel === 'settings') {
-      if (list('captions').length) setting('size',sizes[captionSize]);
+      const voice = active('audio') || (list('audio').length === 1 ? list('audio')[0].label : track);
+      if (list('audio').length) setting('audio',voice === 'Профессиональный (дублированный)' ? 'Дубляж' : voice || 'Выбрать');
+      if (list('captions').length) {
+        setting('captions',active('captions') || 'Выкл.');
+        setting('size',sizes[captionSize]);
+      }
       setting('quality',active('quality') || quality);
       if (state.rate) setting('rate',speed(state.rate));
     } else if (panel === 'rate' || panel === 'size') {
@@ -204,7 +210,13 @@
         hint.textContent = started ? 'Проверяем доступное качество…' : 'Запустите видео, чтобы выбрать качество';
         choices.append(hint);
       }
+      if (panel === 'captions') row('Выкл.', '', ()=>select('captions',-1,{}), !active('captions'));
       list(panel).forEach((item,i) => {
+        if (panel === 'audio' && !active('audio')) item = {...item, active:list('audio').length === 1 || item.label === track};
+        if (panel === 'audio' && item.active) {
+          row(item.label,'',()=>menu(false),true);
+          return;
+        }
         if (panel === 'seasons') item = {...item, active:item.label === season};
         if (episodes && season && active('seasons') !== season) item = {...item,active:false};
         const b = row(item.label,'',()=>select(panel,i,item),!!item.active);
@@ -245,13 +257,7 @@
         credit.textContent = 'Данные серий · TVmaze (CC BY-SA)';
         choices.append(credit);
       }
-      if (panel === 'audio' && list('captions').length) {
-        const header = document.createElement('strong');
-        header.textContent = 'Субтитры';
-        choices.append(header);
-        row('Выкл.', '', ()=>select('captions',-1,{}), !active('captions'));
-        list('captions').forEach((x,i)=>row(x.label,'',()=>select('captions',i,x),x.active));
-      }
+
     }
     if (reset) {
       choices.scrollTop = 0;

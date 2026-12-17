@@ -55,7 +55,7 @@ svg { width:21px; height:21px; fill:none; stroke:currentColor; stroke-width:1.9;
 .mixer:is(:hover,:has(:focus-visible),:has(#volume:active)) { width:124px }
 .mixer:is(:hover,:has(:focus-visible),:has(#volume:active)) #volume { opacity:1; pointer-events:auto }
 .row svg { transition:transform .22s cubic-bezier(.2,.8,.3,1) }
-#fullscreen:hover svg,#audio:hover svg { transform:scale(1.13) }
+#fullscreen:hover svg { transform:scale(1.13) }
 #episodes:hover,#play:hover { background:rgba(50,53,64,.55) }
 #play svg { fill:currentColor }
 #episodes { white-space:nowrap; padding-inline:14px }
@@ -149,7 +149,8 @@ svg { width:21px; height:21px; fill:none; stroke:currentColor; stroke-width:1.9;
 @media(max-height:220px){#options header button{min-height:30px}#options header{padding-bottom:1px}#options button{min-height:32px}#choices{padding:0}}
 #volume::-webkit-slider-thumb { appearance:none; width:12px; height:12px; border-radius:50%; background:white; box-shadow:0 1px 5px #0005 }
 #choices .branch span { margin-right:auto }
-#choices .branch small { font-size:13px }
+#choices .branch small { font-size:13px; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+#choices .branch span { flex-shrink:0 }
 #options.wide #choices button[aria-pressed=true]::after { display:none }
 #options.wide #choices button[aria-pressed=true] .thumb { box-shadow:0 0 0 2px #ffffffa8 }
 #options button:active { transform:scale(.98) }
