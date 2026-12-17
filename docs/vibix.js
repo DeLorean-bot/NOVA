@@ -147,9 +147,11 @@
     render(true);
     if (nested && !matchMedia('(prefers-reduced-motion:reduce)').matches) {
       const motion = {duration:170,easing:'cubic-bezier(.22,.7,.25,1)'};
+      // Keep short lists at their natural height while the outer panel reveals them.
+      const layout = choices.scrollHeight <= choices.clientHeight ? {flexShrink:0} : {};
       options.animate([{width:previous.width+'px',height:previous.height+'px'},
         {width:options.offsetWidth+'px',height:options.offsetHeight+'px'}],motion);
-      choices.animate([{opacity:0,transform:'translateX('+(back ? -8 : 8)+'px)'},{opacity:1,transform:'none'}],motion);
+      choices.animate([{...layout,opacity:0,transform:'translateX('+(back ? -8 : 8)+'px)'},{...layout,opacity:1,transform:'none'}],motion);
     }
   }
   for (const id of ['settings','episodes']) $(id).onclick = () => {
