@@ -92,7 +92,7 @@
     const level = Math.max(0, Math.min(100, Math.round(value * 100)));
     volume.value = String(level / 100);
     control('volume',level / 100);
-    feedback(level ? level+' %' : 'Без звука');
+    feedback(level ? level+' %' : 'Без звука','volume');
   }
   function changeVolume(step) {
     setVolume(volume.valueAsNumber + step);

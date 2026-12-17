@@ -183,5 +183,6 @@ svg { width:21px; height:21px; fill:none; stroke:currentColor; stroke-width:1.9;
   transition:opacity .18s ease,transform .18s ease-out;
 }
 #feedback.visible { opacity:1; transform:translate(-50%,-50%); transition-duration:.09s }
+#feedback[data-side=volume] { top:50%; transform:translate(-50%,-50%); transition-property:opacity }
 #feedback[data-side=left] { left:22%; top:50% }
 #feedback[data-side=right] { left:78%; top:50% }
