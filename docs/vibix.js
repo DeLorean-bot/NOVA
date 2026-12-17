@@ -39,6 +39,7 @@
   }
   function menu(open) {
     options.hidden = !open;
+    showNext();
     for (const id of ['settings','episodes']) {
       $(id).setAttribute('aria-expanded', String(open && id === (
         ['episodes','seasons'].includes(panel) ? 'episodes' : 'settings'
@@ -74,6 +75,7 @@
   function updateOptions(next) {
     if (!next) return;
     state = next;
+    showNext();
     $('episodes').hidden = !list('episodes').length;
     mixer.hidden = !Number.isFinite(state.volume);
     if (!mixer.hidden) {
@@ -176,6 +178,7 @@
     options.classList.toggle('wide',episodes);
     choices.replaceChildren();
     function select(name, i, item) {
+      if (name === 'seasons' || name === 'episodes') resetNext();
       control(name,i,item.label);
       if (name === 'seasons') {
         selectedSeason = item.label;
@@ -269,7 +272,75 @@
     }
   }
 
+  const prompt = $('upNext');
+  let fallback, cancelled = false, advancing = false;
+  function nextItem() {
+    const episodes = list('episodes'), seasons = list('seasons');
+    const ep = episodes.findIndex(x => x.active);
+    const season = seasons.findIndex(x => x.active);
+    if (ep < 0 || (state.browsingSeason && state.browsingSeason !== active('seasons'))) return;
+    if (episodes[ep+1]) return {action:'episodes', index:ep+1, label:episodes[ep+1].label};
+    if (season >= 0 && seasons[season+1]) return {action:'seasons', index:season+1, label:seasons[season+1].label};
+  }
+  function stopFallback() {
+    clearTimeout(fallback);
+    fallback = undefined;
+  }
+  function resetNext() {
+    stopFallback();
+    cancelled = advancing = false;
+    prompt.hidden = true;
+  }
+  function advance(item) {
+    if (!item || advancing || cancelled) return;
+    stopFallback();
+    advancing = true;
+    prompt.hidden = true;
+    selectedSeason = undefined;
+    control(item.action,item.index,item.label);
+    setTimeout(() => { control('read'); send('getState'); },700);
+  }
+  function showNext() {
+    const left = Math.ceil(duration-time);
+    const item = started && left > 0 && left <= 10 && !dragging && !advancing && !cancelled && options.hidden && nextItem();
+    if (!item) {
+      if (!prompt.hidden) prompt.hidden = true;
+      return;
+    }
+    if (prompt.hidden) prompt.hidden = false;
+    const label = item.label + (item.action === 'seasons' ? ' · Серия 1' : '');
+    if ($('nextLabel').textContent !== label) $('nextLabel').textContent = label;
+    if ($('seconds').textContent !== left + ' с') $('seconds').textContent = left + ' с';
+  }
+  $('nextNow').onclick = () => advance(nextItem());
+  $('cancelNext').onclick = () => {
+    cancelled = true;
+    stopFallback();
+    prompt.hidden = true;
+    // Stop before the provider's own automatic playlist transition.
+    send('pause');
+    notice('Автопереход отменён');
+  };
+  function onPlayback(event,data) {
+    if (event === 'file' || (data.playlistId && playlistId && data.playlistId !== playlistId)) resetNext();
+    if (event === 'play' || event === 'start') cancelled = false;
+    if (event === 'play' || event === 'start' || event === 'seek' || data.playing === true) stopFallback();
+    if (event !== 'end' || advancing || cancelled || fallback || dragging) return;
+    const target = nextItem();
+    if (!target) return;
+    const id = playlistId;
+    control('read');
+    // Vibix often starts the next episode itself. Allow its file/options events to arrive.
+    fallback = setTimeout(() => {
+      fallback = undefined;
+      const next = nextItem();
+      if (!playing && !dragging && id === playlistId && next?.action === target.action &&
+          next.index === target.index && next.label === target.label) advance(next);
+    },1500);
+  }
+
   function paintTime(position) {
+    showNext();
     const elapsed = clock(position), total = duration ? clock(duration) : '';
     $('time').textContent = elapsed + (total ? ' / ' + total : '');
     seek.disabled = !duration;
@@ -303,6 +374,7 @@
   }
   function jump(position) {
     if (!duration) return;
+    stopFallback();
     time = Math.max(0, Math.min(duration, position));
     paintTime(time);
     send('seek', time);
@@ -318,6 +390,7 @@
     if (data?.type === 'nova:options') { updateOptions(data.state); return; }
     if (data?.type !== 'playerEvent') return;
     const event = data.event;
+    onPlayback(event,data);
     if (['play','ready','playlist_changed','file','quality_changed','audiotrack_changed'].includes(event)) {
       clearTimeout(syncTimer);
       syncTimer = setTimeout(() => control('read'), 450);
@@ -352,6 +425,7 @@
     if (!next?.src) return;
     const url = new URL(next.src);
     if (url.protocol !== 'https:' || (next === frame && url.origin === origin)) return;
+    resetNext();
     frame = next;
     origin = url.origin;
     connected = false;

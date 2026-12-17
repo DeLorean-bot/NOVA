@@ -164,3 +164,16 @@ svg { width:21px; height:21px; fill:none; stroke:currentColor; stroke-width:1.9;
 #options header { min-height:42px; flex-shrink:0 }
 @media(max-height:220px){#options header{min-height:34px}}
 @media(max-width:485px){#options.wide #choices button {gap:10px} .wide #choices button span small {-webkit-line-clamp:2} #time{margin-left:2px}}
+
+#upNext {
+  position:fixed; z-index:19; right:max(var(--gap),env(safe-area-inset-right));
+  bottom:calc(78px + env(safe-area-inset-bottom)); max-width:calc(100% - 2 * var(--gap));
+  display:flex; align-items:center; padding:4px; border-radius:25px;
+  background:#10111699; backdrop-filter:blur(24px) saturate(145%);
+}
+#nextNow { gap:7px; min-width:0; font-weight:600 }
+#nextLabel { white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+#nextNow svg,#seconds,#cancelNext { flex:none }
+#seconds { font-variant-numeric:tabular-nums; color:#ffffffce }
+#cancelNext { font-size:12px; background:#ffffff19 }
+@media(prefers-reduced-motion:no-preference){ #upNext { animation:appear .2s ease-out } }
