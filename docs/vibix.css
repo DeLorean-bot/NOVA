@@ -33,6 +33,12 @@ svg { width:21px; height:21px; fill:none; stroke:currentColor; stroke-width:1.9;
 .row { display:flex; align-items:center; gap:clamp(2px,.55vw,10px) }
 .space { flex:1 }
 #seek { appearance:none; width:calc(100% - 16px); margin:0 8px; display:block; height:22px; background:transparent }
+@media (min-width: 900px) and (pointer: fine) {
+  #controls { --gap:clamp(6px,.45vw,9px); bottom:max(2px,env(safe-area-inset-bottom)) }
+  .bar { padding:0 9px 2px; border-radius:17px }
+  #seek { height:16px }
+  .row button { min-height:38px }
+}
 #seek::-webkit-slider-runnable-track { height:3px; background:linear-gradient(to right,var(--played-color) var(--progress,0%),#ffffff42 var(--progress,0%)); border-radius:8px }
 #seek::-webkit-slider-thumb { appearance:none; width:11px; height:11px; border-radius:50%; margin-top:-4px; background:var(--played-color); box-shadow:0 0 0 4px #ffffff15 }
 #play { background:#ffffff19; color:white; padding:0 }
