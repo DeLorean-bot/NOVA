@@ -54,6 +54,20 @@
   const speed = rate => rate === 1 ? 'Обычная' : rate + '×';
   const sizes = {80:'Маленький',100:'Стандартный',125:'Крупный',150:'Очень крупный'};
   const volume = $('volume');
+  const seekTime = $('seekTime');
+  const mixer = volume.closest('.mixer');
+  function showPosition(fraction) {
+    if (!duration || !options.hidden) return;
+    const ratio = Math.max(0, Math.min(1, fraction));
+    seekTime.textContent = clock(duration * ratio);
+    seekTime.style.left = 'clamp(46px,' + (ratio * 100) + '%,100% - 46px)';
+    seekTime.hidden = false;
+  }
+  seek.onpointermove = event => {
+    const bounds = seek.getBoundingClientRect();
+    showPosition((event.clientX - bounds.left) / bounds.width);
+  };
+  seek.onpointerleave = seek.onpointerup = seek.onblur = () => { seekTime.hidden = true; };
   function control(action, value, expected) {
     if (frame?.isConnected && origin) frame.contentWindow.postMessage({type:'nova:control',action,value,expected},origin);
   }
@@ -62,7 +76,8 @@
     state = next;
     $('episodes').hidden = !list('episodes').length;
     $('audio').hidden = !list('audio').length && !list('captions').length;
-    if (Number.isFinite(state.volume)) {
+    mixer.hidden = !Number.isFinite(state.volume);
+    if (!mixer.hidden) {
       volume.hidden = $('sound').hidden = false;
       if (!volume.matches(':active')) volume.value = String(state.volume);
       $('sound').classList.toggle('muted', !state.volume);
@@ -76,15 +91,21 @@
     control('volume',state.volume ? 0 : priorVolume);
   };
   function openPanel(name) {
+    const nested = !options.hidden && panel !== name;
+    seekTime.hidden = true;
     panel = name;
+    options.dataset.panel = name;
     menu(true);
     control('read');
     if (name === 'settings' || name === 'quality') control('qualities');
     if (name === 'episodes') loadMetadata();
     render(true);
+    if (nested && !matchMedia('(prefers-reduced-motion:reduce)').matches) {
+      choices.animate([{opacity:.3,transform:'translateX(7px)'},{opacity:1,transform:'none'}],{duration:170,easing:'ease-out'});
+    }
   }
   for (const id of ['settings','audio','episodes']) $(id).onclick = () => {
-    if (!options.hidden && panel === id) menu(false);
+    if (!options.hidden && $(id).getAttribute('aria-expanded') === 'true') menu(false);
     else openPanel(id);
   };
   $('close').onclick = () => menu(false);
@@ -109,6 +130,21 @@
       if (!options.hidden && panel === 'episodes') render();
     } catch { /* Episode numbers from the player remain usable offline. */ }
     finally { loading = false; }
+  }
+  const icons = {
+    quality:'M3 5h18v13H3z M9 21h6 M7 14v-2m5 2V9m5 5V7',
+    rate:'M4 18a10 10 0 1 1 16 0H4z M12 14l5-6 M7 11h.1 M11 7h.1',
+    size:'M3 19 9 5l6 14 M5 15h8 M16 11h6m-3 0v8'
+  };
+  function setting(id, value) {
+    const button = row(headings[id],value,()=>openPanel(id));
+    const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
+    svg.setAttribute('viewBox','0 0 24 24');
+    svg.setAttribute('aria-hidden','true');
+    const path = document.createElementNS(svg.namespaceURI,'path');
+    path.setAttribute('d',icons[id]);
+    svg.append(path);
+    button.prepend(svg);
   }
   function row(name, value, onClick, checked) {
     const b = document.createElement('button');
@@ -150,9 +186,9 @@
       }
     }
     if (panel === 'settings') {
-      if (list('captions').length) row('Размер субтитров',sizes[captionSize],()=>openPanel('size'));
-      row('Качество',active('quality') || quality,()=>openPanel('quality'));
-      if (state.rate) row('Скорость',speed(state.rate),()=>openPanel('rate'));
+      if (list('captions').length) setting('size',sizes[captionSize]);
+      setting('quality',active('quality') || quality);
+      if (state.rate) setting('rate',speed(state.rate));
     } else if (panel === 'rate' || panel === 'size') {
       const rates = panel === 'rate';
       for (const n of rates ? [.5,.75,1,1.25,1.5,1.75,2] : [80,100,125,150]) {
@@ -171,7 +207,7 @@
       list(panel).forEach((item,i) => {
         if (panel === 'seasons') item = {...item, active:item.label === season};
         if (episodes && season && active('seasons') !== season) item = {...item,active:false};
-        const b = row(item.label,'',()=>select(panel,i,item),item.active);
+        const b = row(item.label,'',()=>select(panel,i,item),!!item.active);
         if (!episodes) return;
         const number = item.label.match(/(?:серия|episode)\s*(\d+)/i)?.[1];
         const ep = meta?.episodes.get(season.match(/\d+/)?.[0] + '-' + number);
@@ -330,9 +366,9 @@
   play.onclick = toggle;
   $('back').onclick = () => jump(time - 10);
   $('forward').onclick = () => jump(time + 10);
-  seek.oninput = () => { dragging = true; reveal(); paintTime(seek.valueAsNumber); };
-  seek.onchange = () => { dragging = false; jump(seek.valueAsNumber); };
-  seek.onpointercancel = () => { dragging = false; paintTime(time); };
+  seek.oninput = () => { dragging = true; reveal(); paintTime(seek.valueAsNumber); showPosition(seek.valueAsNumber / duration); };
+  seek.onchange = () => { dragging = false; seekTime.hidden = true; jump(seek.valueAsNumber); };
+  seek.onpointercancel = () => { dragging = false; seekTime.hidden = true; paintTime(time); };
   $('fullscreen').onclick = async () => {
     try {
       if (document.fullscreenElement) await document.exitFullscreen();
@@ -353,9 +389,14 @@
   controls.onfocusin = reveal;
   document.addEventListener('keydown', e => {
     if (e.altKey || e.ctrlKey || e.metaKey) return;
-    if (e.key === 'Escape' && !options.hidden) { menu(false); $('settings').focus(); return; }
+    if (e.key === 'Escape' && !options.hidden) {
+      const trigger = controls.querySelector('.row [aria-expanded=true]');
+      menu(false);
+      trigger?.focus();
+      return;
+    }
     if (e.target === $('volume') || e.target === seek || (e.target.closest('button') && e.code === 'Space')) return;
-    const action = {Space:toggle,KeyK:toggle,ArrowLeft:()=>jump(time-10),ArrowRight:()=>jump(time+10),KeyF:()=>$('fullscreen').click()}[e.code];
+    const action = {Space:toggle,KeyK:toggle,KeyM:()=>{ if (!mixer.hidden) $('sound').click(); },ArrowLeft:()=>jump(time-10),ArrowRight:()=>jump(time+10),KeyF:()=>$('fullscreen').click()}[e.code];
     if (action) { e.preventDefault(); if (!e.repeat || e.code.startsWith('Arrow')) action(); }
   });
 })();

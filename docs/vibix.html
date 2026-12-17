@@ -8,8 +8,8 @@
   <title>NOVA — Vibix</title>
   <script src="https://graphicslab.io/sdk/v2/rendex-sdk.min.js" async></script>
   <script src="https://alt.graphicslab.io/sdk/v2/rendex-sdk.min.js" async></script>
-  <link rel="stylesheet" href="vibix.css">
-  <script src="vibix.js" defer></script>
+  <link rel="stylesheet" href="vibix.css?v=2">
+  <script src="vibix.js?v=2" defer></script>
 </head>
 <body>
   <main>
@@ -44,19 +44,25 @@
       </header>
       <div id="choices"></div>
     </div>
-    <div class="bar glass">
+    <div class="bar">
+      <span id="seekTime" class="pill" hidden></span>
       <input id="seek" type="range" min="0" max="1" step="1" value="0" aria-label="Позиция видео" disabled>
       <div class="row">
-        <button id="play" aria-label="Смотреть" disabled>
+        <button class="pill" id="play" aria-label="Смотреть" disabled>
           <svg viewBox="0 0 24 24"><path class="play" d="M7 4 20 12 7 20Z"/><path class="pause" d="M7 5h3v14H7zM14 5h3v14h-3z"/></svg>
         </button>
+        <div class="pill skips">
         <button id="back" aria-label="Назад на 10 секунд" disabled><svg viewBox="0 0 24 24"><path d="M4 10a8.5 8.5 0 1 1 1 7M4 4v6h6"/></svg><span>10</span></button>
         <button id="forward" aria-label="Вперёд на 10 секунд" disabled><svg viewBox="0 0 24 24"><path d="M20 10a8.5 8.5 0 1 0-1 7M20 4v6h-6"/></svg><span>10</span></button>
+        </div>
+        <div class="pill mixer" hidden>
         <button id="sound" hidden aria-label="Звук"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 9q3 3 0 6M19 6q6 6 0 12"/></svg></button>
         <input aria-label="Громкость" type="range" min="0" max="1" step=".01" id="volume" hidden>
-        <output id="time">0:00</output>
+        </div>
+        <output class="pill" id="time">0:00</output>
         <span class="space"></span>
         <button hidden id="episodes" aria-label="Сезоны и серии"><svg viewBox="0 0 24 24"><path d="M3 5h14M3 10h10M3 15h6"/><path fill="currentColor" d="M15 12l6 4-6 4z"/></svg><span>Сезоны и серии</span></button>
+        <div class="pill tools">
         <button hidden id="audio" aria-label="Озвучка и субтитры"><svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M6 11h4m4 0h4M6 15h2m4 0h6"/></svg></button>
         <button id="settings" aria-label="Настройки плеера" aria-expanded="false" aria-controls="options">
           <svg viewBox="0 0 24 24"><path d="M10 2h4l.7 2.8 2.1 1.1 2.7-.7 2 3.5-2 2v2.6l2 2-2 3.5-2.7-.7-2.1 1.1L14 22h-4l-.7-2.8-2.1-1.1-2.7.7-2-3.5 2-2v-2.6l-2-2 2-3.5 2.7.7 2.1-1.1z"/><circle cx="12" cy="12" r="3.3"/></svg>
@@ -64,6 +70,7 @@
         <button id="fullscreen" data-allplay="fullscreen" aria-label="Полный экран">
           <svg viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5"/></svg>
         </button>
+        </div>
       </div>
     </div>
   </section>

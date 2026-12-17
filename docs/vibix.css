@@ -29,27 +29,50 @@ svg { width:21px; height:21px; fill:none; stroke:currentColor; stroke-width:1.9;
 }
 #controls { position:fixed; z-index:20; bottom:max(4px,env(safe-area-inset-bottom)); left:max(var(--gap),env(safe-area-inset-left)); right:max(var(--gap),env(safe-area-inset-right)); transition:opacity .2s,transform .2s }
 #controls.idle:not(:focus-within) { opacity:0; transform:translateY(6px); pointer-events:none }
-.bar { border-radius:22px; padding:1px 9px 7px }
-.row { display:flex; align-items:center; gap:clamp(2px,.55vw,10px) }
-.space { flex:1 }
-#seek { appearance:none; width:calc(100% - 16px); margin:0 8px; display:block; height:22px; background:transparent }
-@media (min-width: 900px) and (pointer: fine) {
-  #controls { --gap:clamp(6px,.45vw,9px); bottom:max(2px,env(safe-area-inset-bottom)) }
-  .bar { padding:0 9px 2px; border-radius:17px }
-  #seek { height:16px }
-  .row button { min-height:38px }
+.bar { position:relative }
+.bar::before { content:''; position:absolute; inset:-70px -24px -8px; background:linear-gradient(transparent,#0003); pointer-events:none; z-index:-1 }
+.row,.pill { display:flex; align-items:center }
+.row { position:relative; gap:8px; margin-top:1px }
+.pill,#episodes {
+  background:linear-gradient(125deg,#ffffff17,transparent 58%),rgba(10,12,20,.36); border-radius:999px;
+  backdrop-filter:blur(25px) saturate(165%) brightness(.84);
+  box-shadow:inset 0 0 0 1px #ffffff1a, inset 0 1px #ffffff14, 0 2px 8px #0002;
 }
-#seek::-webkit-slider-runnable-track { height:3px; background:linear-gradient(to right,var(--played-color) var(--progress,0%),#ffffff42 var(--progress,0%)); border-radius:8px }
-#seek::-webkit-slider-thumb { appearance:none; width:11px; height:11px; border-radius:50%; margin-top:-4px; background:var(--played-color); box-shadow:0 0 0 4px #ffffff15 }
-#play { background:#ffffff19; color:white; padding:0 }
+@media (prefers-reduced-transparency:reduce) {
+  .pill,#episodes { background:#191b23; backdrop-filter:none }
+}
+.space { flex:1 }
+#seek { appearance:none; width:100%; margin:0; display:block; height:21px; background:transparent; touch-action:pan-y }
+#seekTime { position:absolute; bottom:100%; transform:translateX(-50%); pointer-events:none; padding:6px 12px; font-size:13px; font-variant-numeric:tabular-nums }
+@media (min-width:900px) and (pointer:fine) {
+  #controls { --gap:clamp(6px,.45vw,9px); bottom:max(3px,env(safe-area-inset-bottom)) }
+  #seek { height:16px }
+}
+.row button { min-width:40px; padding:0 9px }
+.tools { gap:3px; padding:0 3px }
+.mixer { overflow:hidden; width:40px; transition:width .24s cubic-bezier(.2,.8,.2,1) }
+.mixer #volume { flex:none; width:68px; margin:0 14px 0 2px; opacity:0; pointer-events:none; transition:opacity .15s }
+.mixer:is(:hover,:has(:focus-visible),:has(#volume:active)) { width:124px }
+.mixer:is(:hover,:has(:focus-visible),:has(#volume:active)) #volume { opacity:1; pointer-events:auto }
+.row svg { transition:transform .22s cubic-bezier(.2,.8,.3,1) }
+#fullscreen:hover svg,#audio:hover svg { transform:scale(1.13) }
+#episodes:hover,#play:hover { background:rgba(50,53,64,.55) }
 #play svg { fill:currentColor }
-#play:hover { background:#ffffff30 }
+#episodes { white-space:nowrap; padding-inline:14px }
+#episodes:hover svg { transform:translateX(2px) }
+#seek::-webkit-slider-runnable-track { height:3px; background:linear-gradient(to right,var(--played-color) var(--progress,0%),#7778 var(--progress,0%)); box-shadow:0 0 2px #0008; border-radius:8px; transition:height .14s }
+#seek::-webkit-slider-thumb { appearance:none; width:11px; height:11px; border-radius:50%; margin-top:-4px; background:var(--played-color); box-shadow:0 0 0 4px #ffffff15 }
+#seek:is(:hover,:focus-visible,:active)::-webkit-slider-runnable-track { height:5px }
+#seek:is(:hover,:focus-visible,:active)::-webkit-slider-thumb { margin-top:-3px; transform:scale(1.15) }
+#seek::-webkit-slider-thumb { transition:transform .14s,margin .14s }
+#play path { transform-origin:center; animation:play-state .21s ease-out }
+@keyframes play-state { from { opacity:.25; transform:scale(.62) } }
 .playing .play, #play:not(.playing) .pause { display:none }
 #back span,#forward span { position:absolute; font-size:9px; font-weight:700; top:calc(50% - 5px) }
 #back svg,#forward svg { width:25px;height:25px; transition:transform .24s }
 #back:hover svg { transform:rotate(-25deg) }
 #forward:hover svg { transform:rotate(25deg) }
-#time { font-variant-numeric:tabular-nums; margin-left:12px; white-space:nowrap; font-size:13px }
+#time { font-variant-numeric:tabular-nums; padding:0 15px; height:40px; white-space:nowrap; font-size:13px; font-weight:600 }
 #settings { gap:10px; font-size:13px }
 .row button[aria-expanded=true] { background:#ffffff21; box-shadow:inset 0 0 0 1px #ffffff18 }
 #options { position:absolute; bottom:calc(100% + 8px); right:0; border-radius:20px; padding:16px; width:min(312px,100%); max-height:calc(100dvh - 112px); overflow:auto; animation:appear .18s ease-out }
@@ -61,27 +84,36 @@ svg { width:21px; height:21px; fill:none; stroke:currentColor; stroke-width:1.9;
 #notice { left:50%; right:auto; transform:translateX(-50%); background:#101116eb; border-radius:14px; text-align:center }
 @keyframes appear { from { opacity:0; transform:translateY(5px) scale(.98) } }
 @media(max-width:620px) {
-  .row { gap:0 }
-  .bar { padding:0 4px 4px; border-radius:18px }
+  .row { gap:3px }
+  .tools { padding:0; gap:0 }
   #time { margin-left:2px; font-size:11px }
-  button { min-width:36px; padding:0 7px }
+  .row button { min-width:36px; padding:0 7px }
   #play { min-width:40px }
   #controls { bottom:max(4px,env(safe-area-inset-bottom)) }
   #options { padding:10px; max-height:calc(100dvh - 84px) }
 }
-@media(max-width:350px) { #forward,#back { display:none } }
+@media(max-width:370px) { .skips { display:none } }
 @media(prefers-reduced-motion:reduce) { * { transition:none!important; animation:none!important } }
 .surface { position:fixed; inset:0; z-index:10; touch-action:manipulation }
 #settings svg { transition:transform .35s ease }
 #settings:hover svg,#settings[aria-expanded=true] svg { transform:rotate(45deg) }
 #sound.muted::after { content:''; position:absolute; width:24px; height:2px; background:white; transform:rotate(-45deg); box-shadow:0 1px 2px #15161a }
-#volume { width:clamp(54px,7vw,100px); appearance:none;height:4px;border-radius:4px;background:#ffffff55 }
+#volume { appearance:none;height:4px;border-radius:4px;background:#ffffff55 }
 #episodes { gap:8px; font-size:13px;font-weight:650 }
 #options {
   display:flex; flex-direction:column; width:min(340px,100%); max-height:calc(100dvh - 120px);
   overflow:hidden; padding:7px; border-radius:24px; transform-origin:bottom right;
 }
 #options.wide { width:min(510px,100%) }
+#options[data-panel="quality"],#options[data-panel="rate"],#options[data-panel="size"] { width:min(264px,100%) }
+#options { transition:width .2s ease;  border-color:#ffffff20 }
+#options #choices button { border-radius:10px; transition:background .15s,transform .15s }
+#choices .branch svg { flex:none; width:19px; height:19px; stroke-width:1.75 }
+#choices .branch:hover::after { transform:translateX(2px) }
+#choices .branch::after { transition:transform .18s }
+@media (prefers-reduced-motion:no-preference) {
+  #options[data-panel] #choices { animation:appear .18s ease-out }
+}
 #options header { display:flex; align-items:center; gap:4px; padding:0 4px 5px; border-bottom:1px solid #ffffff16 }
 #heading { margin:0 auto 0 6px; font-size:16px; font-weight:650 }
 #options button { margin:1px 0; gap:10px; background:transparent; min-height:42px; text-align:left }
@@ -104,8 +136,8 @@ svg { width:21px; height:21px; fill:none; stroke:currentColor; stroke-width:1.9;
 .thumb::after { content:'';position:absolute; bottom:0;left:0; height:3px; width:var(--played,0);background:var(--played-color) }
 #choices .thumb small { position:absolute;bottom:4px;right:5px;font-size:10px; color:white; background:#08090bbf; padding:2px 5px; border-radius:5px }
 @media(max-width:780px){ #episodes span { display:none } }
-@media(max-width:665px){ #volume,#sound {display:none} #time{font-size:11px} .row {gap:0} }
-@media(max-width:485px){ #time {font-size:10px} .row button { min-width:32px; padding:0 5px } #play {min-width:36px;min-height:36px}  }
+@media(max-width:665px){ .mixer {display:none} #time{font-size:11px} .row {gap:0} }
+@media(max-width:485px){ #time {font-size:10px;padding:0 6px} .row button { min-width:32px; padding:0 5px } #play {min-width:36px;min-height:36px}  }
 
 @media(max-height:360px) {
   #options { position:fixed;inset:auto 6px 5px auto;max-height:calc(100dvh - 10px);max-width:calc(100vw - 12px);z-index:2 }
