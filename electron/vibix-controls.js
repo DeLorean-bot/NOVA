@@ -1,0 +1,77 @@
+// Runs in the embedded player only. Expose a fixed set of playback actions and plain labels.
+// Do not forward DOM nodes, iframe URLs, media addresses or native capabilities.
+(() => {
+  const host = 'https://delorean-bot.github.io';
+  if (parent === window || location.ancestorOrigins?.[0] !== host ||
+      !/^https:\/\/[a-z0-9-]+\.kinescopecdn\.net$/.test(location.origin) ||
+      !location.pathname.startsWith('/680661398/')) return;
+  const video = () => document.querySelector('video');
+  const playlist = n => [...document.querySelectorAll('#player-container_playlist' + n + ' [me]:not([me^="head_"])')];
+  const label = el => el.textContent.trim().slice(0,100);
+  const selected = el => /-active-(pl|menu)/.test(el.className);
+  const options = els => els.map(el => ({label:label(el), active:selected(el)}));
+  const qualityNodes = () => [...document.querySelectorAll('#player-container_settings pjsdiv')]
+    .filter(el => !el.childElementCount && /^(?:\d{3,4}p|[248]k|auto|авто)$/i.test(label(el)));
+  const captions = v => [...(v?.textTracks || [])].filter(t => ['subtitles','captions'].includes(t.kind));
+  let last, requested = false, timer;
+  function update() {
+    if (!requested) return;
+    const v = video();
+    const episodes = playlist(1);
+    const multi = playlist(2);
+    const isShow = multi.length || episodes.some(el => /^(?:серия|episode)\s*\d/i.test(label(el)));
+    const tracks = captions(v);
+    const state = {
+      seasons:options(multi), episodes:isShow ? options(episodes) : [],
+      audio:options(isShow || playlist(6).length ? playlist(6) : episodes),
+      quality:qualityNodes().map(el => ({label:label(el),active:selected(el.parentElement)})),
+      captions:tracks.map((t,i) => ({label:t.label || t.language || String(i+1),active:t.mode==='showing'})),
+      rate:v?.playbackRate, volume:v?.muted ? 0 : v?.volume
+    };
+    const next = JSON.stringify(state);
+    if (last !== next) {
+      last = next;
+      parent.postMessage({type:'nova:options',state},host);
+    }
+  }
+  function schedule() {
+    clearTimeout(timer);
+    timer = setTimeout(update,120);
+  }
+  addEventListener('message', e => {
+    if (e.source !== parent || e.origin !== host || e.data?.type !== 'nova:control') return;
+    const {action, value, expected} = e.data;
+    const v = video();
+    if (action === 'read') {
+      requested = true;
+      last = null;
+    } else if (action === 'qualities') {
+      if (!qualityNodes().length) {
+        const item = [...document.querySelectorAll('#player-container_settings [fid]')].find(el => /^(Quality|Качество)/i.test(label(el)));
+        item?.click();
+      }
+    } else if (action === 'volume' && v && Number.isFinite(value) && value >= 0 && value <= 1) {
+      v.muted = value === 0;
+      v.volume = value;
+    } else if (action === 'rate' && v && [0.5,0.75,1,1.25,1.5,1.75,2].includes(value)) {
+      v.playbackRate = value;
+    } else if (action === 'captions' && Number.isInteger(value)) {
+      const tracks = captions(v);
+      if (value >= -1 && value < tracks.length) tracks.forEach((t,i) => t.mode = i === value ? 'showing' : 'disabled');
+    } else if (action === 'size' && v && [80,100,125,150].includes(value)) {
+      let style = document.getElementById('nova-caption-size');
+      if (!style) { style = document.createElement('style'); style.id='nova-caption-size'; document.head.append(style); }
+      style.textContent = 'video::cue {font-size:' + value + '%}';
+    } else if (Number.isInteger(value) && value >= 0) {
+      let items;
+      if (action === 'seasons') items = playlist(2);
+      if (action === 'episodes') items = playlist(1);
+      if (action === 'audio') items = playlist(6).length ? playlist(6) : playlist(1);
+      if (action === 'quality') items = qualityNodes();
+      const item = items?.[value];
+      if (item && label(item) === expected) item.click();
+    }
+    schedule();
+  });
+  for (const event of ['loadedmetadata','ratechange','volumechange','playing','click']) document.addEventListener(event,schedule,true);
+})();

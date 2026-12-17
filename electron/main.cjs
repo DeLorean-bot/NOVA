@@ -769,6 +769,14 @@ function attachRemoteView(t) {
       const frame = webFrameMain.fromId(processId, routingId);
       if (!frame) return;
       if (kind === 'player') frame.send('nova:player-fullscreen-state', active === id && immersive());
+      if (kind === 'player' && frame.parent === wc.mainFrame &&
+          wc.mainFrame.url.startsWith('https://delorean-bot.github.io/NOVA/vibix.html?') &&
+          /^https:\/\/[a-z0-9-]+\.kinescopecdn\.net\/680661398\//.test(frame.url)) {
+        const address = frame.url;
+        fs.readFile(path.join(__dirname, 'vibix-controls.js'), 'utf8').then(script => {
+          if (!wc.isDestroyed() && frame.url === address) return frame.executeJavaScript(script);
+        }).catch(() => {});
+      }
       const css = adblock.stylesheet(frame.url);
       if (css) frame.executeJavaScript(`(() => { let s = document.getElementById('kadr-adblock-style'); if (!s) { s = document.createElement('style'); s.id = 'kadr-adblock-style'; document.documentElement.appendChild(s); } s.textContent = ${JSON.stringify(css)}; })()`).catch(() => {});
     } catch {}

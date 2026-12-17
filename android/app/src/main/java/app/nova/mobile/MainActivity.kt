@@ -1,5 +1,7 @@
 package app.nova.mobile
 
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
 import android.Manifest
 import android.app.Activity
 import android.app.PictureInPictureParams
@@ -76,6 +78,10 @@ class MainActivity : Activity() {
         browser = WebView(this).apply {
             setBackgroundColor(getColor(R.color.nova_background))
             settings.javaScriptEnabled = true
+            if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
+                val controls = applicationAssets.open("vibix-controls.js").bufferedReader().use { it.readText() }
+                WebViewCompat.addDocumentStartJavaScript(this, controls, setOf("https://*.kinescopecdn.net"))
+            }
             settings.domStorageEnabled = true
             settings.allowFileAccess = false
             settings.allowContentAccess = false

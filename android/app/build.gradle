@@ -45,6 +45,7 @@ android {
 kotlin { jvmToolchain(17) }
 
 dependencies {
+    implementation 'androidx.webkit:webkit:1.12.1'
     testImplementation 'junit:junit:4.13.2'
     testImplementation 'org.json:json:20250107'
 }
@@ -87,6 +88,7 @@ def playerRules = tasks.register('copyPlayerRules', Sync) {
 }
 def mobileLicenses = tasks.register('copyMobileLicenses', Copy) {
     from(new File(desktopRoot, 'licenses/jsQR-Apache-2.0.txt')) { into 'licenses' }
+    from new File(desktopRoot, 'electron/vibix-controls.js')
     from new File(desktopRoot, 'THIRD_PARTY_NOTICES.md')
     into layout.buildDirectory.dir('novaLicenses')
 }

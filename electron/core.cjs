@@ -140,6 +140,7 @@ function vibixSource(id, imdbId, vibixId, type) {
   } else {
     throw new Error('Invalid Vibix playback identifier');
   }
+  url.hash = type === 'series' && /^tt\d{7,10}$/.test(imdbId) ? 'nova-' + imdbId : 'nova';
   return { name: 'Vibix', url: url.href, translations: [] };
 }
 
