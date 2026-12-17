@@ -8,7 +8,7 @@ button,input { font:inherit; color:inherit; cursor:pointer; touch-action:manipul
 button { position:relative; border:none; display:inline-flex; align-items:center; justify-content:center; min-width:40px; min-height:40px; background:transparent; border-radius:24px; padding:0 10px; transition:background .16s,transform .16s }
 button:disabled,input:disabled { opacity:.45;cursor:default }
 button:focus-visible,input:focus-visible { outline:2px solid white; outline-offset:1px }
-button:enabled:active { transform:scale(.91) }
+button:enabled:active { transform:scale(.97) }
 @media(hover:hover) { button:enabled:hover { background:#ffffff21 } }
 svg { width:21px; height:21px; fill:none; stroke:currentColor; stroke-width:1.9; stroke-linejoin:round; stroke-linecap:round }
 .glass {
@@ -27,8 +27,8 @@ svg { width:21px; height:21px; fill:none; stroke:currentColor; stroke-width:1.9;
 @media (prefers-reduced-transparency:reduce) {
   .glass { backdrop-filter:none; background:#191b23 }
 }
-#controls { position:fixed; z-index:20; bottom:max(4px,env(safe-area-inset-bottom)); left:max(var(--gap),env(safe-area-inset-left)); right:max(var(--gap),env(safe-area-inset-right)); transition:opacity .2s,transform .2s }
-#controls.idle:not(:focus-within) { opacity:0; transform:translateY(6px); pointer-events:none }
+#controls { position:fixed; z-index:20; bottom:max(4px,env(safe-area-inset-bottom)); left:max(var(--gap),env(safe-area-inset-left)); right:max(var(--gap),env(safe-area-inset-right)); transition:opacity .18s ease }
+#controls.idle:not(:focus-within) { opacity:0; pointer-events:none }
 .bar { position:relative }
 .bar::before { content:''; position:absolute; inset:-70px -24px -8px; background:linear-gradient(transparent,#0003); pointer-events:none; z-index:-1 }
 .row,.pill { display:flex; align-items:center }
@@ -55,7 +55,7 @@ svg { width:21px; height:21px; fill:none; stroke:currentColor; stroke-width:1.9;
 .mixer:is(:hover,:has(:focus-visible),:has(#volume:active)) { width:124px }
 .mixer:is(:hover,:has(:focus-visible),:has(#volume:active)) #volume { opacity:1; pointer-events:auto }
 .row svg { transition:transform .22s cubic-bezier(.2,.8,.3,1) }
-#fullscreen:hover svg { transform:scale(1.13) }
+#fullscreen:hover svg { transform:scale(1.06) }
 #episodes:hover,#play:hover { background:rgba(50,53,64,.55) }
 #play svg { fill:currentColor }
 #episodes { white-space:nowrap; padding-inline:14px }
@@ -65,13 +65,10 @@ svg { width:21px; height:21px; fill:none; stroke:currentColor; stroke-width:1.9;
 #seek:is(:hover,:focus-visible,:active)::-webkit-slider-runnable-track { height:5px }
 #seek:is(:hover,:focus-visible,:active)::-webkit-slider-thumb { margin-top:-3px; transform:scale(1.15) }
 #seek::-webkit-slider-thumb { transition:transform .14s,margin .14s }
-#play path { transform-origin:center; animation:play-state .21s ease-out }
-@keyframes play-state { from { opacity:.25; transform:scale(.62) } }
-.playing .play, #play:not(.playing) .pause { display:none }
 #back span,#forward span { position:absolute; font-size:9px; font-weight:700; top:calc(50% - 5px) }
 #back svg,#forward svg { width:25px;height:25px; transition:transform .24s }
-#back:hover svg { transform:rotate(-25deg) }
-#forward:hover svg { transform:rotate(25deg) }
+#back:hover svg { transform:rotate(-12deg) }
+#forward:hover svg { transform:rotate(12deg) }
 #time { font-variant-numeric:tabular-nums; padding:0 15px; height:40px; white-space:nowrap; font-size:13px; font-weight:600 }
 #settings { gap:10px; font-size:13px }
 .row button[aria-expanded=true] { background:#ffffff21; box-shadow:inset 0 0 0 1px #ffffff18 }
@@ -82,7 +79,7 @@ svg { width:21px; height:21px; fill:none; stroke:currentColor; stroke-width:1.9;
 #current { margin:6px 0 10px }
 #notice { position:fixed; z-index:21; top:12px; right:12px; padding:8px 14px; font-size:12px }
 #notice { left:50%; right:auto; transform:translateX(-50%); background:#101116eb; border-radius:14px; text-align:center }
-@keyframes appear { from { opacity:0; transform:translateY(5px) scale(.98) } }
+@keyframes appear { from { opacity:0; transform:translateY(4px) } }
 @media(max-width:620px) {
   .row { gap:3px }
   .tools { padding:0; gap:0 }
@@ -96,7 +93,7 @@ svg { width:21px; height:21px; fill:none; stroke:currentColor; stroke-width:1.9;
 @media(prefers-reduced-motion:reduce) { * { transition:none!important; animation:none!important } }
 .surface { position:fixed; inset:0; z-index:10; touch-action:manipulation }
 #settings svg { transition:transform .35s ease }
-#settings:hover svg,#settings[aria-expanded=true] svg { transform:rotate(45deg) }
+#settings:hover svg,#settings[aria-expanded=true] svg { transform:rotate(22deg) }
 #sound.muted::after { content:''; position:absolute; width:24px; height:2px; background:white; transform:rotate(-45deg); box-shadow:0 1px 2px #15161a }
 #volume { appearance:none;height:4px;border-radius:4px;background:#ffffff55 }
 #episodes { gap:8px; font-size:13px;font-weight:650 }
@@ -106,14 +103,12 @@ svg { width:21px; height:21px; fill:none; stroke:currentColor; stroke-width:1.9;
 }
 #options.wide { width:min(510px,100%) }
 #options[data-panel="quality"],#options[data-panel="rate"],#options[data-panel="size"] { width:min(264px,100%) }
-#options { transition:width .2s ease;  border-color:#ffffff20 }
+#options { border-color:#ffffff20 }
 #options #choices button { border-radius:10px; transition:background .15s,transform .15s }
 #choices .branch svg { flex:none; width:19px; height:19px; stroke-width:1.75 }
 #choices .branch:hover::after { transform:translateX(2px) }
 #choices .branch::after { transition:transform .18s }
-@media (prefers-reduced-motion:no-preference) {
-  #options[data-panel] #choices { animation:appear .18s ease-out }
-}
+
 #options header { display:flex; align-items:center; gap:4px; padding:0 4px 5px; border-bottom:1px solid #ffffff16 }
 #heading { margin:0 auto 0 6px; font-size:16px; font-weight:650 }
 #options button { margin:1px 0; gap:10px; background:transparent; min-height:42px; text-align:left }
@@ -177,3 +172,16 @@ svg { width:21px; height:21px; fill:none; stroke:currentColor; stroke-width:1.9;
 #seconds { font-variant-numeric:tabular-nums; color:#ffffffce }
 #cancelNext { font-size:12px; background:#ffffff19 }
 @media(prefers-reduced-motion:no-preference){ #upNext { animation:appear .2s ease-out } }
+#play path { transform-origin:center; transition:opacity .13s ease,transform .16s ease-out }
+.playing .play,#play:not(.playing) .pause { opacity:0; transform:scale(.88) }
+#options #choices[aria-busy] { opacity:.62; pointer-events:none; cursor:progress }
+#feedback {
+  position:fixed; z-index:18; left:50%; top:34%; max-width:76vw;
+  transform:translate(-50%,-46%); opacity:0; pointer-events:none;
+  padding:9px 16px; border-radius:24px; font-size:14px; font-weight:600;
+  font-variant-numeric:tabular-nums; background:#10111596;
+  transition:opacity .18s ease,transform .18s ease-out;
+}
+#feedback.visible { opacity:1; transform:translate(-50%,-50%); transition-duration:.09s }
+#feedback[data-side=left] { left:22%; top:50% }
+#feedback[data-side=right] { left:78%; top:50% }

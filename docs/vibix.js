@@ -75,6 +75,7 @@
   function updateOptions(next) {
     if (!next) return;
     state = next;
+    confirmVoice(active('audio'));
     showNext();
     $('episodes').hidden = !list('episodes').length;
     mixer.hidden = !Number.isFinite(state.volume);
@@ -86,13 +87,56 @@
     }
     if (!options.hidden) render();
   }
-  volume.oninput = () => control('volume',volume.valueAsNumber);
+  function setVolume(value) {
+    if (mixer.hidden) return;
+    const level = Math.max(0, Math.min(100, Math.round(value * 100)));
+    volume.value = String(level / 100);
+    control('volume',level / 100);
+    feedback(level ? level+' %' : 'Без звука');
+  }
+  function changeVolume(step) {
+    setVolume(volume.valueAsNumber + step);
+  }
+  volume.oninput = () => setVolume(volume.valueAsNumber);
   $('sound').onclick = () => {
-    if (state.volume) priorVolume = state.volume;
-    control('volume',state.volume ? 0 : priorVolume);
+    const current = volume.valueAsNumber;
+    if (current) priorVolume = current;
+    setVolume(current ? 0 : priorVolume);
   };
+  let switching;
+  function clearSwitch() {
+    if (!switching) return;
+    clearTimeout(switching.check);
+    clearTimeout(switching.timeout);
+    switching = undefined;
+    choices.removeAttribute('aria-busy');
+  }
+  function switchVoice(i,label) {
+    if (switching) return;
+    const request = {label};
+    switching = request;
+    choices.setAttribute('aria-busy','true');
+    // Vibix audio tracks use zero-based indices. Some movies instead use playlist entries.
+    if (list('episodes').length || track) send('audiotrack',i);
+    else control('audio',i,label);
+    request.check = setTimeout(()=>{ control('read'); send('getState'); },750);
+    request.timeout = setTimeout(()=>{
+      clearSwitch();
+      notice('Озвучка не переключилась. Попробуйте ещё раз.');
+    },6000);
+  }
+  function confirmVoice(label) {
+    if (!switching || switching.label !== label) return;
+    clearSwitch();
+    if (panel === 'audio') menu(false);
+    feedback(label);
+  }
   function openPanel(name) {
     const nested = !options.hidden && panel !== name;
+    const previous = nested && options.getBoundingClientRect();
+    const back = name === 'settings' || panel === 'seasons';
+    choices.getAnimations().forEach(a=>a.cancel());
+    options.getAnimations().forEach(a=>a.cancel());
     seekTime.hidden = true;
     panel = name;
     options.dataset.panel = name;
@@ -102,7 +146,10 @@
     if (name === 'episodes') loadMetadata();
     render(true);
     if (nested && !matchMedia('(prefers-reduced-motion:reduce)').matches) {
-      choices.animate([{opacity:.3,transform:'translateX(7px)'},{opacity:1,transform:'none'}],{duration:170,easing:'ease-out'});
+      const motion = {duration:170,easing:'cubic-bezier(.22,.7,.25,1)'};
+      options.animate([{width:previous.width+'px',height:previous.height+'px'},
+        {width:options.offsetWidth+'px',height:options.offsetHeight+'px'}],motion);
+      choices.animate([{opacity:0,transform:'translateX('+(back ? -8 : 8)+'px)'},{opacity:1,transform:'none'}],motion);
     }
   }
   for (const id of ['settings','episodes']) $(id).onclick = () => {
@@ -178,7 +225,8 @@
     options.classList.toggle('wide',episodes);
     choices.replaceChildren();
     function select(name, i, item) {
-      if (name === 'seasons' || name === 'episodes') resetNext();
+      if (name === 'audio') return switchVoice(i,item.label);
+      if (name === 'seasons' || name === 'episodes') { clearSwitch(); resetNext(); }
       control(name,i,item.label);
       if (name === 'seasons') {
         selectedSeason = item.label;
@@ -265,7 +313,6 @@
     if (reset) {
       choices.scrollTop = 0;
       choices.querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest'});
-      choices.animate?.([{opacity:0,transform:'translateX(6px)'},{opacity:1,transform:'none'}],{duration:matchMedia('(prefers-reduced-motion: reduce)').matches?0:160});
     } else {
       choices.scrollTop = old;
       if (focus>=0) choices.children[focus]?.focus({preventScroll:true});
@@ -410,7 +457,10 @@
     }
     if (data.playlistId) playlistId = data.playlistId;
     if (typeof data.playlistInfo?.title === 'string') title = data.playlistInfo.title.slice(0,80);
-    if (typeof data.audioTrack === 'string') track = data.audioTrack.slice(0,60);
+    if (typeof data.audioTrack === 'string') {
+      track = data.audioTrack.slice(0,100);
+      confirmVoice(track);
+    }
     if (typeof data.quality === 'string') quality = data.quality.slice(0,20);
     if (event !== 'timeupdate') displayDetails();
     if (Number.isFinite(data.duration) && data.duration > 0) duration = data.duration;
@@ -425,6 +475,7 @@
     if (!next?.src) return;
     const url = new URL(next.src);
     if (url.protocol !== 'https:' || (next === frame && url.origin === origin)) return;
+    clearSwitch();
     resetNext();
     frame = next;
     origin = url.origin;
@@ -444,8 +495,8 @@
   }, 14000);
 
   play.onclick = toggle;
-  $('back').onclick = () => jump(time - 10);
-  $('forward').onclick = () => jump(time + 10);
+  $('back').onclick = () => skip(-10);
+  $('forward').onclick = () => skip(10);
   seek.oninput = () => { dragging = true; reveal(); paintTime(seek.valueAsNumber); showPosition(seek.valueAsNumber / duration); };
   seek.onchange = () => { dragging = false; seekTime.hidden = true; jump(seek.valueAsNumber); };
   seek.onpointercancel = () => { dragging = false; seekTime.hidden = true; paintTime(time); };
@@ -455,28 +506,84 @@
       else await document.documentElement.requestFullscreen();
     } catch { notice('Используйте кнопку полного экрана NOVA'); }
   };
+  let clickTimer;
+  // The desktop host consumes the second mouse-down to enter or exit fullscreen.
+  const cancelClick = () => clearTimeout(clickTimer);
+  window.addEventListener('resize',cancelClick);
+  new MutationObserver(cancelClick).observe($('fullscreen'),{attributes:true,attributeFilter:['aria-pressed']});
   surface.onclick = e => {
+    cancelClick();
     if (!options.hidden) return menu(false);
     if (e.pointerType === 'touch') {
       if (controls.classList.contains('idle')) reveal();
       else if (playing) controls.classList.add('idle');
       return;
     }
-    toggle();
+    if (e.detail === 2) return $('fullscreen').click();
+    clickTimer = setTimeout(toggle,260);
   };
   document.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') reveal(); });
   controls.onpointerleave = reveal;
   controls.onfocusin = reveal;
+
+  const hud = $('feedback');
+  let fade;
+  function feedback(label,side = '') {
+    hud.textContent = label;
+    hud.dataset.side = side;
+    hud.classList.add('visible');
+    clearTimeout(fade);
+    fade = setTimeout(()=>hud.classList.remove('visible'),650);
+  }
+  function skip(delta) {
+    if (!duration) return;
+    jump(time+delta);
+    feedback((delta < 0 ? '−' : '+') + Math.abs(delta) + ' с',delta < 0 ? 'left' : 'right');
+  }
+  let wheelDelta = 0, lastWheel = 0;
+  document.addEventListener('wheel', e => {
+    if (e.ctrlKey || e.metaKey || e.altKey || mixer.hidden || !options.hidden ||
+        !e.deltaY || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+    e.preventDefault();
+    if (e.timeStamp-lastWheel > 180 || Math.sign(wheelDelta) !== Math.sign(e.deltaY)) wheelDelta = 0;
+    lastWheel = e.timeStamp;
+    wheelDelta += e.deltaMode ? Math.sign(e.deltaY)*60 : e.deltaY;
+    if (Math.abs(wheelDelta) < 60) return;
+    changeVolume(-Math.sign(wheelDelta)*.05);
+    wheelDelta = 0;
+  },{passive:false});
   document.addEventListener('keydown', e => {
-    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.altKey || e.ctrlKey || e.metaKey || e.isComposing || e.target.isContentEditable) return;
     if (e.key === 'Escape' && !options.hidden) {
       const trigger = controls.querySelector('.row [aria-expanded=true]');
       menu(false);
       trigger?.focus();
       return;
     }
-    if (e.target === $('volume') || e.target === seek || (e.target.closest('button') && e.code === 'Space')) return;
-    const action = {Space:toggle,KeyK:toggle,KeyM:()=>{ if (!mixer.hidden) $('sound').click(); },ArrowLeft:()=>jump(time-10),ArrowRight:()=>jump(time+10),KeyF:()=>$('fullscreen').click()}[e.code];
-    if (action) { e.preventDefault(); if (!e.repeat || e.code.startsWith('Arrow')) action(); }
+    if (e.code === 'Space' && e.target.closest('button:focus-visible')) return;
+    if (e.code === 'KeyN' && !e.shiftKey) return;
+    if (!options.hidden && ['ArrowDown','ArrowUp','Home','End'].includes(e.code)) {
+      const buttons = [...choices.querySelectorAll('button:enabled')];
+      const i = buttons.indexOf(document.activeElement);
+      const index = e.code === 'Home' ? 0 : e.code === 'End' ? buttons.length-1 :
+        e.code === 'ArrowDown' ? i+1 : i < 0 ? buttons.length-1 : i-1;
+      buttons[Math.max(0,Math.min(index,buttons.length-1))]?.focus();
+      e.preventDefault();
+      return;
+    }
+    if (e.target === volume && ['ArrowLeft','ArrowRight','Home','End'].includes(e.code)) return;
+    const actions = {
+      Space:toggle, KeyK:toggle, KeyM:()=>{ if (!mixer.hidden) $('sound').click(); },
+      ArrowLeft:()=>skip(-5), ArrowRight:()=>skip(5), KeyJ:()=>skip(-10), KeyL:()=>skip(10),
+      ArrowUp:()=>changeVolume(.05), ArrowDown:()=>changeVolume(-.05),
+      Home:()=>jump(0), End:()=>jump(duration), KeyF:()=>$('fullscreen').click(),
+      KeyC:()=>{ if (list('captions').length) control('captions',active('captions') ? -1 : 0); },
+      KeyN:()=>{ if (nextItem()) { menu(false); advance(nextItem()); } }
+    };
+    const number = /^(Digit|Numpad)(\d)$/.exec(e.code);
+    const action = number ? ()=>jump(duration*Number(number[2])/10) : actions[e.code];
+    if (!action) return;
+    e.preventDefault();
+    if (!e.repeat || /^(Arrow|Key[JL])/.test(e.code)) action();
   });
 })();
