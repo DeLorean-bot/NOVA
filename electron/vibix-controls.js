@@ -19,9 +19,12 @@
     const v = video();
     const episodes = playlist(1);
     const multi = playlist(2);
+    const header = document.querySelector('#player-container_playlist2 [me^="head_"]');
+    const browsing = header && multi.find(el => label(el) === label(header));
     const isShow = multi.length || episodes.some(el => /^(?:серия|episode)\s*\d/i.test(label(el)));
     const tracks = captions(v);
     const state = {
+      browsingSeason:browsing && label(browsing),
       seasons:options(multi), episodes:isShow ? options(episodes) : [],
       audio:options(isShow || playlist(6).length ? playlist(6) : episodes),
       quality:qualityNodes().map(el => ({label:label(el),active:selected(el.parentElement)})),
@@ -43,6 +46,11 @@
     const {action, value, expected} = e.data;
     const v = video();
     if (action === 'read') {
+      if (!requested) {
+        const style = document.createElement('style');
+        style.textContent = '#player-container_playlist1,#player-container_playlist2,#player-container_playlist6 {visibility:hidden!important;pointer-events:none!important}';
+        document.head.append(style);
+      }
       requested = true;
       last = null;
     } else if (action === 'qualities') {
@@ -69,7 +77,7 @@
       if (action === 'audio') items = playlist(6).length ? playlist(6) : playlist(1);
       if (action === 'quality') items = qualityNodes();
       const item = items?.[value];
-      if (item && label(item) === expected) item.click();
+      if (item && label(item) === expected) (item.closest('[f2id]') || item).click();
     }
     schedule();
   });
