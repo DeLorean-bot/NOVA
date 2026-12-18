@@ -1,5 +1,5 @@
 import { appendCatalogPage } from './appendCatalogPage'
-import { HomeGenres, HomeLibrary, ALL_GENRES } from './HomeBrowse'
+import { HomeGenres, HomeLibrary, HomeResumeShelf, ALL_GENRES } from './HomeBrowse'
 import { ResumeShelf } from './ResumeShelf'
 import { quickAccess } from './quickAccess'
 import { useViewingHistory, ViewingHistory } from './ViewingHistory'
@@ -78,7 +78,8 @@ export default function App() {
   const catalogPositions = useRef(new Map<string, CatalogPosition>())
   const tabsRoot = useRef<HTMLDivElement>(null)
   const [navigationInstant, setNavigationInstant] = useState(false)
-  const catalogViewKey = JSON.stringify([section, query, filter, genre, sort, year, [...regions].sort(), [...excludedCountries].sort(), group !== 'home' && catalogLayout])
+  const [forYou, setForYou] = useState(true)
+  const catalogViewKey = JSON.stringify([section, section === 'home' && forYou, query, filter, genre, sort, year, [...regions].sort(), [...excludedCountries].sort(), group !== 'home' && catalogLayout])
   const [movies, setMovies] = useState<Record<'films' | 'series', Movie[]>>({ films: [], series: [] })
   const [browse, setBrowse] = useState<Record<string, BrowseState>>({})
   const [pages, setPages] = useState({ films: 0, series: 0 })
@@ -397,10 +398,10 @@ export default function App() {
     return()=>{clearTimeout(timer);document.removeEventListener('visibilitychange',mark);window.removeEventListener('focus',mark)}
   },[startupDone,exposure,remote?.id,section,query,overlay,picks.loading,picks.movies.length])
   useEffect(() => {
-    if (genre !== ALL_GENRES || !startupDone || !state.motion || heroPaused || searchOpen || detail || remote || section !== 'home' || query || heroMovies.length < 2 || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    if (!forYou || filter !== 'all' || genre !== ALL_GENRES || !startupDone || !state.motion || heroPaused || searchOpen || detail || remote || section !== 'home' || query || heroMovies.length < 2 || matchMedia('(prefers-reduced-motion: reduce)').matches) return
     const timer = setInterval(() => { if (!document.hidden) setHeroIndex(i => i + 1) }, 10000)
     return () => clearInterval(timer)
-  }, [startupDone, state.motion, heroPaused, searchOpen, detail, remote?.id, section, query, genre, heroMovies.length])
+  }, [startupDone, state.motion, heroPaused, searchOpen, detail, remote?.id, section, query, genre, forYou, filter, heroMovies.length])
   const popularSection = section === 'home' || section === 'trending'
   const isCatalog = ['home', 'trending', 'new', 'films', 'series'].includes(section) || Boolean(query.trim())
   const searchingCatalog = section === 'search' && Boolean(query.trim())
@@ -443,7 +444,13 @@ export default function App() {
     })
   const homeBrowse = section === 'home' && !query.trim()
   const homeLibraryId = 'home-library'
-  const showHero = homeBrowse && genre === ALL_GENRES
+  const jumpResume = () => {
+    const shelf = document.getElementById('home-resume')
+    if (!shelf) return go('favorites')
+    shelf.focus({preventScroll: true})
+    shelf.scrollIntoView({block:'start'})
+  }
+  const showHero = homeBrowse && forYou && genre === ALL_GENRES && filter === 'all'
   const startupReady = !api || (profileReady && picks.ready && Boolean(pages.films || errors.films) && Boolean(pages.series || errors.series))
   if (showHero) {
     const displayed = new Set([...heroIds, ...shelfMovies.map(movie => movie.id), ...communityMovies.map(movie => movie.id)])
@@ -539,22 +546,38 @@ export default function App() {
             onClick={()=>api && perform(()=>api.sidebar(!state.sidebarCollapsed))}>
             <PanelLeft size={18} aria-hidden="true"/>
           </button>
-          <HomeGenres genres={genres} selected={genre} select={setGenre} arrows/>
+          <HomeGenres genres={genres} selected={forYou || filter !== 'all' ? '' : genre} select={value => {
+            setForYou(false); setFilter('all'); setGenre(value)
+          }} arrows leading={<button type="button" aria-pressed={forYou} onClick={()=>{
+              setForYou(true); setFilter('all'); setGenre(ALL_GENRES)
+            }}>{t('Для вас')}</button>} formats={(['films','series'] as const).map(type=><button type="button" key={type}
+              aria-pressed={!forYou && filter === type} onClick={()=>{
+                setForYou(false); setFilter(type); setGenre(ALL_GENRES)
+              }}>{t(type === 'films' ? 'Фильмы' : 'Сериалы')}</button>)}/>
         </> : undefined}
-        homeLibrary={homeBrowse && !state.sidebarCollapsed ? <HomeLibrary id={homeLibraryId} choices={state.playbackChoices} favorites={state.favorites} history={state.history} details={showDetails}
-          watch={requestWatch} busy={watching} collection={()=>go('favorites')} recent={()=>go('history')}/> : undefined}>
+        homeLibrary={homeBrowse && !state.sidebarCollapsed ? <HomeLibrary id={homeLibraryId} favorites={state.favorites} details={showDetails}
+          resume={jumpResume} collection={()=>go('favorites')} recent={()=>go('history')} releases={()=>go('releases')} ratings={openTaste}/> : undefined}>
         {section === 'releases' && !query.trim() ? <UpcomingPage selectedTab={releaseTab} onTabChange={setReleaseTab} hideNavigation taste={state.taste} history={state.history} favorites={state.favorites} items={state.releases} follow={m => api!.followRelease(m)} remove={id => api!.unfollowRelease(id)} check={() => api!.checkReleases()} detail={showDetails} /> : <>
         {section === 'favorites' && !query.trim() && <ResumeShelf history={state.history} watch={requestWatch} busy={watching}/>}
         {showHero && <>
           <h1 className="visually-hidden home-title">{t("Обзор")}</h1>
-          {hero ? <section className="hero" aria-label={hero.title} onMouseEnter={() => setHeroPaused(true)} onMouseLeave={() => setHeroPaused(false)} onFocusCapture={() => setHeroPaused(true)} onBlurCapture={e => { if (!e.currentTarget.contains(e.relatedTarget)) setHeroPaused(false) }}>
+          {hero ? <div className="home-promos" data-secondary={heroMovies.length > 1}><section className="hero" aria-label={hero.title} onMouseEnter={() => setHeroPaused(true)} onMouseLeave={() => setHeroPaused(false)} onFocusCapture={() => setHeroPaused(true)} onBlurCapture={e => { if (!e.currentTarget.contains(e.relatedTarget)) setHeroPaused(false) }}>
             <img key={hero.id} className="hero-image" src={hero.cover} alt="" onLoad={e => { if (e.currentTarget.naturalWidth / e.currentTarget.naturalHeight < 1.3) setBadCovers(p => new Set([...p, hero.id])) }} onError={() => setBadCovers(p => new Set([...p, hero.id]))} />
             <div className="hero-shade" />
-          <div className="hero-copy"><h2 key={hero.id} className="heading-2">{hero.title}</h2><div key={`meta-${hero.id}`} className="hero-meta">{hero.rating && <span className="rating-text">{hero.rating.toFixed(1)} {t("КП")}</span>}<span>{hero.year}</span><span>{hero.genres.slice(0, 2).map(genreLabel).join(', ')}</span>{hero.age && <span className="age">{hero.age}+</span>}</div>{hero.original && <p>{hero.original}</p>}<div className="hero-actions"><button className="hero-details" onClick={() => showDetails(hero)}>{t("Подробнее")}<ChevronRight size={17}/></button><button className={`save-button ${favoriteIds.has(hero.id) ? 'saved' : ''}`} aria-label={favoriteIds.has(hero.id) ? t("Убрать из коллекции") : t("В коллекцию")} onClick={() => toggleFavorite(hero)}><Bookmark size={20} fill={favoriteIds.has(hero.id) ? 'currentColor' : 'none'} /></button></div></div>
+          <div className="hero-copy"><h2 key={hero.id} className="heading-2">{hero.title}</h2><div key={`meta-${hero.id}`} className="hero-meta">{hero.rating && <span className="rating-text">{hero.rating.toFixed(1)} {t("КП")}</span>}<span>{hero.year}</span><span>{hero.genres.slice(0, 2).map(genreLabel).join(', ')}</span>{hero.age && <span className="age">{hero.age}+</span>}</div>{hero.original && <p>{hero.original}</p>}<div className="hero-actions"><button className="hero-details" disabled={watching !== null} onClick={() => requestWatch(hero)}><Play size={16}/>{t("Смотреть")}</button><button className="home-hero-info" aria-label={t("Подробнее")} onClick={() => showDetails(hero)}><Info size={18}/></button><button className={`save-button ${favoriteIds.has(hero.id) ? 'saved' : ''}`} aria-label={favoriteIds.has(hero.id) ? t("Убрать из коллекции") : t("В коллекцию")} onClick={() => toggleFavorite(hero)}><Bookmark size={20} fill={favoriteIds.has(hero.id) ? 'currentColor' : 'none'} /></button></div></div>
             {heroMovies.length > 1 && <div className="hero-pagination"><button className="icon-button" aria-label={t("Предыдущая рекомендация")} onClick={() => setHeroIndex(i => (i - 1 + heroMovies.length) % heroMovies.length)}><ArrowLeft size={18} /></button><span className="caption-5">{heroIndex % heroMovies.length + 1} / {heroMovies.length}</span><button className="icon-button" aria-label={t("Следующая рекомендация")} onClick={() => setHeroIndex(i => i + 1)}><ArrowRight size={18} /></button></div>}
-          </section> : loading.films ? <div className="hero-loading" aria-busy="true"><Clapperboard size={36} /><span>{t("Загружаем каталог")}</span></div> : null}
+          </section>{heroMovies.length > 1 && (() => {
+            const next = heroMovies[(heroIndex + 1) % heroMovies.length]
+            return <button type="button" className="home-secondary" onClick={()=>showDetails(next)}>
+              <img src={next.cover} alt="" decoding="async" onError={()=>setBadCovers(old=>new Set([...old,next.id]))}/>
+              <span><strong>{next.title}</strong><small>{[next.year, next.genres[0] && genreLabel(next.genres[0])].filter(Boolean).join(' · ')}</small></span>
+              <ChevronRight size={18}/>
+            </button>
+          })()}</div> : loading.films ? <div className="hero-loading" aria-busy="true"><Clapperboard size={36} /><span>{t("Загружаем каталог")}</span></div> : null}
         </>}
 
+        {homeBrowse && <HomeResumeShelf choices={state.playbackChoices} history={state.history}
+          watch={requestWatch} more={()=>go('favorites')} busy={watching}/>}
         {showHero && state.community?.configured && (state.community.consent !== true || state.community.github?.signedIn === false) && <aside className="community-invitation" aria-labelledby="community-invitation-title">
           <span className="community-invitation-icon"><TrendingUp size={21}/></span>
           <div><h2 id="community-invitation-title">{t('Помогите NOVA развиваться')}</h2><p>{t('Ваши оценки помогут другим выбрать, что посмотреть.')}</p></div>
@@ -602,7 +625,7 @@ export default function App() {
             {isCatalog && <CatalogLayoutToggle value={catalogLayout} change={value => { setCatalogLayout(value); localStorage.setItem('nova.catalog-layout', value) }}/>}
           </div>
         </div>}
-        {homeBrowse && visible.length > 0 && <div className="catalog-heading"><h2>{genre === ALL_GENRES ? t('В тренде') : genreLabel(genre)}</h2></div>}
+        {homeBrowse && visible.length > 0 && <div className="catalog-heading"><h2>{genre !== ALL_GENRES ? genreLabel(genre) : filter !== 'all' ? t(filter === 'films' ? 'Фильмы' : 'Сериалы') : t('В тренде')}</h2></div>}
         <MovieGrid eager={showHero && !startupDone} layout={section !== 'home' && isCatalog ? catalogLayout : 'grid'} showType={filter === 'all' && (Boolean(query.trim()) || !['films', 'series'].includes(section))} movies={visible} favorites={favoriteIds} favorite={toggleFavorite} detail={showDetails} />
         {!visible.length && !catalogLoading && !nextCatalogPage && !catalogError && <div className="empty-state">{section === 'favorites' ? <Bookmark size={32} /> : section === 'history' ? <Clock3 size={32} /> : <Search size={32} />}<h3>{query.trim() ? t("Ничего не найдено") : section === 'favorites' ? t("В коллекции пока пусто") : section === 'history' ? t("История пустая") : t("В этой подборке ничего нет")}</h3><p>{query.trim() ? t("Попробуйте другое название или откройте поиск Кинопоиска") : section === 'favorites' ? t("Нажмите на закладку у любого фильма.") : t("Выберите фильм в каталоге и откройте плеер.")}</p>{query.trim() && <button className="primary-button button-sm" onClick={searchKP}>{t("Искать на Кинопоиске")}<ArrowRight size={16} /></button>}</div>}
         {isCatalog && catalogError && <div className="catalog-error" role="alert">{catalogError}<button onClick={() => loadMore(true)}>{t("Повторить")}</button></div>}

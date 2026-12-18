@@ -1,7 +1,7 @@
 import { appendCatalogPage } from '../../src/appendCatalogPage'
 import { StartupIntro } from '../../src/StartupIntro'
 import { TabBar } from './TabBar'
-import { HomeGenres, HomeLibrarySheet, ALL_GENRES } from '../../src/HomeBrowse'
+import { HomeGenres, HomeLibrarySheet, HomeResumeShelf, ALL_GENRES } from '../../src/HomeBrowse'
 import { DetailProgress, ResumeLine, ResumeShelf, resumeCaption } from '../../src/ResumeShelf'
 import { useSectionTransition } from '../../src/useSectionTransition'
 import { quickAccess } from '../../src/quickAccess'
@@ -648,10 +648,15 @@ function App() {
       <HomeGenres genres={homeGenres} selected={homeGenre} select={value => { setHomeGenre(value); window.scrollTo(0, 0) }}/>
     </div>}
     </div>
-    {home && position.quickLibrary && <HomeLibrarySheet close={()=>history.back()} choices={playbackChoices()}
-      favorites={library.saved} history={library.recent} details={open}
-      watch={item=>navigate({page:'home',movie:item,playing:true})}
-      collection={()=>navigate({page:'library'})} recent={()=>navigate({page:'history'})}/>}
+    {home && position.quickLibrary && <HomeLibrarySheet close={()=>history.back()}
+      favorites={library.saved} details={open}
+      resume={()=>{
+        const shelf = document.getElementById('home-resume')
+        if (!shelf) return navigate({page:'library'})
+        window.addEventListener('popstate', ()=>requestAnimationFrame(()=>shelf.scrollIntoView({block:'start'})), {once:true})
+        history.back()
+      }}
+      collection={()=>navigate({page:'library'})} recent={()=>navigate({page:'history'})} ratings={()=>navigate({page:'ratings'})}/>}
     <main ref={content}>
       {position.page !== 'updates' && !movie && (updates.status.phase === 'ready' || updates.status.phase === 'available') &&
         <button className="mobile-update-banner" onClick={openUpdates}><Download size={19}/>
@@ -739,6 +744,8 @@ function App() {
           </button>
           <SaveMovie saved={library.saved.some(entry => entry.id === hero.id)} toggle={() => toggleSaved(hero)}/>
         </div>}
+        <HomeResumeShelf history={library.recent} choices={playbackChoices()}
+          watch={item=>navigate({page:'home',movie:item,playing:true})} more={()=>navigate({page:'library'})}/>
         <h1>{homeGenre === ALL_GENRES ? label('В тренде', 'Trending') : genreLabel(homeGenre)}</h1>
         <Cards movies={homeMovies} open={open}/>
         {feed.loading && <p role="status">{label('Загружаем каталог…', 'Loading catalog…')}</p>}
