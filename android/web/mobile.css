@@ -444,3 +444,50 @@ main { max-width: 1100px; margin: 0 auto; padding: 10px max(16px, var(--safe-rig
   :root:not([data-motion=off]) .mobile-nav[data-tracking=drag]::before { transition-property: scale; }
   :root:not([data-motion=off]) .mobile-nav button:active > svg { scale: 1.08; }
 }
+.mobile-chrome[data-home=false] { display: contents; }
+.mobile-chrome[data-home=true] {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  background: var(--chrome);
+}
+.mobile-chrome[data-home=true] .mobile-bar { position: relative; }
+.mobile-chrome[data-home=true] .mobile-bar::before { content: none; }
+.mobile-home-tools {
+  gap: 8px;
+  min-height: 51px;
+  padding: 0 var(--safe-right) 5px max(16px, var(--safe-left));
+  border-bottom: 1px solid var(--line);
+}
+.mobile-home-tools .home-tool { flex-basis: 44px; height: 44px; }
+.mobile-home-tools .home-genre-items { padding-inline-end: 14px; }
+.mobile-home-tools .home-genre-items button { min-height: 42px; }
+.mobile-home-tools .home-genre-items button[aria-pressed=true] {
+  color: var(--selection-ink);
+  background: var(--selection-bg);
+}
+.home-library-sheet {
+  position: fixed;
+  inset: auto 0 var(--safe-bottom) 0;
+  width: min(100% - 16px, 430px);
+  max-height: min(75dvh, 590px);
+  margin: 0 auto 8px;
+  border: 1px solid var(--glass-edge);
+  border-radius: 26px;
+  background: var(--glass-solid);
+  color: var(--glass-label);
+  padding: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.home-library-sheet::backdrop { background: #0007; }
+.home-sheet-inner { padding: 8px 12px 14px; }
+.home-sheet-inner > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.home-sheet-inner h2 { margin: 0 0 0 7px; font-size: 1.2rem; }
+.home-sheet-inner .round { border-radius: 50%; min-width: 44px; width: 44px; min-height: 44px; }
+.home-sheet-inner .home-library-item { min-height: 52px; }
+body:has(.home-library-sheet:modal) { overflow: hidden; }
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion=off]) .home-library-sheet[open] { animation: home-sheet-in 180ms var(--ease-out); }
+}
+@keyframes home-sheet-in { from { transform: translateY(12px); } }

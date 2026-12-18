@@ -7,7 +7,7 @@ const VIDEO_PROBE = `(() => {
 const probe = window.__novaVideoProbe ??= { ids: new WeakMap(), next: 0, document: performance.timeOrigin };
 return [...document.querySelectorAll('video')].map(v => ({
   id: probe.ids.get(v) ?? (probe.ids.set(v, ++probe.next), probe.next), document: probe.document, source: v.currentSrc,
-  episode: window.__novaPlaylistEpisode,
+  episode: window.__novaPlaylistEpisode, vibix: window.__novaVibixPlayback,
   width: v.videoWidth, height: v.videoHeight, time: v.currentTime,
   duration: Number.isFinite(v.duration) ? v.duration : null,
   paused: v.paused, ended: v.ended, seeking: v.seeking, played: v.played.length > 0,
@@ -33,8 +33,16 @@ async function videoFacts(wc) {
   // observable, but must not count as a watched film for recommendations.
   const video = videos.sort((a, b) => Number(b.duration > 600) - Number(a.duration > 600) || b.width * b.height - a.width * a.height)[0];
   if (!video) return null;
-  const { cues, frame, id, document, episode, source, ...data } = video;
-  const facts = { ...data, episode: episodeCoordinates(episode) || episodeCue(cues), finalEpisode: finalEpisodeCue(cues) };
+  const { cues, frame, id, document, episode, source, vibix, ...data } = video;
+  const fromVibix = wc.mainFrame.url?.startsWith('https://delorean-bot.github.io/NOVA/vibix.html?') &&
+    /^https:\/\/[a-z0-9-]+\.kinescopecdn\.net\/680661398\//.test(frame.url || '');
+  const displayLabel = value => typeof value === 'string' ? value.trim().slice(0, 100) : '';
+  const facts = { ...data, episode: episodeCoordinates(episode) || (fromVibix && episodeCoordinates(vibix?.episode)) || episodeCue(cues),
+    finalEpisode: finalEpisodeCue(cues) };
+  if (fromVibix) {
+    facts.voice = displayLabel(vibix?.voice);
+    facts.quality = displayLabel(vibix?.quality);
+  }
   targets.set(facts, { frame, id, document, source });
   return facts;
 }
@@ -86,7 +94,7 @@ function watchProgress(item, previous, current, elapsed, now = Date.now()) {
   if (item.type !== 'film') {
     const episode = episodeCoordinates(current.episode);
     return { ...item, ...progress, completed: item.completed === true,
-      ...(episode && { resumeEpisode: episode, resumePosition: current.time }) };
+      ...(episode && { resumeEpisode: episode, resumePosition: current.time, watchedDuration: current.duration }) };
   }
   const duration = current.duration;
   const ranges = [...(item.watchedRanges || []), [Math.max(0, previous.time), Math.min(duration, current.time)]]

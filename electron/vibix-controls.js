@@ -31,6 +31,13 @@
       captions:tracks.map((t,i) => ({label:t.label || t.language || String(i+1),active:t.mode==='showing'})),
       rate:v?.playbackRate, volume:v?.muted ? 0 : v?.volume
     };
+    const episodeNumber = Number(/^(?:серия|episode)\s*(\d+)/i.exec(state.episodes.find(item => item.active)?.label || '')?.[1]);
+    const seasonNumber = Number(/^(?:сезон|season)\s*(\d+)/i.exec(state.seasons.find(item => item.active)?.label || '')?.[1]);
+    const episode = episodeNumber > 0 && (seasonNumber > 0 || !state.seasons.length)
+      ? { season: seasonNumber || 1, episode: episodeNumber } : undefined;
+    window.__novaVibixPlayback = {
+      episode, voice: state.audio.find(item => item.active)?.label, quality: state.quality.find(item => item.active)?.label || (v?.videoHeight ? v.videoHeight + 'p' : undefined),
+    };
     const next = JSON.stringify(state);
     if (last !== next) {
       last = next;

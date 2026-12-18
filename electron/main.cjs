@@ -490,7 +490,12 @@ async function pollPlayback() {
     tab.probedAt = now; tab.playback = facts;
     const item = state.history.find(m => m.id === tab.movie?.id);
     if (delta > 0 && tab.movie) {
-      if (item) Object.assign(item, watchProgress(item, previous, facts, elapsed, now));
+      if (item) {
+        Object.assign(item, watchProgress(item, previous, facts, elapsed, now));
+        const voice = tab.providers?.[tab.provider]?.translations[tab.translation];
+        item.resumeVoice = facts.voice || voice?.name || undefined;
+        item.resumeQuality = facts.quality || voice?.quality || undefined;
+      }
       if (item && now - lastProgressSave > 15000) { lastProgressSave = now; await save(); emit(); }
     }
     const finished = item && facts?.ended && !tab.finishOffered && (item.type === 'film'
@@ -1353,6 +1358,8 @@ async function createWindow() {
     for (const item of state.history) {
       const savedItem = saved.history.find(movie => Number(movie.id) === item.id);
       const position = savedItem?.resumePosition;
+      if (typeof savedItem?.resumeVoice === 'string') item.resumeVoice = savedItem.resumeVoice.trim().slice(0, 100);
+      if (typeof savedItem?.resumeQuality === 'string') item.resumeQuality = savedItem.resumeQuality.trim().slice(0, 100);
       if (item.type === 'series') item.resumeEpisode = librarySync.episodeCoordinates(savedItem?.resumeEpisode);
       if ((item.type === 'film' || item.resumeEpisode) && Number.isFinite(position) && position >= 0 && position <= 200000) item.resumePosition = position;
     }

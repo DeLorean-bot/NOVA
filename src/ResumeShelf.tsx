@@ -23,6 +23,11 @@ function timeline(movie: Movie) {
   return { time, duration }
 }
 
+export function remainingCaption(movie: Movie) {
+  const values = timeline(movie)
+  return values ? t('Осталось {0} мин', Math.ceil((values.duration - values.time) / 60)) : ''
+}
+
 export function ResumeLine({ movie }: { movie: Movie }) {
   return <TimelineLine values={timeline(movie)}/>
 }

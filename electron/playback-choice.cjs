@@ -6,6 +6,9 @@ function normalize(value) {
 function remember(choices, id, provider, translation) {
   const track = provider.translations[translation];
   const entry = { id, provider: normalize(provider.name), voice: normalize(track?.name), quality: normalize(track?.quality) };
+  // Keep the selected label for display while comparison uses normalized keys.
+  if (entry.voice && entry.voice !== track.name) entry.voiceLabel = track.name.trim().slice(0, 150);
+  if (entry.quality && entry.quality !== track.quality) entry.qualityLabel = track.quality.trim().slice(0, 150);
   return [entry, ...choices.filter(item => item?.id !== id)].slice(0, 100);
 }
 

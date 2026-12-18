@@ -4,7 +4,7 @@ import { useSectionTransition } from './useSectionTransition'
 export type CatalogPosition = { top: number; movie?: string; control?: string }
 type Props = {
   sectionKey: string; instant?: boolean; viewKey: string; positions: Map<string, CatalogPosition>
-  children: ReactNode; pageCursor?: string; anchorVersion?: number; loadNext: () => void; navigation?: ReactNode; homeLibrary?: ReactNode; title?: string; subtitle?: string
+  children: ReactNode; pageCursor?: string; anchorVersion?: number; loadNext: () => void; navigation?: ReactNode; homeLibrary?: ReactNode; homeTools?: ReactNode; title?: string; subtitle?: string
 }
 
 type ResultsProps = {
@@ -49,7 +49,7 @@ class CatalogResults extends Component<ResultsProps> {
   }
 }
 
-export default function CatalogScene({ sectionKey, instant = false, viewKey, positions, pageCursor, anchorVersion, loadNext, children, navigation, homeLibrary, title, subtitle }: Props) {
+export default function CatalogScene({ sectionKey, instant = false, viewKey, positions, pageCursor, anchorVersion, loadNext, children, navigation, homeLibrary, homeTools, title, subtitle }: Props) {
   const viewport = useRef<HTMLDivElement>(null), results = useRef<HTMLDivElement>(null)
   const position = useRef<CatalogPosition>({ top: 0 })
   const pending = useRef<CatalogPosition | null>(null)
@@ -148,7 +148,9 @@ export default function CatalogScene({ sectionKey, instant = false, viewKey, pos
   }, [restore])
 
 
-  return <div className="catalog-scene" data-has-navigation={Boolean(navigation)} data-has-tools={Boolean(navigation)}>
+  return <div className="catalog-scene" data-has-navigation={Boolean(navigation)} data-has-tools={Boolean(navigation)} data-home={Boolean(homeTools)} data-sidebar={Boolean(homeLibrary)}>
+    {homeTools && <div className="home-tools">{homeTools}</div>}
+    {homeLibrary}
     <div ref={viewport} role="main" className="content catalog-content"
       onWheelCapture={stopRestoring} onTouchStartCapture={stopRestoring}
       onKeyDownCapture={e => { if (['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End', ' '].includes(e.key)) stopRestoring() }}
@@ -159,7 +161,7 @@ export default function CatalogScene({ sectionKey, instant = false, viewKey, pos
       {title && <div className="page-heading"><h1>{title}</h1>{subtitle && <p className="catalog-subtitle">{subtitle}</p>}</div>}
       {navigation && <div className="catalog-tools-bar"><div className="catalog-local-navigation">{navigation}</div></div>}
       <CatalogResults viewKey={viewKey} version={anchorVersion} viewport={viewport} results={results}>
-        {homeLibrary ? <div className="home-layout">{homeLibrary}<div className="home-feed">{children}</div></div> : children}
+        {homeTools ? <div className="home-feed">{children}</div> : children}
         <div ref={pageEnd} className="catalog-page-end" aria-hidden="true"/>
       </CatalogResults>
     </div>

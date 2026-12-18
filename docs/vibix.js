@@ -4,6 +4,8 @@
   const controls = $('controls'), play = $('play'), seek = $('seek'), options = $('options');
   if (!location.hash.startsWith('#nova')) return;
   let syncTimer;
+  let lastProgressAt = 0;
+  const mobileOrigin = 'https://appassets.androidplatform.net';
   let frame, origin, playing = false, started = false, time = 0, duration = 0;
   let title = '', quality = '', track = '', playlistId, dragging = false;
   let idleTimer, noticeTimer, confirmation, connected = false;
@@ -471,6 +473,19 @@
     if (event === 'pause' || event === 'end') setPlaying(false);
     if (event === 'state' && typeof data.playing === 'boolean' && (data.playing || started || data.hasStarted || time > 0)) setPlaying(data.playing);
     if (!dragging) paintTime(time);
+    if (event === 'timeupdate' && playing && !dragging && parent !== window &&
+        location.ancestorOrigins?.[0] === mobileOrigin && performance.now() - lastProgressAt >= 900) {
+      lastProgressAt = performance.now();
+      const episode = Number(/^(?:серия|episode)\s*(\d+)/i.exec(active('episodes') || '')?.[1]);
+      const season = Number(/^(?:сезон|season)\s*(\d+)/i.exec(active('seasons') || '')?.[1]);
+      const viewingEpisode = episode > 0 && (season > 0 || !list('seasons').length)
+        ? { season: season || 1, episode } : undefined;
+      parent.postMessage({
+        type: 'nova:vibix-progress', time, duration, episode: viewingEpisode,
+        voice: active('audio') || track,
+        quality: active('quality') || quality,
+      }, mobileOrigin);
+    }
  }
   function bind() {
     const next = document.querySelector('main iframe');

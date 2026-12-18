@@ -1,7 +1,7 @@
 import { appendCatalogPage } from '../../src/appendCatalogPage'
 import { StartupIntro } from '../../src/StartupIntro'
 import { TabBar } from './TabBar'
-import { HomeGenres, HomeLibrary, ALL_GENRES } from '../../src/HomeBrowse'
+import { HomeGenres, HomeLibrarySheet, ALL_GENRES } from '../../src/HomeBrowse'
 import { DetailProgress, ResumeLine, ResumeShelf, resumeCaption } from '../../src/ResumeShelf'
 import { useSectionTransition } from '../../src/useSectionTransition'
 import { quickAccess } from '../../src/quickAccess'
@@ -38,6 +38,7 @@ type Episode = NonNullable<Movie['resumeEpisode']>
 const firstEpisode: Episode = { season: 1, episode: 1 }
 const episodeLabel = ({ season, episode }: Episode) => label(`Сезон ${season} · Серия ${episode}`, `Season ${season} · Episode ${episode}`)
 type Page = 'home' | 'search' | 'library' | 'sync' | 'updates' | AccountPage
+type ResumeMedia = { duration?: number; voice?: string; quality?: string }
 type Collection = { saved: Movie[]; recent: Movie[]; scores: SyncLibrary['scores']; taste: SyncLibrary['taste'] }
 const emptyTaste = { liked: [], disliked: [], hidden: [], genres: [], blockedGenres: [], seen: [] }
 const initialCollection = (): Collection => {
@@ -168,7 +169,7 @@ function playbackChoices(): PlaybackChoice[] {
 function Player({ movie, close, started, position, episode, knownHistory, recordPosition, rate, saved, toggleSaved }: {
   movie: Movie; close: () => void; started: () => void; position: number; episode?: Episode; knownHistory: boolean
   saved: boolean; toggleSaved: () => void
-  recordPosition: (time: number, watched: number, complete: boolean, episode?: Episode) => void; rate: (score: number) => void
+  recordPosition: (time: number, watched: number, complete: boolean, episode?: Episode, media?: ResumeMedia) => void; rate: (score: number) => void
 }) {
   const [options, setOptions] = useState<Source[] | null>(null)
   const [selected, setSelected] = useState(0)
@@ -254,7 +255,11 @@ function Player({ movie, close, started, position, episode, knownHistory, record
     lastSaved.current = Date.now()
     const complete = ended && watched >= element.duration * .85
     latest.current = { position: element.currentTime, episode: undefined }
-    recordPosition(complete ? 0 : Math.floor(element.currentTime), Math.floor(watched), complete)
+    recordPosition(complete ? 0 : Math.floor(element.currentTime), Math.floor(watched), complete, undefined, {
+      duration: element.duration,
+      voice: voice > 0 ? provider?.translations[voice - 1]?.name : undefined,
+      quality: element.videoHeight ? element.videoHeight + 'p' : undefined,
+    })
     if (complete) setFinished(true)
   }
   const recordEmbedded = useRef(recordPosition)
@@ -291,11 +296,51 @@ function Player({ movie, close, started, position, episode, knownHistory, record
       if (delta <= 0 || delta > elapsed * 2.5 + 1) return
       watched += Math.min(delta, elapsed)
       latest.current = { position: time, episode: activeEpisode }
-      recordEmbedded.current(Math.floor(time), Math.floor(watched), false, activeEpisode)
+      recordEmbedded.current(Math.floor(time), Math.floor(watched), false, activeEpisode, {
+        duration,
+        voice: voice > 0 ? provider?.translations[voice - 1]?.name : undefined,
+        quality: voice > 0 ? provider?.translations[voice - 1]?.quality : undefined,
+      })
     }
     window.addEventListener('message', onMessage)
     return () => window.removeEventListener('message', onMessage)
-  }, [streamUrl, initialEpisode, isCollaps, movie.type])
+  }, [streamUrl, initialEpisode, isCollaps, movie.type, provider, voice])
+
+  useEffect(() => {
+    if (!streamUrl || !stream?.embedded) return
+    const url = new URL(streamUrl)
+    const origin = 'https://delorean-bot.github.io'
+    if (url.origin !== origin || url.pathname !== '/NOVA/vibix.html') return
+    let previous: { time: number; at: number; episode?: Episode } | undefined
+    let watched = 0
+    const read = ({source, origin: sender, data}: MessageEvent) => {
+      if (source !== frame.current?.contentWindow || sender !== origin || data?.type !== 'nova:vibix-progress') return
+      const { time, duration } = data
+      const episode = movie.type === 'series' ? episodeCoordinates(data.episode) : undefined
+      if (movie.type === 'series' && !episode) return
+      if (!Number.isFinite(time) || !Number.isFinite(duration) || duration <= 600 || time < 0 || time >= duration || time > 200000) return
+      const at = performance.now()
+      const last = previous
+      previous = { time, at, episode }
+      if (!last || last.episode?.season !== episode?.season || last.episode?.episode !== episode?.episode) {
+        setReported({ streamUrl, episode })
+        return
+      }
+      const seconds = time - last.time
+      const elapsed = (at - last.at) / 1000
+      if (seconds <= 0 || seconds > elapsed * 2.5 + 1) return
+      watched += Math.min(seconds, elapsed)
+      latest.current = { position: time, episode }
+      if (Date.now() - lastSaved.current < 5000) return
+      lastSaved.current = Date.now()
+      const label = (value: unknown) => typeof value === 'string' ? value.trim().slice(0, 100) : undefined
+      recordEmbedded.current(Math.floor(time), Math.floor(watched), false, episode, {
+        duration, voice: label(data.voice), quality: label(data.quality),
+      })
+    }
+    window.addEventListener('message', read)
+    return () => window.removeEventListener('message', read)
+  }, [streamUrl, stream?.embedded, movie.type])
   return <div className="player-page" data-controls={showControls}>
     <header className="player-heading">
       <button className="round player-action" aria-label={label('Назад', 'Back')} onClick={close}><ChevronLeft size={22} aria-hidden="true"/></button>
@@ -410,7 +455,7 @@ function App() {
   const { account, patchAccount } = useMobileAccount()
   const [started, setStarted] = useState(false)
   const finishStartup = useCallback(() => setStarted(true), [])
-  const [position, setPosition] = useState<{ page: Page; movie?: Movie; playing?: boolean }>({ page: 'home' })
+  const [position, setPosition] = useState<{ page: Page; movie?: Movie; playing?: boolean; quickLibrary?: boolean }>({ page: 'home' })
   const [format, setFormat] = useState<Format>('films')
   const content = useRef<HTMLElement>(null)
   // Keep the search field, scroll anchors and player alive across data updates.
@@ -479,7 +524,9 @@ function App() {
   const navigate = (next: typeof position) => {
     if (!movie) offsets.current.set(screen, window.scrollY)
     const key = next.page === 'home' ? format : next.page
-    history.pushState(next, '', location.pathname + (next.playing ? '#watch' : ''))
+    const url = location.pathname + (next.playing ? '#watch' : '')
+    if (position.quickLibrary) history.replaceState(next, '', url)
+    else history.pushState(next, '', url)
     setPosition(next)
     window.scrollTo(0, 0)
     const top = !next.movie && offsets.current.get(key)
@@ -492,11 +539,12 @@ function App() {
   const progress = movie && library.recent.find(item => item.id === movie.id)
   const resumeAt = progress && !progress.completed ? progress.resumePosition ?? 0 : 0
   const resumeEpisode = progress && !progress.completed ? episodeCoordinates(progress.resumeEpisode) : undefined
-  const recordPosition = (item: Movie, time: number, watched: number, completed: boolean, episode?: Episode) => {
+  const recordPosition = (item: Movie, time: number, watched: number, completed: boolean, episode?: Episode, media?: ResumeMedia) => {
     localStorage.removeItem('nova.mobile.position.' + key(item))
     setLibrary(previous => {
       const old = previous.recent.find(entry => entry.id === item.id)
       const current = { ...item, ...old, resumePosition: time, resumeEpisode: episode, completed: completed || old?.completed,
+        watchedDuration: media?.duration, resumeVoice: media?.voice, resumeQuality: media?.quality,
         watchedSeconds: Math.max(watched, old?.watchedSeconds || 0), lastWatchedAt: new Date().toISOString() }
       return { ...previous, recent: [current, ...previous.recent.filter(entry => entry.id !== item.id)].slice(0, 80) }
     })
@@ -562,16 +610,23 @@ function App() {
   </div>
   if (movie && position.playing) return <><Player key={movie.id} movie={movie} close={() => history.back()} started={() => mark(movie)} position={resumeAt}
     episode={resumeEpisode} knownHistory={Boolean(progress)} saved={isSaved} toggleSaved={() => toggleSaved(movie)}
-    recordPosition={(time, watched, complete, episode) => recordPosition(movie, time, watched, complete, episode)}
+    recordPosition={(time, watched, complete, episode, media) => recordPosition(movie, time, watched, complete, episode, media)}
     rate={value => setLibrary(previous => ({ ...previous, scores: { ...previous.scores, [movie.id]: { movie, value } } }))}/>
     {collectionNotice}</>
+  const home = position.page === 'home' && !movie
+  const openQuickLibrary = () => {
+    const next = { page: 'home', quickLibrary: true } as const
+    history.pushState(next, '', location.pathname)
+    setPosition(next)
+  }
   return <div className="mobile-shell">
     {!started && <StartupIntro mobile playCue={playStartupCue} ready={!!feed.movies.length || !!feed.error || !feed.loading} onDone={finishStartup}/>}
+    <div className="mobile-chrome" data-home={home}>
     <header className="mobile-bar" data-home={position.page === 'home' && !movie} data-search={position.page === 'search' && !movie}>
       {(movie || isPersonalPage) && <button className="round" aria-label={label('Назад', 'Back')} onClick={() => history.back()}><ChevronLeft/></button>}
       {!movie && position.page === 'home' && <div className="segments" role="group" aria-label={label('Каталог', 'Catalog')}>
-        <button aria-pressed={format === 'films'} onClick={() => setFormat('films')}>{label('Фильмы', 'Movies')}</button>
-        <button aria-pressed={format === 'series'} onClick={() => setFormat('series')}>{label('Сериалы', 'TV shows')}</button>
+        <button aria-pressed={format === 'films'} onClick={() => { setHomeGenre(ALL_GENRES); setFormat('films') }}>{label('Фильмы', 'Movies')}</button>
+        <button aria-pressed={format === 'series'} onClick={() => { setHomeGenre(ALL_GENRES); setFormat('series') }}>{label('Сериалы', 'TV shows')}</button>
       </div>}
       {!movie && position.page === 'search' && <form className="mobile-search" role="search" onSubmit={event => {
           event.preventDefault()
@@ -587,6 +642,16 @@ function App() {
         if (position.page !== page || movie) navigate({ page })
       }}/>
     </header>
+    {home && <div className="home-tools mobile-home-tools">
+      <button type="button" className="home-tool" aria-haspopup="dialog" aria-label={label('Мой просмотр', 'My viewing')}
+        onClick={openQuickLibrary}><Library size={19} aria-hidden="true"/></button>
+      <HomeGenres genres={homeGenres} selected={homeGenre} select={value => { setHomeGenre(value); window.scrollTo(0, 0) }}/>
+    </div>}
+    </div>
+    {home && position.quickLibrary && <HomeLibrarySheet close={()=>history.back()} choices={playbackChoices()}
+      favorites={library.saved} history={library.recent} details={open}
+      watch={item=>navigate({page:'home',movie:item,playing:true})}
+      collection={()=>navigate({page:'library'})} recent={()=>navigate({page:'history'})}/>}
     <main ref={content}>
       {position.page !== 'updates' && !movie && (updates.status.phase === 'ready' || updates.status.phase === 'available') &&
         <button className="mobile-update-banner" onClick={openUpdates}><Download size={19}/>
@@ -662,12 +727,7 @@ function App() {
           {search.status === 'error' && <><p role="alert">{network()}</p><button className="pill" onClick={search.retry}>{label('Повторить', 'Retry')}</button></>}
           {search.loadMore && search.status === 'done' && <button className="pill" onClick={search.loadMore}>{label('Ещё результаты', 'More results')}</button>}
         </>}
-      </> : <div className="home-layout">
-        <HomeLibrary favorites={library.saved} history={library.recent} details={open}
-          watch={item=>navigate({page:'home',movie:item,playing:true})}
-          collection={()=>navigate({page:'library'})} recent={()=>navigate({page:'history'})}/>
-        <div className="home-feed">
-        <HomeGenres genres={homeGenres} selected={homeGenre} select={setHomeGenre}/>
+      </> : <div className="home-feed">
         {hero && <div className="hero-feature">
           <button className="mobile-hero" onClick={() => open(hero)}>
             <img src={hero.cover} alt="" decoding="async"/>
@@ -685,7 +745,6 @@ function App() {
         {feed.error && <p role="alert">{network()}</p>}
         {feed.error && !feed.loading && <button className="pill" onClick={feed.load}>{label('Повторить', 'Retry')}</button>}
         <div ref={nextPage} aria-hidden="true"/>
-        </div>
       </div>}
     </main>
     <TabBar tabs={nav} label={label('Навигация', 'Navigation')}

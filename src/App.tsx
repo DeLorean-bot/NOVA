@@ -3,6 +3,7 @@ import { HomeGenres, HomeLibrary, ALL_GENRES } from './HomeBrowse'
 import { ResumeShelf } from './ResumeShelf'
 import { quickAccess } from './quickAccess'
 import { useViewingHistory, ViewingHistory } from './ViewingHistory'
+import { PanelLeft } from 'lucide-react'
 import { genreLabel, getLanguage, setLanguage, t, useLanguage, type LanguageMode } from './i18n'
 import { MoviePoster } from './MoviePoster'
 import { excludesCountry, matchesRegions } from './catalog-regions'
@@ -441,6 +442,7 @@ export default function App() {
       }
     })
   const homeBrowse = section === 'home' && !query.trim()
+  const homeLibraryId = 'home-library'
   const showHero = homeBrowse && genre === ALL_GENRES
   const startupReady = !api || (profileReady && picks.ready && Boolean(pages.films || errors.films) && Boolean(pages.series || errors.series))
   if (showHero) {
@@ -531,13 +533,20 @@ export default function App() {
         {remote.error && <div className="remote-error" role="status"><Info size={16} /><span>{t(remote.error)}</span><button onClick={() => perform(() => api!.navigate('reload'))}>{t("Повторить")}</button></div>}
         <div className="remote-slot" ref={remoteSlot}>{remoteStill && <img className="remote-still" src={remoteStill} alt="" />}</div>
       </div> : <Suspense fallback={<div className="catalog-loading" role="status">{t("Загружаем каталог…")}</div>}><CatalogScene title={section === 'home' ? undefined : section === 'search' ? t("Результаты поиска") : newReleases ? t("Новинки") : group === 'catalog' ? t("Каталог") : group === 'library' ? t("Медиатека") : t("Скоро в NOVA")} anchorVersion={isCatalog ? visible.length : undefined} pageCursor={startupDone && !overlay && !unsafeMenu ? nextCatalogPage : undefined} loadNext={loadMore} subtitle={section === 'history' ? t("Фильмы и сериалы, для которых вы открывали плеер") : undefined} sectionKey={section === 'releases' ? section + releaseTab : section} instant={navigationInstant} viewKey={catalogViewKey + (section === 'releases' ? releaseTab : '')} positions={catalogPositions.current} navigation={localNavigation}
-        homeLibrary={homeBrowse ? <HomeLibrary favorites={state.favorites} history={state.history} details={showDetails}
+        homeTools={homeBrowse ? <>
+          <button type="button" className="home-tool" aria-controls={homeLibraryId}
+            aria-expanded={!state.sidebarCollapsed} aria-label={t(state.sidebarCollapsed ? 'Показать боковую панель' : 'Свернуть боковую панель')}
+            onClick={()=>api && perform(()=>api.sidebar(!state.sidebarCollapsed))}>
+            <PanelLeft size={18} aria-hidden="true"/>
+          </button>
+          <HomeGenres genres={genres} selected={genre} select={setGenre} arrows/>
+        </> : undefined}
+        homeLibrary={homeBrowse && !state.sidebarCollapsed ? <HomeLibrary id={homeLibraryId} choices={state.playbackChoices} favorites={state.favorites} history={state.history} details={showDetails}
           watch={requestWatch} busy={watching} collection={()=>go('favorites')} recent={()=>go('history')}/> : undefined}>
-        {homeBrowse && <HomeGenres genres={genres} selected={genre} select={setGenre}/>}
         {section === 'releases' && !query.trim() ? <UpcomingPage selectedTab={releaseTab} onTabChange={setReleaseTab} hideNavigation taste={state.taste} history={state.history} favorites={state.favorites} items={state.releases} follow={m => api!.followRelease(m)} remove={id => api!.unfollowRelease(id)} check={() => api!.checkReleases()} detail={showDetails} /> : <>
         {section === 'favorites' && !query.trim() && <ResumeShelf history={state.history} watch={requestWatch} busy={watching}/>}
         {showHero && <>
-          <div className="page-heading"><h1 className="heading-5">{t("Обзор")}</h1></div>
+          <h1 className="visually-hidden home-title">{t("Обзор")}</h1>
           {hero ? <section className="hero" aria-label={hero.title} onMouseEnter={() => setHeroPaused(true)} onMouseLeave={() => setHeroPaused(false)} onFocusCapture={() => setHeroPaused(true)} onBlurCapture={e => { if (!e.currentTarget.contains(e.relatedTarget)) setHeroPaused(false) }}>
             <img key={hero.id} className="hero-image" src={hero.cover} alt="" onLoad={e => { if (e.currentTarget.naturalWidth / e.currentTarget.naturalHeight < 1.3) setBadCovers(p => new Set([...p, hero.id])) }} onError={() => setBadCovers(p => new Set([...p, hero.id]))} />
             <div className="hero-shade" />
