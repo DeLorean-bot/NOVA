@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type PointerEvent } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
 import type { LucideIcon } from 'lucide-react'
 
 type Tab = { page: string; icon: LucideIcon; name: string }
@@ -7,9 +7,22 @@ export function TabBar<T extends Tab>({ tabs, active, label, minimize, select }:
   tabs: readonly T[]; active: string; label: string; minimize: boolean; select: (page: T['page']) => void
 }) {
   const [compact, setCompact] = useState(false)
-  const gesture = useRef<{ id: number; x: number; start: number; width: number; dragged: boolean } | null>(null)
+  const gesture = useRef<{ id: number; x: number; index: number; width: number; position: number; dragged: boolean } | null>(null)
   const skipClick = useRef(false)
   const bar = useRef<HTMLElement>(null)
+  const activeIndex = tabs.findIndex(tab => tab.page === active)
+  const lensStyle = { '--tab-count': tabs.length, '--selected-tab': Math.max(0, activeIndex) * 100 + '%' } as CSSProperties
+
+  function moveLens(root: HTMLElement, position: number) {
+    root.style.setProperty('--finger', position * 100 + '%')
+    root.dataset.preview = String(Math.round(position))
+  }
+
+  function restLens(root: HTMLElement) {
+    delete root.dataset.tracking
+    delete root.dataset.preview
+    root.style.removeProperty('--finger')
+  }
 
   useEffect(() => {
     const root = bar.current!
@@ -17,8 +30,7 @@ export function TabBar<T extends Tab>({ tabs, active, label, minimize, select }:
     let anchor = window.scrollY
     const reset = () => {
       gesture.current = null
-      root.removeAttribute('data-tracking')
-      root.style.removeProperty('--finger')
+      restLens(root)
       anchor = window.scrollY
       setCompact(false)
     }
@@ -48,21 +60,22 @@ export function TabBar<T extends Tab>({ tabs, active, label, minimize, select }:
     const button = (e.target as Element).closest('button')
     if (!button) return
     const root = e.currentTarget
-    const first = root.children[0].getBoundingClientRect()
-    const index = Array.prototype.indexOf.call(root.children, button)
-    gesture.current = { id: e.pointerId, x: e.clientX, start: first.left, width: first.width, dragged: false }
+    const index = Array.from(root.querySelectorAll('button')).indexOf(button as HTMLButtonElement)
+    const { width } = button.getBoundingClientRect()
+    if (index < 0 || !width) return
+    gesture.current = { id: e.pointerId, x: e.clientX, index, width, position: index, dragged: false }
     button.setPointerCapture(e.pointerId)
     root.dataset.tracking = 'press'
-    root.style.setProperty('--finger', index * 100 + '%')
+    moveLens(root, index)
   }
 
   function track(e: PointerEvent<HTMLElement>) {
     const g = gesture.current
     if (!g || g.id !== e.pointerId || (!g.dragged && Math.abs(e.clientX - g.x) < 6)) return
     g.dragged = true
-    const position = Math.min(tabs.length - 1, Math.max(0, (e.clientX - g.start) / g.width - .5))
+    g.position = Math.min(tabs.length - 1, Math.max(0, g.index + (e.clientX - g.x) / g.width))
     e.currentTarget.dataset.tracking = 'drag'
-    e.currentTarget.style.setProperty('--finger', position * 100 + '%')
+    moveLens(e.currentTarget, g.position)
   }
 
   function finish(e: PointerEvent<HTMLElement>) {
@@ -70,19 +83,17 @@ export function TabBar<T extends Tab>({ tabs, active, label, minimize, select }:
     if (!g || g.id !== e.pointerId) return
     const root = e.currentTarget
     gesture.current = null
-    root.removeAttribute('data-tracking')
-    root.style.removeProperty('--finger')
+    restLens(root)
     const rect = root.getBoundingClientRect()
     const cancel = e.type !== 'pointerup' || e.clientY < rect.top - 16 || e.clientY > rect.bottom + 16 ||
       e.clientX < rect.left || e.clientX > rect.right
     skipClick.current = g.dragged || cancel
     if (g.dragged && !cancel) {
-      const index = Math.min(tabs.length - 1, Math.max(0, Math.floor((e.clientX - g.start) / g.width)))
-      select(tabs[index].page)
+      select(tabs[Math.round(g.position)].page)
     }
   }
 
-  return <nav ref={bar} className="mobile-nav" aria-label={label} data-compact={compact && minimize}
+  return <nav ref={bar} className="mobile-nav" aria-label={label} style={lensStyle} data-compact={compact && minimize}
     onPointerDown={press} onPointerMove={track} onPointerUp={finish} onPointerCancel={finish} onLostPointerCapture={finish}>
     {tabs.map(({ page, icon: Icon, name }) => <button key={page} aria-label={name}
       aria-current={page === active ? 'page' : undefined}

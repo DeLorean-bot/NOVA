@@ -341,14 +341,8 @@ main { max-width: 1100px; margin: 0 auto; padding: 10px max(16px, var(--safe-rig
   .mobile-nav button { position: relative; font-weight: 550; color: var(--glass-label); }
   .mobile-nav button[aria-current=page] { color: var(--nav-ink); }
   .mobile-nav button span { line-height: 14px; }
-  .mobile-nav::before { width: calc((100% - 8px) / 3); translate: var(--finger, var(--selected-tab, 0%)) 0; }
-  .mobile-nav:has(button:nth-child(2)[aria-current]) { --selected-tab: 100%; }
-  .mobile-nav:has(button:nth-child(3)[aria-current]) { --selected-tab: 200%; }
+  .mobile-nav::before { width: calc((100% - 8px) / var(--tab-count, 3)); translate: var(--finger, var(--selected-tab, 0%)) 0; }
   .mobile-nav:not(:has([aria-current])):not([data-tracking])::before { display: none; }
-  .mobile-nav[data-tracking]::before {
-    background: color-mix(in srgb, var(--glass-label) 17%, transparent);
-    box-shadow: inset 0 0 0 1px var(--glass-edge), inset 0 2px 3px var(--glass-sheen), 0 3px 9px #0002;
-  }
   .mobile-nav[data-compact=true]:not(:focus-visible):not(:has(:focus-visible)) { max-width: 196px; }
   .mobile-nav[data-compact=true]:not(:has(:focus-visible)) button { min-height: 48px; gap: 0; }
   .mobile-nav[data-compact=true]:not(:has(:focus-visible)) button span { opacity: 0; line-height: 0; overflow: hidden; }
@@ -440,8 +434,6 @@ main { max-width: 1100px; margin: 0 auto; padding: 10px max(16px, var(--safe-rig
     transition: color 150ms ease, min-height 260ms var(--ease-out), gap 260ms var(--ease-out);
   }
   :root:not([data-motion=off]) .mobile-nav button span { transition: opacity 150ms ease, line-height 260ms var(--ease-out); }
-  :root:not([data-motion=off]) .mobile-nav[data-tracking]::before { scale: 1.04 1.08; }
-  :root:not([data-motion=off]) .mobile-nav[data-tracking=drag]::before { transition-property: scale; }
   :root:not([data-motion=off]) .mobile-nav button:active > svg { scale: 1.08; }
 }
 .mobile-chrome[data-home=false] { display: contents; }
@@ -511,5 +503,67 @@ body:has(.home-library-sheet:modal) { overflow: hidden; }
       box-shadow: inset 0 1px 0 var(--glass-sheen), 0 12px 32px var(--glass-shadow);
     }
     .home-library-sheet::backdrop { background: #0005; }
+  }
+}
+@media (max-width: 599px) {
+  .mobile-nav {
+    --nav-glass-edge: color-mix(in srgb, currentColor 20%, transparent);
+    background: none;
+    border-color: transparent;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .mobile-nav::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -2;
+    border: 1px solid var(--nav-glass-edge);
+    border-radius: inherit;
+    background: var(--glass-solid);
+    box-shadow: inset 0 1px 0 var(--glass-sheen), 0 8px 26px #0003;
+    pointer-events: none;
+  }
+  .mobile-nav::before {
+    background: var(--lens);
+    border: 1px solid var(--nav-glass-edge);
+    box-shadow: inset 0 1px 0 var(--glass-sheen), inset 0 -1px 2px #0002, 0 2px 6px #0002;
+    border-radius: 999px;
+  }
+  .mobile-nav[data-tracking] button[aria-current=page],
+  .mobile-nav[data-tracking] button[aria-current=page] svg { color: inherit; }
+  .mobile-nav:is([data-preview='0']) button:nth-child(1),
+  .mobile-nav:is([data-preview='1']) button:nth-child(2),
+  .mobile-nav:is([data-preview='2']) button:nth-child(3) { color: var(--nav-ink); }
+
+  @media (prefers-reduced-transparency: no-preference) and (forced-colors: none) {
+    @supports (backdrop-filter: blur(1px)) {
+      .mobile-nav::after {
+        background: linear-gradient(155deg,var(--glass-sheen),transparent 40%),var(--glass-tint);
+        backdrop-filter: blur(16px) saturate(145%);
+      }
+      .mobile-nav::before {
+        background: linear-gradient(154deg,var(--glass-sheen),transparent 64%),var(--lens);
+      }
+      .mobile-nav[data-tracking]::before {
+        background:
+          radial-gradient(ellipse at 38% 0%, color-mix(in srgb, currentColor 24%, transparent), transparent 54%),
+          radial-gradient(ellipse at 64% 116%, #93b7ff54, transparent 53%),
+          color-mix(in srgb, var(--glass-solid) 57%, transparent);
+        border-color: color-mix(in srgb, currentColor 32%, transparent);
+        box-shadow: inset 0 1px 1px var(--glass-sheen), inset 0 -1px 3px #8daaff42,
+          inset 3px 0 5px -4px #b69bfe8c, inset -3px 0 5px -4px #87d9ff8c, 0 6px 15px #0004;
+        backdrop-filter: blur(10px) saturate(160%);
+      }
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    :root:not([data-motion=off]) .mobile-nav::before {
+      transition: translate 260ms cubic-bezier(.22,.85,.25,1.08), scale 220ms cubic-bezier(.2,.8,.25,1.12);
+    }
+    :root:not([data-motion=off]) .mobile-nav[data-tracking]::before { scale: 1.045 1.18; }
+    :root:not([data-motion=off]) .mobile-nav[data-tracking=drag]::before { transition-property: scale; }
   }
 }
