@@ -384,6 +384,7 @@ export default function App() {
       !state.scores[movie.id] && allowedSuggestion(movie, state.taste) && !excludesCountry(movie.country, excludedCountries))
     .map(movie => [movie.id, movie])).values()].slice(0, 8)
   const hero = heroMovies[heroIndex % Math.max(1, heroMovies.length)]
+  const ambientCover = detail?.cover || heroMovies[0]?.cover
   const heroIds = new Set(heroMovies.map(movie => movie.id))
   const shelfMovies = recommended.filter(movie => !heroIds.has(movie.id)).slice(0, 12)
   const communityMovies = community.titles.map(({ movie }) => movie).filter(movie =>
@@ -508,7 +509,9 @@ export default function App() {
   return <div className={`app kadr-topnav${companion?.finished ? ' post-playback' : ''}${state.immersive && (!overlay || companion?.finished) && !unsafeMenu ? ' player-immersive' : ''}`} data-theme={state.theme} data-navigation-instant={navigationInstant}>
     <StartupIntro ready={startupReady} onDone={completeStartup} />
     <div className="app-backdrop" inert={!startupDone}>
-    <div className="reference-backdrop" aria-hidden="true"/>
+    <div className="reference-backdrop nova-ambient" aria-hidden="true">
+      {ambientCover && <img key={ambientCover} src={ambientCover} alt="" decoding="async" onError={event=>{event.currentTarget.hidden=true}}/>}
+    </div>
     <div className="window-bar global-caption" aria-hidden="true"/>
     <AppNavigation support={() => setSupportOpen(true)} state={state} group={panel||remote?null:group} pageKey={`${panel||''}:${detail?.id||''}:${section}:${remote?.id||''}`} instant={navigationInstant} navigate={goGroup} search={openSearch} settings={openSettings} updateTitle={updateTitle ?? undefined} updateVersion={availableUpdate?.version} openUpdates={openUpdates} taste={openTaste} editProfile={openProfile} history={()=>go('history')} theme={origin=>toggleTheme(origin, !remote || pageActive)} details={showDetails} readNotices={id=>perform(()=>api!.readReleases(id))} dismissNotices={ids=>perform(()=>api!.dismissReleaseNotices(ids))} activateTab={activateTab}/>
     {parkedPlayer && !overlay && <div className="player-preview">

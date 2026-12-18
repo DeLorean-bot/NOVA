@@ -27,6 +27,7 @@ import { orderSources, preferredTrack, remember, type PlaybackChoice } from '../
 import { collapsEpisodeUrl, episodeCoordinates } from '../../electron/library-sync.cjs'
 import './mobile.css'
 import './player.css'
+import '../../src/liquid-material.css'
 
 applyMobileAccount(readMobileAccount())
 const label = (ru: string, en: string) => getLanguage() === 'en' ? en : ru
@@ -571,7 +572,8 @@ function App() {
   const homeGenres = useMemo(() => [...new Set(catalogMovies.flatMap(item => item.genres))]
     .sort((a,b) => genreLabel(a).localeCompare(genreLabel(b), getLanguage())), [catalogMovies, english])
   const homeMovies = homeGenre === ALL_GENRES ? catalogMovies : catalogMovies.filter(item => item.genres.includes(homeGenre))
-  const hero = homeGenre === ALL_GENRES ? catalogMovies.find(item => item.cover) : undefined
+  const homeArtwork = catalogMovies.find(item => item.cover)
+  const hero = homeGenre === ALL_GENRES ? homeArtwork : undefined
   const searchSuggestions = useMemo(() => quickAccess(
     [library.recent, library.saved, films.movies, series.movies], viewing.excluded,
   ), [library.recent, library.saved, films.movies, series.movies, viewing.excluded])
@@ -620,6 +622,10 @@ function App() {
     setPosition(next)
   }
   return <div className="mobile-shell">
+    <div className="nova-ambient" aria-hidden="true">
+      {(movie?.cover || homeArtwork?.cover) && <img key={movie?.cover || homeArtwork?.cover} src={movie?.cover || homeArtwork?.cover} alt="" decoding="async"
+        onError={event=>{event.currentTarget.hidden=true}}/>}
+    </div>
     {!started && <StartupIntro mobile playCue={playStartupCue} ready={!!feed.movies.length || !!feed.error || !feed.loading} onDone={finishStartup}/>}
     <div className="mobile-chrome" data-home={home}>
     <header className="mobile-bar" data-home={position.page === 'home' && !movie} data-search={position.page === 'search' && !movie}>
