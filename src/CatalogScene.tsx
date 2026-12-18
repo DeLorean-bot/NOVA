@@ -4,7 +4,7 @@ import { useSectionTransition } from './useSectionTransition'
 export type CatalogPosition = { top: number; movie?: string; control?: string }
 type Props = {
   sectionKey: string; instant?: boolean; viewKey: string; positions: Map<string, CatalogPosition>
-  children: ReactNode; pageCursor?: string; anchorVersion?: number; loadNext: () => void; navigation?: ReactNode; title?: string; subtitle?: string
+  children: ReactNode; pageCursor?: string; anchorVersion?: number; loadNext: () => void; navigation?: ReactNode; homeLibrary?: ReactNode; title?: string; subtitle?: string
 }
 
 type ResultsProps = {
@@ -23,7 +23,7 @@ class CatalogResults extends Component<ResultsProps> {
     if (!root?.scrollTop || previous.viewKey !== viewKey || version === undefined || version === previous.version) return null
     const rect = root.getBoundingClientRect()
     const top = rect.top + parseFloat(getComputedStyle(root).scrollPaddingTop || '0')
-    const cards = root.querySelectorAll<HTMLElement>('.catalog-results > .movie-grid > [data-movie-id]')
+    const cards = root.querySelectorAll<HTMLElement>('.catalog-results > .movie-grid > [data-movie-id], .home-feed > .movie-grid > [data-movie-id]')
     let first = 0, last = cards.length
     while (first < last) {
       const middle = first + Math.floor((last - first) / 2)
@@ -39,7 +39,8 @@ class CatalogResults extends Component<ResultsProps> {
   componentDidUpdate(_: ResultsProps, _state: unknown, anchor: ScrollAnchor | null) {
     if (!anchor) return
     const root = this.props.viewport.current
-    const card = root?.querySelector<HTMLElement>(`.catalog-results > .movie-grid [data-movie-id="${CSS.escape(anchor.id)}"]`)
+    const id = CSS.escape(anchor.id)
+    const card = root?.querySelector<HTMLElement>(`.catalog-results > .movie-grid [data-movie-id="${id}"], .home-feed > .movie-grid [data-movie-id="${id}"]`)
     if (root && card) root.scrollTop += card.getBoundingClientRect().top - anchor.offset
   }
 
@@ -48,7 +49,7 @@ class CatalogResults extends Component<ResultsProps> {
   }
 }
 
-export default function CatalogScene({ sectionKey, instant = false, viewKey, positions, pageCursor, anchorVersion, loadNext, children, navigation, title, subtitle }: Props) {
+export default function CatalogScene({ sectionKey, instant = false, viewKey, positions, pageCursor, anchorVersion, loadNext, children, navigation, homeLibrary, title, subtitle }: Props) {
   const viewport = useRef<HTMLDivElement>(null), results = useRef<HTMLDivElement>(null)
   const position = useRef<CatalogPosition>({ top: 0 })
   const pending = useRef<CatalogPosition | null>(null)
@@ -157,7 +158,10 @@ export default function CatalogScene({ sectionKey, instant = false, viewKey, pos
       }}>
       {title && <div className="page-heading"><h1>{title}</h1>{subtitle && <p className="catalog-subtitle">{subtitle}</p>}</div>}
       {navigation && <div className="catalog-tools-bar"><div className="catalog-local-navigation">{navigation}</div></div>}
-      <CatalogResults viewKey={viewKey} version={anchorVersion} viewport={viewport} results={results}>{children}<div ref={pageEnd} className="catalog-page-end" aria-hidden="true"/></CatalogResults>
+      <CatalogResults viewKey={viewKey} version={anchorVersion} viewport={viewport} results={results}>
+        {homeLibrary ? <div className="home-layout">{homeLibrary}<div className="home-feed">{children}</div></div> : children}
+        <div ref={pageEnd} className="catalog-page-end" aria-hidden="true"/>
+      </CatalogResults>
     </div>
     <div ref={bottomEdge} className="catalog-scroll-edge" data-at-end aria-hidden="true"/>
   </div>

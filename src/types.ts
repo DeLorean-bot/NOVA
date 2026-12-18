@@ -73,6 +73,7 @@ export type API = {
   lanSyncInvite(host: string): Promise<{ code: string; qr: string }>;
   lanSyncDisconnect(): Promise<void>;
   lanSyncCopy(text: string): Promise<void>;
+  updateNotes(version: string): Promise<string | null>;
   updateStatus(): Promise<UpdateStatus>;
   checkUpdate(background?: boolean): Promise<void>;
   applyUpdate(): Promise<void>;

@@ -55,9 +55,13 @@ function readHidden(): string[] {
   return []
 }
 
+export function resumableMovies(history: Movie[], hidden = readHidden()) {
+  return history.filter(movie => !hidden.includes(stamp(movie)) && resumeCaption(movie))
+}
+
 export function ResumeShelf({ history, watch, busy }: { history: Movie[]; watch: (movie: Movie) => void; busy?: number | null }) {
   const [hidden, setHidden] = useState(readHidden)
-  const entries = history.filter(m => !hidden.includes(stamp(m)) && resumeCaption(m))
+  const entries = resumableMovies(history, hidden)
   if (!entries.length) return null
   const heading = t('Продолжить просмотр')
   const hide = (movie: Movie) => {

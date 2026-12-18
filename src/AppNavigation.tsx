@@ -19,12 +19,12 @@ import type { NativeMenuItem } from './types'
 
 const sectionIcon = { home: House, catalog: LayoutGrid, releases: CalendarDays, library: Library }
 
-export function AppNavigation({ state, group, instant, navigate, search, settings, support, updateTitle, openUpdates, taste, theme, details, readNotices, editProfile, history, dismissNotices, pageKey, activateTab }: {
+export function AppNavigation({ state, group, instant, navigate, search, settings, support, updateTitle, updateVersion, openUpdates, taste, theme, details, readNotices, editProfile, history, dismissNotices, pageKey, activateTab }: {
   support: () => void
   activateTab: (id:string)=>void; pageKey: string; dismissNotices: (ids: number[]) => void; state: AppState; group: NavigationGroup | null; instant: boolean
   navigate: (group: NavigationGroup, instant: boolean) => void
   search: () => void; settings: () => void; taste: () => void; theme: (origin: ThemeOrigin) => void; editProfile: () => void; history: () => void
-  updateTitle?: string; openUpdates: () => void
+  updateTitle?: string; updateVersion?: string; openUpdates: () => void
   details: (movie: Movie) => void; readNotices: (id: number) => void
 }) {
   const header = useRef<HTMLElement>(null)
@@ -41,13 +41,17 @@ export function AppNavigation({ state, group, instant, navigate, search, setting
   const notifications = useMemo(() => state.releases
     .filter(item => (item.available === true || item.unread) && !item.noticeDismissed)
     .sort((a, b) => noticeTimestamp(b) - noticeTimestamp(a)), [state.releases])
-  const hasUnread = notifications.some(item => item.unread)
+  const [readUpdate, setReadUpdate] = useState<string>()
+  const unreadUpdate = Boolean(updateVersion && updateVersion !== readUpdate)
+  const hasUnread = unreadUpdate || notifications.some(item => item.unread)
   const finish = (restore = false) => {
     const button = open === 'profile' ? profile.current : notices.current
     setOpen(null)
     if (restore) button?.focus({preventScroll:true})
   }
   const action = (fn: () => void) => { setOpen(null); fn() }
+  const openUpdateNotice = () => action(() => { setReadUpdate(updateVersion); openUpdates() })
+  const clearLabel = updateTitle ? t("Очистить премьеры") : t("Очистить все")
   const openNotice = (movie: Movie) => action(() => { readNotices(movie.id); details(movie) })
   const ratingsCount = useMemo(() => new Set([
     ...Object.values(state.scores).map(score => score.movie.id),
@@ -62,17 +66,19 @@ export function AppNavigation({ state, group, instant, navigate, search, setting
       { value: 'settings', label: t("Настройки"), icon: 'Settings' },
       { value: 'support', label: t("Поддержать автора"), icon: 'ThumbUp' },
     ]
-    : notifications.map(movie => ({
+    : [...(updateTitle ? [{ value: 'update', label: updateTitle, icon: 'RotateCw' as const,
+      secondary: t('Что нового'), unread: unreadUpdate }] : []), ...notifications.map<NativeMenuItem>(movie => ({
       value: `notice:${movie.id}`, label: movie.title, icon: movie.type === 'series' ? 'Tv' : 'Film', secondary: t("Можно смотреть"),
       time: notificationTime(movie.availableAt || movie.addedAt), unread: movie.unread,
       auxiliary: { value: `remove:${movie.id}`, label: t("Убрать уведомление о «{0}»", movie.title) },
-    }))
+    }))]
   const nativeAction = (value: string) => {
     if (value === 'profile') action(editProfile)
     else if (value === 'history') action(history)
     else if (value === 'taste') action(taste)
     else if (value === 'settings') action(settings)
     else if (value === 'support') action(support)
+    else if (value === 'update') openUpdateNotice()
     else if (value === 'clear') dismissNotices(notifications.map(movie => movie.id))
     else {
       const movie = notifications.find(item => value === `notice:${item.id}` || value === `remove:${item.id}`)
@@ -81,12 +87,12 @@ export function AppNavigation({ state, group, instant, navigate, search, setting
     }
   }
   const native = useNativeMenu({
-    open: Boolean(open), id, label: menu === 'profile' ? t('Моя NOVA') : t("Уведомления о премьерах"),
+    open: Boolean(open), id, label: menu === 'profile' ? t('Моя NOVA') : t("Уведомления"),
     role: 'menu', items: nativeItems, anchor: open === 'notices' ? notices : profile,
     width: menu === 'notices' ? 356 : 268, maxHeight: 480, align: 'end', focus: focusMenu.current,
     variant: menu === 'notices' ? 'notices' : undefined, title: menu === 'notices' ? t("Уведомления") : undefined,
     empty: t("Уведомлений пока нет"),
-    headerAction: menu === 'notices' && notifications.length ? { value: 'clear', label: t("Очистить все") } : undefined,
+    headerAction: menu === 'notices' && notifications.length ? { value: 'clear', label: clearLabel } : undefined,
     close: finish, action: nativeAction,
   })
   const close = (restore=false)=>{if(native.enabled)void window.kadr?.closeMenu?.(id);finish(restore)}
@@ -146,13 +152,12 @@ export function AppNavigation({ state, group, instant, navigate, search, setting
     <div className="header-actions">
       {otherTabs.length>0&&<Select label={t("Открытые плееры")} className="header-players" value="" onChange={value=>{if(value)activateTab(value)}} options={[{value:'',label:t("Открытые плееры")},...otherTabs.map(tab=>({value:tab.id,label:tab.title}))]}/>}
       <button className="header-search global-search-launch nav-round" aria-label={t("Открыть поиск")} aria-description={t("Поиск · Ctrl L")} onClick={search}><Search size={18} className="header-search-icon"/><span>{t("Поиск")}</span><kbd aria-hidden="true">Ctrl L</kbd></button>
-      {updateTitle && <button className="nav-round" aria-label={updateTitle} onClick={openUpdates}><ArrowDown size={18} className="header-update-icon"/><span className="header-notice-dot" aria-hidden="true"/></button>}
-      <button className="nav-round" ref={notices} aria-label={t("Уведомления о премьерах")}  aria-haspopup="menu" aria-expanded={open === 'notices'} aria-controls={open==='notices'&&!native.enabled?id:undefined} onClick={event => toggle('notices',event.detail===0)} onKeyDown={event=>menuKeys('notices',event)}><Bell size={18} className="header-bell-icon"/>{hasUnread && <span className="header-notice-dot" />}</button>
+      <button className="nav-round" ref={notices} aria-label={t("Уведомления")}  aria-haspopup="menu" aria-expanded={open === 'notices'} aria-controls={open==='notices'&&!native.enabled?id:undefined} onClick={event => toggle('notices',event.detail===0)} onKeyDown={event=>menuKeys('notices',event)}><Bell size={18} className="header-bell-icon"/>{hasUnread && <span className="header-notice-dot" />}</button>
       <button className="nav-round header-theme" aria-label={state.theme === 'dark' ? t("Светлая тема") : t("Тёмная тема")}  onClick={event => { const r = event.currentTarget.getBoundingClientRect(); theme({x:r.x+r.width/2,y:r.y+r.height/2}) }}><span className="theme-symbol"><span data-active={state.theme === 'dark'}><Sun size={19}/></span><span data-active={state.theme === 'light'}><Moon size={19}/></span></span></button>
       <button className="header-profile nav-pill" ref={profile} aria-haspopup="menu" aria-expanded={open === 'profile'} aria-label={t(state.profile.name)} aria-controls={open==='profile'&&!native.enabled?id:undefined} onClick={event => toggle('profile',event.detail===0)} onKeyDown={event=>menuKeys('profile',event)}><ProfileAvatar profile={state.profile}/><span className="profile-label">{t(state.profile.name)}</span><ChevronDown size={12} className="header-profile-chevron"/></button>
     </div>
     </div>
-    {!native.enabled&&createPortal(<div className={`header-menu ${menu === 'notices' ? 'header-notices' : ''}`} id={id} ref={popup} popover="manual" role="menu" aria-label={menu === 'profile' ? t('Моя NOVA') : t("Уведомления о премьерах")} onKeyDown={e => {
+    {!native.enabled&&createPortal(<div className={`header-menu ${menu === 'notices' ? 'header-notices' : ''}`} id={id} ref={popup} popover="manual" role="menu" aria-label={menu === 'profile' ? t('Моя NOVA') : t("Уведомления")} onKeyDown={e => {
       const buttons = [...(popup.current?.querySelectorAll<HTMLButtonElement>('button:not(:disabled)') || [])], index = buttons.indexOf(document.activeElement as HTMLButtonElement)
       if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(true) }
       if (e.key === 'Tab') { (open === 'profile' ? profile.current : notices.current)?.focus(); close() }
@@ -176,9 +181,16 @@ export function AppNavigation({ state, group, instant, navigate, search, setting
       </> : <>
         <div className="header-menu-title">
           <strong>{t("Уведомления")}</strong>
-          {notifications.length > 0 && <button className="notice-clear" role="menuitem" onClick={() => { notices.current?.focus({preventScroll:true}); dismissNotices(notifications.map(movie => movie.id)) }}>{t("Очистить все")}</button>}
+          {notifications.length > 0 && <button className="notice-clear" role="menuitem" onClick={() => { notices.current?.focus({preventScroll:true}); dismissNotices(notifications.map(movie => movie.id)) }}>{clearLabel}</button>}
         </div>
-        {notifications.length ? <div className="notice-list">
+        {updateTitle || notifications.length ? <div className="notice-list">
+          {updateTitle && <div className="notice-menu-row">
+            <button className="notice-menu-item" role="menuitem" onClick={openUpdateNotice}>
+              <span className="notice-art"><ArrowDown size={18} aria-hidden="true"/></span>
+              <span><strong>{updateTitle}</strong><small>{t('Что нового')}</small></span>
+              {unreadUpdate && <i className="notice-unread" aria-hidden="true"/>}
+            </button>
+          </div>}
           {notifications.map((movie, index) => <div className="notice-menu-row" key={movie.id}>
             <button className="notice-menu-item" role="menuitem" onClick={() => openNotice(movie)}>
               <span className="notice-art"><MoviePoster movie={movie} decorative/></span>

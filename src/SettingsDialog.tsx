@@ -73,6 +73,16 @@ export default function SettingsDialog({ state, changeMotion, changeBackground, 
 function UpdatePanel({ update, heading }: { update: UpdateStatus; heading: RefObject<HTMLHeadingElement | null> }) {
   const [actionFailed, setActionFailed] = useState(false)
   const status = update.phase
+  const notesVersion = 'version' in update ? update.version : version
+  const [notes, setNotes] = useState<{version: string; text: string | null}>()
+  useEffect(() => {
+    let active = true
+    window.kadr?.updateNotes(notesVersion).then(text => {
+      if (active) setNotes({version:notesVersion,text})
+    }).catch(() => { if (active) setNotes({version:notesVersion,text:null}) })
+    return () => { active = false }
+  }, [notesVersion])
+  const noteText = notes?.version === notesVersion ? notes.text : null
   const label = status === 'checking' ? t('Проверяем обновления…')
     : status === 'downloading' ? t('Загружаем NOVA {0}', update.version)
     : status === 'ready' ? t('NOVA {0} готова к установке', update.version)
@@ -102,6 +112,13 @@ function UpdatePanel({ update, heading }: { update: UpdateStatus; heading: RefOb
         } catch { setActionFailed(true) }
       }}>{action}</button>}
     </div>
+    <section className="settings-release-notes" aria-labelledby="release-notes-title">
+      <h3 id="release-notes-title">{t('Что нового')} · {notesVersion}</h3>
+      {noteText && <div className="settings-release-text">{noteText.replace(/^#+\s+.*(?:\r?\n|$)/, '').trim()}</div>}
+      <button type="button" className="quiet-button" onClick={()=>void window.kadr?.navigate('external-url',
+        'https://github.com/DeLorean-bot/NOVA/releases/tag/v' + encodeURIComponent(notesVersion)
+      )}>{t('Открыть релиз')}</button>
+    </section>
     {actionFailed && <p role="alert">{t('Не удалось выполнить действие')}</p>}
   </section>
 }

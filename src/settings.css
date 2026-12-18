@@ -58,3 +58,6 @@
 @keyframes settings-refresh { to { rotate: 1turn; } }
 :root[data-motion='off'] .settings-sections button::before { transition: none; }
 @media (prefers-reduced-motion: reduce) { .settings-sections button::before { transition: none; } }
+.settings-release-notes { margin-top: 20px; border-top: 1px solid var(--edge); padding-top: 14px; }
+.settings-release-notes h3 { margin: 0 0 10px; }
+.settings-release-text { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--muted); line-height: 1.65; margin-bottom: 12px; }

@@ -1,4 +1,5 @@
 import { appendCatalogPage } from './appendCatalogPage'
+import { HomeGenres, HomeLibrary, ALL_GENRES } from './HomeBrowse'
 import { ResumeShelf } from './ResumeShelf'
 import { quickAccess } from './quickAccess'
 import { useViewingHistory, ViewingHistory } from './ViewingHistory'
@@ -395,10 +396,10 @@ export default function App() {
     return()=>{clearTimeout(timer);document.removeEventListener('visibilitychange',mark);window.removeEventListener('focus',mark)}
   },[startupDone,exposure,remote?.id,section,query,overlay,picks.loading,picks.movies.length])
   useEffect(() => {
-    if (!startupDone || !state.motion || heroPaused || searchOpen || detail || remote || section !== 'home' || query || heroMovies.length < 2 || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    if (genre !== ALL_GENRES || !startupDone || !state.motion || heroPaused || searchOpen || detail || remote || section !== 'home' || query || heroMovies.length < 2 || matchMedia('(prefers-reduced-motion: reduce)').matches) return
     const timer = setInterval(() => { if (!document.hidden) setHeroIndex(i => i + 1) }, 10000)
     return () => clearInterval(timer)
-  }, [startupDone, state.motion, heroPaused, searchOpen, detail, remote?.id, section, query, heroMovies.length])
+  }, [startupDone, state.motion, heroPaused, searchOpen, detail, remote?.id, section, query, genre, heroMovies.length])
   const popularSection = section === 'home' || section === 'trending'
   const isCatalog = ['home', 'trending', 'new', 'films', 'series'].includes(section) || Boolean(query.trim())
   const searchingCatalog = section === 'search' && Boolean(query.trim())
@@ -439,7 +440,8 @@ export default function App() {
         if (feed.error && feed.nextPage) void loadBrowse(feed.type, feed.nextPage, browseOptions)
       }
     })
-  const showHero = section === 'home' && !query.trim()
+  const homeBrowse = section === 'home' && !query.trim()
+  const showHero = homeBrowse && genre === ALL_GENRES
   const startupReady = !api || (profileReady && picks.ready && Boolean(pages.films || errors.films) && Boolean(pages.series || errors.series))
   if (showHero) {
     const displayed = new Set([...heroIds, ...shelfMovies.map(movie => movie.id), ...communityMovies.map(movie => movie.id)])
@@ -505,7 +507,7 @@ export default function App() {
     <div className="app-backdrop" inert={!startupDone}>
     <div className="reference-backdrop" aria-hidden="true"/>
     <div className="window-bar global-caption" aria-hidden="true"/>
-    <AppNavigation support={() => setSupportOpen(true)} state={state} group={panel||remote?null:group} pageKey={`${panel||''}:${detail?.id||''}:${section}:${remote?.id||''}`} instant={navigationInstant} navigate={goGroup} search={openSearch} settings={openSettings} updateTitle={updateTitle ?? undefined} openUpdates={openUpdates} taste={openTaste} editProfile={openProfile} history={()=>go('history')} theme={origin=>toggleTheme(origin, !remote || pageActive)} details={showDetails} readNotices={id=>perform(()=>api!.readReleases(id))} dismissNotices={ids=>perform(()=>api!.dismissReleaseNotices(ids))} activateTab={activateTab}/>
+    <AppNavigation support={() => setSupportOpen(true)} state={state} group={panel||remote?null:group} pageKey={`${panel||''}:${detail?.id||''}:${section}:${remote?.id||''}`} instant={navigationInstant} navigate={goGroup} search={openSearch} settings={openSettings} updateTitle={updateTitle ?? undefined} updateVersion={availableUpdate?.version} openUpdates={openUpdates} taste={openTaste} editProfile={openProfile} history={()=>go('history')} theme={origin=>toggleTheme(origin, !remote || pageActive)} details={showDetails} readNotices={id=>perform(()=>api!.readReleases(id))} dismissNotices={ids=>perform(()=>api!.dismissReleaseNotices(ids))} activateTab={activateTab}/>
     {parkedPlayer && !overlay && <div className="player-preview">
       <button type="button" className="player-preview-resume"
         aria-label={t('Вернуться к просмотру «{0}»', parkedPlayer.title)} onClick={() => activateTab(parkedPlayer.id)}>
@@ -528,7 +530,10 @@ export default function App() {
         {remote.kind === 'site' ? <BrowserToolbar tab={remote} onNavigate={(action, address) => perform(() => api!.navigate(action, address))} onWatch={() => remote.detected && showDetails(findMovie(remote.detected.id, remote.detected.type, remote.title))} watching={watching !== null} /> : <PlaybackToolbar tab={remote} onDetails={() => remote.movie ? showDetails(remote.movie) : perform(() => api!.home())} onRelated={() => remote.movie && openCompanion(remote.movie)} onProvider={(provider, voice) => perform(() => api!.provider(provider, voice))} onNavigate={action => perform(() => api!.navigate(action))} onClose={state.tabs.length === 1 ? () => perform(() => api!.closeTab(remote.id)) : undefined}/>}
         {remote.error && <div className="remote-error" role="status"><Info size={16} /><span>{t(remote.error)}</span><button onClick={() => perform(() => api!.navigate('reload'))}>{t("Повторить")}</button></div>}
         <div className="remote-slot" ref={remoteSlot}>{remoteStill && <img className="remote-still" src={remoteStill} alt="" />}</div>
-      </div> : <Suspense fallback={<div className="catalog-loading" role="status">{t("Загружаем каталог…")}</div>}><CatalogScene title={section === 'home' ? undefined : section === 'search' ? t("Результаты поиска") : newReleases ? t("Новинки") : group === 'catalog' ? t("Каталог") : group === 'library' ? t("Медиатека") : t("Скоро в NOVA")} anchorVersion={isCatalog ? visible.length : undefined} pageCursor={startupDone && !overlay && !unsafeMenu ? nextCatalogPage : undefined} loadNext={loadMore} subtitle={section === 'history' ? t("Фильмы и сериалы, для которых вы открывали плеер") : undefined} sectionKey={section === 'releases' ? section + releaseTab : section} instant={navigationInstant} viewKey={catalogViewKey + (section === 'releases' ? releaseTab : '')} positions={catalogPositions.current} navigation={localNavigation}>
+      </div> : <Suspense fallback={<div className="catalog-loading" role="status">{t("Загружаем каталог…")}</div>}><CatalogScene title={section === 'home' ? undefined : section === 'search' ? t("Результаты поиска") : newReleases ? t("Новинки") : group === 'catalog' ? t("Каталог") : group === 'library' ? t("Медиатека") : t("Скоро в NOVA")} anchorVersion={isCatalog ? visible.length : undefined} pageCursor={startupDone && !overlay && !unsafeMenu ? nextCatalogPage : undefined} loadNext={loadMore} subtitle={section === 'history' ? t("Фильмы и сериалы, для которых вы открывали плеер") : undefined} sectionKey={section === 'releases' ? section + releaseTab : section} instant={navigationInstant} viewKey={catalogViewKey + (section === 'releases' ? releaseTab : '')} positions={catalogPositions.current} navigation={localNavigation}
+        homeLibrary={homeBrowse ? <HomeLibrary favorites={state.favorites} history={state.history} details={showDetails}
+          watch={requestWatch} busy={watching} collection={()=>go('favorites')} recent={()=>go('history')}/> : undefined}>
+        {homeBrowse && <HomeGenres genres={genres} selected={genre} select={setGenre}/>}
         {section === 'releases' && !query.trim() ? <UpcomingPage selectedTab={releaseTab} onTabChange={setReleaseTab} hideNavigation taste={state.taste} history={state.history} favorites={state.favorites} items={state.releases} follow={m => api!.followRelease(m)} remove={id => api!.unfollowRelease(id)} check={() => api!.checkReleases()} detail={showDetails} /> : <>
         {section === 'favorites' && !query.trim() && <ResumeShelf history={state.history} watch={requestWatch} busy={watching}/>}
         {showHero && <>
@@ -588,7 +593,7 @@ export default function App() {
             {isCatalog && <CatalogLayoutToggle value={catalogLayout} change={value => { setCatalogLayout(value); localStorage.setItem('nova.catalog-layout', value) }}/>}
           </div>
         </div>}
-        {showHero && visible.length > 0 && <div className="catalog-heading"><h2>{t('В тренде')}</h2></div>}
+        {homeBrowse && visible.length > 0 && <div className="catalog-heading"><h2>{genre === ALL_GENRES ? t('В тренде') : genreLabel(genre)}</h2></div>}
         <MovieGrid eager={showHero && !startupDone} layout={section !== 'home' && isCatalog ? catalogLayout : 'grid'} showType={filter === 'all' && (Boolean(query.trim()) || !['films', 'series'].includes(section))} movies={visible} favorites={favoriteIds} favorite={toggleFavorite} detail={showDetails} />
         {!visible.length && !catalogLoading && !nextCatalogPage && !catalogError && <div className="empty-state">{section === 'favorites' ? <Bookmark size={32} /> : section === 'history' ? <Clock3 size={32} /> : <Search size={32} />}<h3>{query.trim() ? t("Ничего не найдено") : section === 'favorites' ? t("В коллекции пока пусто") : section === 'history' ? t("История пустая") : t("В этой подборке ничего нет")}</h3><p>{query.trim() ? t("Попробуйте другое название или откройте поиск Кинопоиска") : section === 'favorites' ? t("Нажмите на закладку у любого фильма.") : t("Выберите фильм в каталоге и откройте плеер.")}</p>{query.trim() && <button className="primary-button button-sm" onClick={searchKP}>{t("Искать на Кинопоиске")}<ArrowRight size={16} /></button>}</div>}
         {isCatalog && catalogError && <div className="catalog-error" role="alert">{catalogError}<button onClick={() => loadMore(true)}>{t("Повторить")}</button></div>}

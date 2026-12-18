@@ -5,7 +5,7 @@ const { normalViewBounds, shouldShowEmbeddedView, isPlayerDoubleClick } = requir
 const { app, BrowserWindow, WebContentsView, ipcMain, session, shell, Menu, webFrameMain, globalShortcut, Notification, screen, nativeImage, nativeTheme, net, safeStorage, clipboard } = require('electron');
 const englishMessages = require('./locales/en.json');
 const { resolveLanguage } = require('./language.cjs');
-const { checkForUpdate } = require('./releases-update.cjs');
+const { checkForUpdate, readReleaseNotes } = require('./releases-update.cjs');
 const { createAppUpdates } = require('./app-updates.cjs');
 const { createCommunity, discoverCommunity } = require('./community.cjs');
 const { createGistCommunity, activationPage } = require('./gist-community.cjs');
@@ -898,6 +898,10 @@ function registerHandlers() {
   });
   handle('upcoming', upcoming);
   handle('state', () => snapshot());
+  handle('update-notes', async version => {
+    if (version !== app.getVersion() && version !== appUpdates?.state.version) return null;
+    return readReleaseNotes(chromiumFetch, version).catch(() => null);
+  });
   handle('update-status', () => appUpdates?.state ?? { phase: 'idle' });
   handle('check-update', background => {
     if (background === true) void appUpdates?.reconnect();
@@ -1469,7 +1473,7 @@ async function createWindow() {
 function announceUpdate(status) {
   desktopUpdateNotice?.close();
   desktopUpdateNotice = undefined;
-  if (!win || win.isDestroyed() || (win.isFocused() && !immersive()) || !Notification.isSupported()) return;
+  if (!win || win.isDestroyed() || !Notification.isSupported()) return;
   const ready = status.phase === 'ready';
   desktopUpdateNotice = new Notification({
     title: uiText(ready ? 'NOVA {0} готова к установке' : 'Доступна версия {0}', status.version),
@@ -1481,7 +1485,9 @@ function announceUpdate(status) {
   desktopUpdateNotice.on('click', () => {
     if (!win || win.isDestroyed()) return;
     if (win.isMinimized()) win.restore();
+    if (immersive()) exitFullscreen();
     win.show();
+    win.focus();
     win.webContents.send('kadr:show-updates');
   });
   desktopUpdateNotice.show();

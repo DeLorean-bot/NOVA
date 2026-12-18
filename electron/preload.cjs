@@ -25,6 +25,7 @@ contextBridge.exposeInMainWorld('kadr', {
   lanSyncInvite: host => invoke('lan-sync-invite', host),
   lanSyncDisconnect: () => invoke('lan-sync-disconnect'),
   lanSyncCopy: text => invoke('lan-sync-copy', text),
+  updateNotes: version => invoke('update-notes', version),
   updateStatus: () => invoke('update-status'),
   checkUpdate: background => invoke('check-update', background),
   applyUpdate: () => invoke('apply-update'),

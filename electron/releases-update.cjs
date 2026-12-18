@@ -17,4 +17,16 @@ async function checkForUpdate(fetch, installed) {
   return { version: published, url: `${PROJECT}/releases/tag/v${published}` };
 }
 
-module.exports = { checkForUpdate };
+async function readReleaseNotes(fetch, version) {
+  if (typeof version !== 'string' || !/^\d{1,5}\.\d{1,5}\.\d{1,5}$/.test(version)) return null;
+  const response = await fetch('https://api.github.com/repos/DeLorean-bot/NOVA/releases/tags/v' + version, {
+    signal: AbortSignal.timeout(6000),
+    headers: { Accept: 'application/vnd.github+json' },
+  });
+  if (!response.ok) return null;
+  const release = await response.json();
+  if (release.tag_name !== 'v' + version || release.draft || release.prerelease || typeof release.body !== 'string') return null;
+  return release.body.trim().slice(0, 10000) || null;
+}
+
+module.exports = { checkForUpdate, readReleaseNotes };

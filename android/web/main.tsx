@@ -1,6 +1,7 @@
 import { appendCatalogPage } from '../../src/appendCatalogPage'
 import { StartupIntro } from '../../src/StartupIntro'
 import { TabBar } from './TabBar'
+import { HomeGenres, HomeLibrary, ALL_GENRES } from '../../src/HomeBrowse'
 import { DetailProgress, ResumeLine, ResumeShelf, resumeCaption } from '../../src/ResumeShelf'
 import { useSectionTransition } from '../../src/useSectionTransition'
 import { quickAccess } from '../../src/quickAccess'
@@ -11,7 +12,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import '@fontsource-variable/geologica'
 import { MoviePoster } from '../../src/MoviePoster'
-import { getLanguage, useLanguage } from '../../src/i18n'
+import { genreLabel, getLanguage, useLanguage } from '../../src/i18n'
 import type { Movie, SearchPhase } from '../../src/types'
 import { SearchProgress } from '../../src/SearchProgress'
 import { mergeSearchResults } from '../../src/search'
@@ -518,7 +519,11 @@ function App() {
   ) : [], [activeQuery, films.movies, series.movies, library, search.movies])
   const viewing = useViewingHistory(library.recent)
   const catalogMovies = useMemo(() => feed.movies.filter(item => !viewing.excluded.has(item.id)), [feed.movies, viewing.excluded])
-  const hero = catalogMovies.find(item => item.cover)
+  const [homeGenre, setHomeGenre] = useState(ALL_GENRES)
+  const homeGenres = useMemo(() => [...new Set(catalogMovies.flatMap(item => item.genres))]
+    .sort((a,b) => genreLabel(a).localeCompare(genreLabel(b), getLanguage())), [catalogMovies, english])
+  const homeMovies = homeGenre === ALL_GENRES ? catalogMovies : catalogMovies.filter(item => item.genres.includes(homeGenre))
+  const hero = homeGenre === ALL_GENRES ? catalogMovies.find(item => item.cover) : undefined
   const searchSuggestions = useMemo(() => quickAccess(
     [library.recent, library.saved, films.movies, series.movies], viewing.excluded,
   ), [library.recent, library.saved, films.movies, series.movies, viewing.excluded])
@@ -657,7 +662,12 @@ function App() {
           {search.status === 'error' && <><p role="alert">{network()}</p><button className="pill" onClick={search.retry}>{label('Повторить', 'Retry')}</button></>}
           {search.loadMore && search.status === 'done' && <button className="pill" onClick={search.loadMore}>{label('Ещё результаты', 'More results')}</button>}
         </>}
-      </> : <>
+      </> : <div className="home-layout">
+        <HomeLibrary favorites={library.saved} history={library.recent} details={open}
+          watch={item=>navigate({page:'home',movie:item,playing:true})}
+          collection={()=>navigate({page:'library'})} recent={()=>navigate({page:'history'})}/>
+        <div className="home-feed">
+        <HomeGenres genres={homeGenres} selected={homeGenre} select={setHomeGenre}/>
         {hero && <div className="hero-feature">
           <button className="mobile-hero" onClick={() => open(hero)}>
             <img src={hero.cover} alt="" decoding="async"/>
@@ -669,13 +679,14 @@ function App() {
           </button>
           <SaveMovie saved={library.saved.some(entry => entry.id === hero.id)} toggle={() => toggleSaved(hero)}/>
         </div>}
-        <h1>{label('В тренде', 'Trending')}</h1>
-        <Cards movies={catalogMovies} open={open}/>
+        <h1>{homeGenre === ALL_GENRES ? label('В тренде', 'Trending') : genreLabel(homeGenre)}</h1>
+        <Cards movies={homeMovies} open={open}/>
         {feed.loading && <p role="status">{label('Загружаем каталог…', 'Loading catalog…')}</p>}
         {feed.error && <p role="alert">{network()}</p>}
         {feed.error && !feed.loading && <button className="pill" onClick={feed.load}>{label('Повторить', 'Retry')}</button>}
         <div ref={nextPage} aria-hidden="true"/>
-      </>}
+        </div>
+      </div>}
     </main>
     <TabBar tabs={nav} label={label('Навигация', 'Navigation')}
       active={['history', 'ratings'].includes(position.page) ? 'library' : position.page}
