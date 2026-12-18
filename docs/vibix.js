@@ -77,7 +77,7 @@
     state = next;
     confirmVoice(active('audio'));
     showNext();
-    $('episodes').hidden = !list('episodes').length;
+    $('episodes').hidden = !list('episodes').length && !list('seasons').length;
     mixer.hidden = !Number.isFinite(state.volume);
     if (!mixer.hidden) {
       volume.hidden = $('sound').hidden = false;
@@ -156,7 +156,7 @@
   }
   for (const id of ['settings','episodes']) $(id).onclick = () => {
     if (!options.hidden && $(id).getAttribute('aria-expanded') === 'true') menu(false);
-    else openPanel(id);
+    else openPanel(id === 'episodes' && !list('episodes').length ? 'seasons' : id);
   };
   $('close').onclick = () => menu(false);
   $('up').onclick = () => openPanel(panel === 'seasons' ? 'episodes' : 'settings');
@@ -222,8 +222,8 @@
     const count = list('episodes').length;
     const unit = count%100 >= 11 && count%100 <= 14 ? 'серий' : ({1:'серия',2:'серии',3:'серии',4:'серии'}[count%10] || 'серий');
     $('heading').textContent = episodes ? (season ? season+' · ' : '') + count+' '+unit : headings[panel];
-    $('all').hidden = !episodes || list('seasons').length < 2;
-    $('up').hidden = !['seasons','rate','quality','size','audio','captions'].includes(panel);
+    $('all').hidden = !episodes || !list('seasons').length;
+    $('up').hidden = (panel === 'seasons' && !list('episodes').length) || !['seasons','rate','quality','size','audio','captions'].includes(panel);
     options.classList.toggle('wide',episodes);
     choices.replaceChildren();
     function select(name, i, item) {
