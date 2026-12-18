@@ -649,14 +649,8 @@ function App() {
     </div>}
     </div>
     {home && position.quickLibrary && <HomeLibrarySheet close={()=>history.back()}
-      favorites={library.saved} details={open}
-      resume={()=>{
-        const shelf = document.getElementById('home-resume')
-        if (!shelf) return navigate({page:'library'})
-        window.addEventListener('popstate', ()=>requestAnimationFrame(()=>shelf.scrollIntoView({block:'start'})), {once:true})
-        history.back()
-      }}
-      collection={()=>navigate({page:'library'})} recent={()=>navigate({page:'history'})} ratings={()=>navigate({page:'ratings'})}/>}
+      favorites={library.saved} details={open} history={library.recent} choices={playbackChoices()}
+      watch={item=>navigate({page:'home',movie:item,playing:true})}/>}
     <main ref={content}>
       {position.page !== 'updates' && !movie && (updates.status.phase === 'ready' || updates.status.phase === 'available') &&
         <button className="mobile-update-banner" onClick={openUpdates}><Download size={19}/>

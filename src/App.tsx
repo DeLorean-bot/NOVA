@@ -444,12 +444,6 @@ export default function App() {
     })
   const homeBrowse = section === 'home' && !query.trim()
   const homeLibraryId = 'home-library'
-  const jumpResume = () => {
-    const shelf = document.getElementById('home-resume')
-    if (!shelf) return go('favorites')
-    shelf.focus({preventScroll: true})
-    shelf.scrollIntoView({block:'start'})
-  }
   const showHero = homeBrowse && forYou && genre === ALL_GENRES && filter === 'all'
   const startupReady = !api || (profileReady && picks.ready && Boolean(pages.films || errors.films) && Boolean(pages.series || errors.series))
   if (showHero) {
@@ -556,7 +550,7 @@ export default function App() {
               }}>{t(type === 'films' ? 'Фильмы' : 'Сериалы')}</button>)}/>
         </> : undefined}
         homeLibrary={homeBrowse && !state.sidebarCollapsed ? <HomeLibrary id={homeLibraryId} favorites={state.favorites} details={showDetails}
-          resume={jumpResume} collection={()=>go('favorites')} recent={()=>go('history')} releases={()=>go('releases')} ratings={openTaste}/> : undefined}>
+          history={state.history} choices={state.playbackChoices} watch={requestWatch} busy={watching}/> : undefined}>
         {section === 'releases' && !query.trim() ? <UpcomingPage selectedTab={releaseTab} onTabChange={setReleaseTab} hideNavigation taste={state.taste} history={state.history} favorites={state.favorites} items={state.releases} follow={m => api!.followRelease(m)} remove={id => api!.unfollowRelease(id)} check={() => api!.checkReleases()} detail={showDetails} /> : <>
         {section === 'favorites' && !query.trim() && <ResumeShelf history={state.history} watch={requestWatch} busy={watching}/>}
         {showHero && <>
