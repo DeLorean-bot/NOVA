@@ -1,4 +1,4 @@
-const { VIBIX_ID_BASE } = require('./core.cjs');
+const { VIBIX_ID_BASE, vibixMovie } = require('./core.cjs');
 const ORIGIN = 'https://raw.githubusercontent.com/DeLorean-bot/NOVA/vibix-catalog/';
 const PAGE_SIZE = 20;
 
@@ -15,10 +15,19 @@ function createVibixSnapshot(request = fetch, bundled) {
     const promise = (async () => {
       function index(rows) {
         if (!Array.isArray(rows) || !rows.length) throw new Error('Invalid Vibix catalog');
-        return rows.filter(item => item && Number.isSafeInteger(Number(item.id)) && Number(item.id) > 0).map(item => ({
+        const entries = rows.filter(item => item && Number.isSafeInteger(Number(item.id)) && Number(item.id) > 0).map(item => ({
           item, id: Number(item.kp_id) || VIBIX_ID_BASE + Number(item.id),
           titles: [...new Set([item.name, item.name_rus, item.name_eng, item.name_original].map(normalizedTitle).filter(Boolean))],
         }));
+        const byId = new Map(), imdbOnly = new Map();
+        for (const row of entries) {
+          if (row.id < VIBIX_ID_BASE && (!byId.has(row.id) || !byId.get(row.id).item.poster_url)) byId.set(row.id, row);
+          if (row.id >= VIBIX_ID_BASE && /^tt\d{7,10}$/.test(row.item.imdb_id)) {
+            const previous = imdbOnly.get(row.item.imdb_id);
+            if (!previous?.item.poster_url) imdbOnly.set(row.item.imdb_id, row);
+          }
+        }
+        return { entries, byId, imdbOnly };
       }
       try {
         const response = await request(ORIGIN + type + '.json', { signal: AbortSignal.timeout(8000), redirect: 'error' });
@@ -36,7 +45,7 @@ function createVibixSnapshot(request = fetch, bundled) {
     return promise;
   }
 
-  return async function pageFromSnapshot(params, blocked) {
+  async function pageFromSnapshot(params, blocked) {
     const term = normalizedTitle(params.name);
     const lookup = term || params.kp || params.imdb;
     const page = Number(params.page);
@@ -46,7 +55,7 @@ function createVibixSnapshot(request = fetch, bundled) {
     if (!views.length) return null;
     const matches = [];
     for (const list of views) {
-      for (const row of list) {
+      for (const row of list.entries) {
         const { item, titles } = row;
         if (params.kp && row.id !== Number(params.kp)) continue;
         if (params.imdb && item.imdb_id !== params.imdb) continue;
@@ -60,7 +69,27 @@ function createVibixSnapshot(request = fetch, bundled) {
     else if (params.order === 'year') matches.sort((a, b) => (Number(b.item.year) || 0) - (Number(a.item.year) || 0));
     const offset = (page - 1) * PAGE_SIZE;
     return { items: matches.slice(offset, offset + PAGE_SIZE).map(row => row.item), nextPage: offset + PAGE_SIZE < matches.length ? page + 1 : null };
+  }
+
+  pageFromSnapshot.match = async (movies, blocked) => {
+    const matches = await Promise.all(['film', 'series'].map(async type => {
+      const current = movies.filter(movie => movie.type === type && !blocked.has(movie.id));
+      if (!current.length) return [];
+      const index = await load(type === 'film' ? 'films' : 'series').catch(() => null);
+      if (!index) return [];
+      return current.flatMap(movie => {
+        const match = index.byId.get(movie.id) ?? index.imdbOnly.get(movie.imdbId);
+        if (!match || blocked.has(match.id) ||
+            (movie.imdbId && /^tt\d{7,10}$/.test(match.item.imdb_id) && movie.imdbId !== match.item.imdb_id)) return [];
+        try {
+          const linked = vibixMovie(match.item);
+          return linked.type === type ? [linked] : [];
+        } catch { return []; }
+      });
+    }));
+    return matches.flat();
   };
+  return pageFromSnapshot;
 }
 
 module.exports = { createVibixSnapshot };

@@ -1,3 +1,4 @@
+import { AmbientArtwork } from '../../src/AmbientArtwork'
 import { appendCatalogPage } from '../../src/appendCatalogPage'
 import { StartupIntro } from '../../src/StartupIntro'
 import { TabBar } from './TabBar'
@@ -7,17 +8,17 @@ import { useSectionTransition } from '../../src/useSectionTransition'
 import { quickAccess } from '../../src/quickAccess'
 import { useViewingHistory, ViewingHistory } from '../../src/ViewingHistory'
 import '../../electron/menu-icons.css'
-import { AudioLines, Bookmark, ChevronLeft, ChevronRight, Compass, Download, Film, Layers2, Library, Maximize, Play, Search, X } from 'lucide-react'
+import { AudioLines, Bookmark, ChevronLeft, ChevronRight, Compass, Download, Film, Layers2, Library, Maximize, Mic, Play, Search, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import '@fontsource-variable/geologica'
-import { MoviePoster } from '../../src/MoviePoster'
+import { MoviePoster, PosterLookup } from '../../src/MoviePoster'
 import { genreLabel, getLanguage, useLanguage } from '../../src/i18n'
 import type { Movie, SearchPhase } from '../../src/types'
 import { SearchProgress } from '../../src/SearchProgress'
 import { mergeSearchResults } from '../../src/search'
 import { catalog, sources, type Format, type Source } from './catalog'
-import { findMovies, movieDetails } from './mobile-search'
+import { findMovies, lookupPosterMetadata, movieDetails } from './mobile-search'
 import { mobileCommand, subscribeMobileEvents, useLanSync } from './lan-sync'
 import { SyncPage } from './SyncPage'
 import { UpdatePage, useAndroidUpdates } from './UpdatePage'
@@ -409,6 +410,7 @@ function useMovieSearch(query: string, active: boolean) {
   const [result, setResult] = useState({ query: '', movies: [] as Movie[], nextPage: null as number | null })
   const [status, setStatus] = useState<'loading' | 'done' | 'error'>('done')
   const [phase, setPhase] = useState<SearchPhase>('catalog')
+  const reset = useCallback(() => { setPage(1); setStatus('loading') }, [])
   useEffect(() => {
     if (!active || !query) return
     const controller = new AbortController()
@@ -438,7 +440,7 @@ function useMovieSearch(query: string, active: boolean) {
     status,
     phase,
     loadMore: result.query === query && result.nextPage ? () => setPage(result.nextPage!) : null,
-    reset: () => { setPage(1); setStatus('loading') },
+    reset,
     retry: () => setAttempt(previous => previous + 1),
   }
 }
@@ -466,6 +468,7 @@ function App() {
   const [library, setLibrary] = useState(initialCollection)
   const [query, setQuery] = useState('')
   const searchInput = useRef<HTMLInputElement>(null)
+  const [voiceStatus, setVoiceStatus] = useState<'idle' | 'pending' | 'unavailable'>('idle')
   const [details, setDetails] = useState<Movie>()
   const [feedback, setFeedback] = useState<{ movie: Movie; previousIndex: number; id: number }>()
   const feedbackId = useRef(0)
@@ -577,12 +580,23 @@ function App() {
   const searchSuggestions = useMemo(() => quickAccess(
     [library.recent, library.saved, films.movies, series.movies], viewing.excluded,
   ), [library.recent, library.saved, films.movies, series.movies, viewing.excluded])
-  const changeQuery = (value: string) => {
+  const changeQuery = useCallback((value: string) => {
     offsets.current.delete("search")
     if (window.scrollY) window.scrollTo(0, 0)
     if (value.trim() !== activeQuery) search.reset()
     setQuery(value)
-  }
+  }, [activeQuery, search.reset])
+  const isSearchPage = position.page === 'search' && !movie
+  useEffect(() => {
+    if (!isSearchPage) { setVoiceStatus('idle'); return }
+    return subscribeMobileEvents(({ event, data }) => {
+      if (event === 'voice-search-unavailable') setVoiceStatus('unavailable')
+      if (event !== 'voice-search-result') return
+      setVoiceStatus('idle')
+      const spoken = (data as { query?: unknown } | null)?.query
+      if (typeof spoken === 'string' && spoken.trim()) changeQuery(spoken.slice(0, 500))
+    })
+  }, [isSearchPage, changeQuery])
   const isPersonalPage = ['profile', 'settings', 'sync', 'updates', 'ratings', 'history'].includes(position.page)
   const collectionNotice = <div className="mobile-feedback">
     {feedback && <div className="feedback-message" key={feedback.id}>
@@ -622,27 +636,33 @@ function App() {
     setPosition(next)
   }
   return <div className="mobile-shell">
-    <div className="nova-ambient" aria-hidden="true">
-      {(movie?.cover || homeArtwork?.cover) && <img key={movie?.cover || homeArtwork?.cover} src={movie?.cover || homeArtwork?.cover} alt="" decoding="async"
-        onError={event=>{event.currentTarget.hidden=true}}/>}
-    </div>
+    <AmbientArtwork movies={movie ? [movie]
+      : position.page === 'library' && library.saved.length ? library.saved.slice(0, 12)
+      : isSearchPage && matches.length ? matches.slice(0, 12)
+      : homeMovies.slice(0, 12)}/>
     {!started && <StartupIntro mobile playCue={playStartupCue} ready={!!feed.movies.length || !!feed.error || !feed.loading} onDone={finishStartup}/>}
-    <div className="mobile-chrome" data-home={home}>
+    <div className="mobile-chrome" data-home={home} data-search={position.page === 'search' && !movie}>
     <header className="mobile-bar" data-home={position.page === 'home' && !movie} data-search={position.page === 'search' && !movie}>
       {(movie || isPersonalPage) && <button className="round" aria-label={label('Назад', 'Back')} onClick={() => history.back()}><ChevronLeft/></button>}
       {!movie && position.page === 'home' && <div className="segments" role="group" aria-label={label('Каталог', 'Catalog')}>
         <button aria-pressed={format === 'films'} onClick={() => { setHomeGenre(ALL_GENRES); setFormat('films') }}>{label('Фильмы', 'Movies')}</button>
         <button aria-pressed={format === 'series'} onClick={() => { setHomeGenre(ALL_GENRES); setFormat('series') }}>{label('Сериалы', 'TV shows')}</button>
       </div>}
-      {!movie && position.page === 'search' && <form className="mobile-search" role="search" onSubmit={event => {
+      {isSearchPage && <><form className="mobile-search" role="search" onSubmit={event => {
           event.preventDefault()
           if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur()
         }}>
-          <Search size={20} aria-hidden="true"/><input ref={searchInput} type="search" enterKeyHint="search" aria-label={label('Поиск в каталоге', 'Search the catalog')}
+          <button type="submit" className="round mobile-search-submit" aria-label={label('Поиск', 'Search')} disabled={!query.trim()}><Search size={19} aria-hidden="true"/></button>
+          <input ref={searchInput} type="search" enterKeyHint="search" aria-label={label('Поиск в каталоге', 'Search the catalog')}
             value={query} maxLength={500} onChange={event => changeQuery(event.target.value)}
             placeholder={label('Название или сюжет', 'Title or plot')}/>
           <button className="round search-clear" hidden={!query} type="button" aria-label={label('Очистить', 'Clear')} onClick={() => { changeQuery(''); searchInput.current?.focus() }}><X size={18}/></button>
-        </form>}
+        </form>
+        <button type="button" className="round mobile-voice" aria-label={label('Голосовой поиск', 'Voice search')} disabled={voiceStatus === 'pending'} onClick={() => {
+          searchInput.current?.blur()
+          setVoiceStatus(mobileCommand(english ? 'voice-search-en' : 'voice-search-ru') ? 'pending' : 'unavailable')
+        }}><Mic size={19} aria-hidden="true"/></button>
+      </>}
       {!movie && position.page === 'library' && <h1>{label('Медиатека', 'Library')}</h1>}
       <AccountMenu account={account} historyCount={library.recent.length} ratingsCount={Object.keys(library.scores).length} open={page => {
         if (position.page !== page || movie) navigate({ page })
@@ -712,6 +732,7 @@ function App() {
         {library.saved.length ? <Cards movies={library.saved} open={open}/> : <p>{label('Здесь будут сохранённые фильмы и сериалы.', 'Your saved movies and shows will appear here.')}</p>}
       </> : position.page === 'search' ? <>
         <div className="mobile-search-status">
+          {voiceStatus === 'unavailable' && <p role="status">{label('Голосовой ввод недоступен на этом устройстве.', 'Voice input is unavailable on this device.')}</p>}
           {canSearch && search.status === 'loading' && <SearchProgress phase={search.phase}/>}
         </div>
         {!activeQuery && searchSuggestions.length > 0 && <section className="search-suggestions">
@@ -775,4 +796,4 @@ function App() {
   </div>
 }
 
-createRoot(document.getElementById('root')!).render(<App/>)
+createRoot(document.getElementById('root')!).render(<PosterLookup.Provider value={lookupPosterMetadata}><App/></PosterLookup.Provider>)

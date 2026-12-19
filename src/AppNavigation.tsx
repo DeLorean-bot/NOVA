@@ -1,8 +1,8 @@
-import { Star, House, LayoutGrid, CalendarDays, Library } from 'lucide-react'
+import { Star, Mic } from 'lucide-react'
 import { getLanguage, t } from './i18n'
 import { Select } from './Select'
 import { announceMenu } from './menu-layer'
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type KeyboardEvent as ReactKeyboardEvent } from 'react'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { ArrowDown, Bell, Clock3, X, ChevronDown, ChevronRight, Moon, Search, Settings, Sun, ThumbUp } from './icons'
 import { SelectionHighlight } from './SelectionHighlight'
@@ -17,13 +17,11 @@ import monogram from './assets/nova-mark.png'
 import { useNativeMenu } from './useNativeMenu'
 import type { NativeMenuItem } from './types'
 
-const sectionIcon = { home: House, catalog: LayoutGrid, releases: CalendarDays, library: Library }
-
-export function AppNavigation({ state, group, instant, navigate, search, settings, support, updateTitle, updateVersion, openUpdates, taste, theme, details, readNotices, editProfile, history, dismissNotices, pageKey, activateTab }: {
+export function AppNavigation({ state, group, instant, navigate, search, voiceSearch, searchAnchor, settings, support, updateTitle, updateVersion, openUpdates, taste, theme, details, readNotices, editProfile, history, dismissNotices, pageKey, activateTab }: {
   support: () => void
   activateTab: (id:string)=>void; pageKey: string; dismissNotices: (ids: number[]) => void; state: AppState; group: NavigationGroup | null; instant: boolean
   navigate: (group: NavigationGroup, instant: boolean) => void
-  search: () => void; settings: () => void; taste: () => void; theme: (origin: ThemeOrigin) => void; editProfile: () => void; history: () => void
+  search: () => void; voiceSearch: () => void; searchAnchor: RefObject<HTMLButtonElement | null>; settings: () => void; taste: () => void; theme: (origin: ThemeOrigin) => void; editProfile: () => void; history: () => void
   updateTitle?: string; updateVersion?: string; openUpdates: () => void
   details: (movie: Movie) => void; readNotices: (id: number) => void
 }) {
@@ -132,12 +130,12 @@ export function AppNavigation({ state, group, instant, navigate, search, setting
   useEffect(()=>setOpen(null),[pageKey])
   const menuKeys = (value:'profile'|'notices',event:ReactKeyboardEvent<HTMLButtonElement>) => { if(event.key==='ArrowDown'||event.key==='ArrowUp'){event.preventDefault();focusMenu.current=event.key==='ArrowUp'?'last':'first';if(open===value&&native.enabled){native.focus(focusMenu.current)}else if(open===value){const items=[...popup.current!.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')];(focusMenu.current==='last'?items.at(-1):items[0])?.focus()}else{setMenu(value);setOpen(value)}} }
   return <header className="app-header" ref={header} data-scrolled="false"><div className="app-header-row">
+    <div className="header-navigation">
     <button className="header-brand nav-round" aria-label={t("NOVA — главная")} onClick={e => navigate('home', e.detail === 0)}><img className="nova-mark" src={monogram} alt="" /></button>
-    <nav ref={nav} className="primary-navigation nav-pill" aria-label={t("Основная навигация")} onKeyDown={e => pillKeys(e)}>
+    <nav ref={nav} className="primary-navigation nav-pill" aria-label={t("Основная навигация")} onKeyDown={pillKeys}>
       <SelectionHighlight container={nav} axis="horizontal" value={group} instant={instant} />
       {(Object.entries(PRIMARY_SECTIONS) as [NavigationGroup, string][]).map(([key, label]) => {
-        const Icon = sectionIcon[key]
-        return <button key={key} data-selection-key={key} aria-current={group === key ? 'page' : undefined}
+        return <button key={key} aria-label={t(label)} data-selection-key={key} aria-current={group === key ? 'page' : undefined}
           onClick={e => {
             const view = document.querySelector<HTMLElement>('.workspace .catalog-content')
             if (group === key && !state.active && view?.scrollTop) {
@@ -145,13 +143,21 @@ export function AppNavigation({ state, group, instant, navigate, search, setting
               view.scrollTo({ top: 0, behavior: reduced ? 'instant' : 'smooth' })
             } else navigate(key, e.detail === 0)
           }}>
-          <Icon size={16} aria-hidden="true"/>{t(label)}
+          {t(label)}
         </button>
       })}
     </nav>
+    </div>
+    <div className="header-find">
+      <button ref={searchAnchor} className="header-search global-search-launch nav-round" aria-haspopup="dialog" aria-label={t("Открыть поиск")} aria-description={t("Поиск · Ctrl L")} onClick={search}>
+        <Search size={18} className="header-search-icon" aria-hidden="true"/>
+        <span className="header-search-label">{t("Поиск фильмов и сериалов")}</span>
+        <kbd aria-hidden="true">Ctrl L</kbd>
+      </button>
+      <button className="header-voice nav-round" aria-haspopup="dialog" aria-label={t("Голосовой поиск")} onClick={voiceSearch}><Mic size={18} aria-hidden="true"/></button>
+    </div>
     <div className="header-actions">
       {otherTabs.length>0&&<Select label={t("Открытые плееры")} className="header-players" value="" onChange={value=>{if(value)activateTab(value)}} options={[{value:'',label:t("Открытые плееры")},...otherTabs.map(tab=>({value:tab.id,label:tab.title}))]}/>}
-      <button className="header-search global-search-launch nav-round" aria-label={t("Открыть поиск")} aria-description={t("Поиск · Ctrl L")} onClick={search}><Search size={18} className="header-search-icon"/><span>{t("Поиск")}</span><kbd aria-hidden="true">Ctrl L</kbd></button>
       <button className="nav-round" ref={notices} aria-label={t("Уведомления")}  aria-haspopup="menu" aria-expanded={open === 'notices'} aria-controls={open==='notices'&&!native.enabled?id:undefined} onClick={event => toggle('notices',event.detail===0)} onKeyDown={event=>menuKeys('notices',event)}><Bell size={18} className="header-bell-icon"/>{hasUnread && <span className="header-notice-dot" />}</button>
       <button className="nav-round header-theme" aria-label={state.theme === 'dark' ? t("Светлая тема") : t("Тёмная тема")}  onClick={event => { const r = event.currentTarget.getBoundingClientRect(); theme({x:r.x+r.width/2,y:r.y+r.height/2}) }}><span className="theme-symbol"><span data-active={state.theme === 'dark'}><Sun size={19}/></span><span data-active={state.theme === 'light'}><Moon size={19}/></span></span></button>
       <button className="header-profile nav-pill" ref={profile} aria-haspopup="menu" aria-expanded={open === 'profile'} aria-label={t(state.profile.name)} aria-controls={open==='profile'&&!native.enabled?id:undefined} onClick={event => toggle('profile',event.detail===0)} onKeyDown={event=>menuKeys('profile',event)}><ProfileAvatar profile={state.profile}/><span className="profile-label">{t(state.profile.name)}</span><ChevronDown size={12} className="header-profile-chevron"/></button>

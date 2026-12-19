@@ -34,11 +34,30 @@
 :root[data-theme='light'] .nova-mark { filter: brightness(0); }
 .header-brand img { width: 32px; height: auto; }
 .header-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-left: auto; min-width: 0; }
-.app .header-search { height: 44px; width:auto; padding: 0 14px; display: flex; align-items: center; gap: 8px; border-radius: 9999px; background:var(--nav-glass); color:var(--fg); font-size: 13px; font-weight: 550; }
-.app .header-search:hover { background: color-mix(in srgb,var(--nav-glass),var(--raised) 42%); }
-.header-search kbd { display:none; }
-@media (min-width:1200px) {
-  .header-search kbd { display:inline; margin-inline-start:6px; border-radius:7px; background:var(--selection); color:var(--secondary); padding:3px 6px;  font-family:inherit; font-size:11px; }
+.app .header-search {
+  flex: 1;
+  justify-content: flex-start;
+  min-width: 0;
+  height: 42px;
+  gap: 10px;
+  padding: 0 14px;
+  overflow: hidden;
+  border-radius: 17px;
+  color: var(--secondary);
+  font-size: 13px;
+  text-align: start;
+}
+.header-search-label { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.header-search-icon { flex: none; }
+.header-find { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; }
+.header-find .header-voice { width: 42px; height: 42px; }
+.app .header-search:is(:hover,:focus-visible) { color: var(--fg); }
+.header-search kbd { flex: none; font: inherit; font-size: 11px; }
+body:has(.docs-search[data-anchored][open]) .header-search { opacity: 0; }
+@media (max-width: 1199px) { .header-search kbd { display: none; } }
+@media (max-width: 720px) {
+  .app .app-header { padding-inline: 8px; }
+  .app-header-row, .header-actions { gap: 4px; }
 }
 .header-profile { display: inline-flex; gap: 8px; padding: 4px 12px 4px 5px; color: var(--fg); font-size: 12px; font-weight: 550; }
 .profile-avatar { display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: linear-gradient(145deg,#3456c0,#172550); color: #fff; font-size: 16px; font-weight: 650; flex: none; }
@@ -107,9 +126,6 @@
 @media(max-width:1100px) {
   .header-profile .profile-label,.header-profile > .material-symbol { display: none; }
   .header-profile { width: 44px; padding: 5px; justify-content: center; }
-  .header-search > span:not(.material-symbol) { display: none; }
-  .app .header-search { width: 44px; padding: 0; justify-content: center; }
-  .app .primary-navigation > button { padding-inline: 14px; }
   .kadr-topnav .catalog-content { padding-inline: 20px; }
   
   .page-frame { padding-inline: 20px; }
@@ -244,13 +260,32 @@
 .watch-credits dd { display: flex; gap: 6px; flex-wrap: wrap; margin: 0; }
 .kadr-topnav .upcoming-page > .section-heading:empty { display: none; }
 
-.app .primary-navigation > button { display: inline-flex; gap: 7px; align-items: center; justify-content: center; }
-.primary-navigation > button > svg { flex: none; stroke-width: 1.8; }
-.primary-navigation > button[aria-current] > svg { color: var(--accent); stroke-width: 2.2; }
-@media (max-width: 1140px) {
-  .app .primary-navigation > button > svg { display: none; }
+.header-navigation {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-self: start;
 }
-@media (prefers-reduced-motion: no-preference) {
-  :root:not([data-motion=off]) .primary-navigation > button > svg { transition: scale 180ms var(--ease-out), color 180ms ease-out; }
-  :root:not([data-motion=off]) .primary-navigation > button:active > svg { scale: .88; }
+.app .header-navigation .header-brand {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  isolation: isolate;
+}
+.header-navigation .header-brand img { width: 29px; }
+.app .primary-navigation {
+  gap: 1px;
+  height: 42px;
+  padding: 4px;
+  border-radius: 999px;
+}
+.app .primary-navigation.nav-pill > button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  height: 34px;
+  padding-inline: clamp(10px, 1.15vw, 16px);
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 550;
 }

@@ -1,3 +1,4 @@
+import { AmbientArtwork } from './AmbientArtwork'
 import { appendCatalogPage } from './appendCatalogPage'
 import { HomeGenres, HomeLibrary, HomeResumeShelf, ALL_GENRES } from './HomeBrowse'
 import { ResumeShelf } from './ResumeShelf'
@@ -88,6 +89,7 @@ export default function App() {
   const [errors, setErrors] = useState({ films: '', series: '' })
   const [supportOpen, setSupportOpen] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
+  const [voiceOnOpen, setVoiceOnOpen] = useState(false)
   useEffect(()=>{ if(!searchOpen)return; const id='search-overlay';window.dispatchEvent(new CustomEvent('kadr:select-open',{detail:{id,open:true,nativeSafe:false}}));return()=>{window.dispatchEvent(new CustomEvent('kadr:select-open',{detail:{id,open:false}}))} },[searchOpen])
   const [searchDraft, setSearchDraft] = useState('')
   const activeQuery = searchOpen ? searchDraft : query
@@ -109,6 +111,7 @@ export default function App() {
   const [unsafeMenu, setUnsafeMenu] = useState(false)
   const [remoteStill, setRemoteStill] = useState<string | null>(null)
   const [watching, setWatching] = useState<number | null>(null)
+  const searchAnchor = useRef<HTMLButtonElement>(null)
   const searchCache = useRef(new Map<string, { query: string; movies: Movie[]; nextPage: number | null }>())
   const searchInFlight = useRef(0)
   const failedSearchPage = useRef(1)
@@ -307,7 +310,7 @@ export default function App() {
     const merged = new Map<number, Movie>()
     for (const movie of [...picks.movies, ...movies.films, ...movies.series, ...Object.values(browse).flatMap(feed => feed.movies), ...state.favorites, ...state.history]) {
       const previous = merged.get(movie.id)
-      merged.set(movie.id, { ...previous, ...movie, cover: movie.cover || previous?.cover || '', poster: movie.poster || previous?.poster || '', country: movie.country || previous?.country, premiereDate: movie.premiereDate || previous?.premiereDate })
+      merged.set(movie.id, { ...previous, ...movie, cover: movie.cover || previous?.cover || '', poster: movie.poster || previous?.poster || '', posterAlternates: movie.posterAlternates?.length ? movie.posterAlternates : previous?.posterAlternates, country: movie.country || previous?.country, premiereDate: movie.premiereDate || previous?.premiereDate })
     }
     return [...merged.values()]
   }, [picks.movies,movies,browse,state.favorites,state.history])
@@ -384,7 +387,12 @@ export default function App() {
       !state.scores[movie.id] && allowedSuggestion(movie, state.taste) && !excludesCountry(movie.country, excludedCountries))
     .map(movie => [movie.id, movie])).values()].slice(0, 8)
   const hero = heroMovies[heroIndex % Math.max(1, heroMovies.length)]
-  const ambientCover = detail?.cover || heroMovies[0]?.cover
+  const homeBrowse = section === 'home' && !query.trim()
+  const ambientMovies = detail
+    ? [detail]
+    : homeBrowse && forYou
+      ? [heroMovies[0], ...recommended.slice(0, 7), ...visible.slice(0, 7)]
+      : visible.length ? visible.slice(0, 12) : recommended.slice(0, 8)
   const heroIds = new Set(heroMovies.map(movie => movie.id))
   const shelfMovies = recommended.filter(movie => !heroIds.has(movie.id)).slice(0, 12)
   const communityMovies = community.titles.map(({ movie }) => movie).filter(movie =>
@@ -443,7 +451,6 @@ export default function App() {
         if (feed.error && feed.nextPage) void loadBrowse(feed.type, feed.nextPage, browseOptions)
       }
     })
-  const homeBrowse = section === 'home' && !query.trim()
   const homeLibraryId = 'home-library'
   const showHero = homeBrowse && forYou && genre === ALL_GENRES && filter === 'all'
   const startupReady = !api || (profileReady && picks.ready && Boolean(pages.films || errors.films) && Boolean(pages.series || errors.series))
@@ -478,7 +485,11 @@ export default function App() {
   const openTaste = () => openPanel('taste')
   const goGroup = (next: NavigationGroup, instant = false) => { clearPages(); setNavigationInstant(instant); navigateGroup(next); if (state.active) perform(() => api!.home()) }
   const returnToCatalog = () => { clearPages(); perform(() => api!.home()) }
-  const openSearch = () => { setSearchDraft(query); setSearchOpen(true) }
+  const openSearch = (voice = false) => {
+    setVoiceOnOpen(voice)
+    setSearchDraft(query)
+    setSearchOpen(true)
+  }
   const beginSearch = (text: string, format: 'all' | 'films' | 'series' = 'all') => { clearPages(); startSearch(text, format); setSearchOpen(false); if (state.active) perform(() => api!.home()) }
   const localNavigation = section === 'releases' ? <PremiereNavigation value={releaseTab} change={(value, instant)=>{setNavigationInstant(instant);setReleaseTab(value)}} count={state.releases.length} instant={navigationInstant}/> : group === 'catalog' || group === 'library' ? <SectionNavigation section={section} navigate={go} taste={openTaste} instant={navigationInstant}/> : null
   const related = companion ? similarTitles(companion.movie, all.filter(movie => !state.scores[movie.id] && allowedSuggestion(movie, state.taste) && !excludesCountry(movie.country, excludedCountries))) : []
@@ -509,11 +520,9 @@ export default function App() {
   return <div className={`app kadr-topnav${companion?.finished ? ' post-playback' : ''}${state.immersive && (!overlay || companion?.finished) && !unsafeMenu ? ' player-immersive' : ''}`} data-theme={state.theme} data-navigation-instant={navigationInstant}>
     <StartupIntro ready={startupReady} onDone={completeStartup} />
     <div className="app-backdrop" inert={!startupDone}>
-    <div className="reference-backdrop nova-ambient" aria-hidden="true">
-      {ambientCover && <img key={ambientCover} src={ambientCover} alt="" decoding="async" onError={event=>{event.currentTarget.hidden=true}}/>}
-    </div>
+    <AmbientArtwork className="reference-backdrop" movies={ambientMovies}/>
     <div className="window-bar global-caption" aria-hidden="true"/>
-    <AppNavigation support={() => setSupportOpen(true)} state={state} group={panel||remote?null:group} pageKey={`${panel||''}:${detail?.id||''}:${section}:${remote?.id||''}`} instant={navigationInstant} navigate={goGroup} search={openSearch} settings={openSettings} updateTitle={updateTitle ?? undefined} updateVersion={availableUpdate?.version} openUpdates={openUpdates} taste={openTaste} editProfile={openProfile} history={()=>go('history')} theme={origin=>toggleTheme(origin, !remote || pageActive)} details={showDetails} readNotices={id=>perform(()=>api!.readReleases(id))} dismissNotices={ids=>perform(()=>api!.dismissReleaseNotices(ids))} activateTab={activateTab}/>
+    <AppNavigation support={() => setSupportOpen(true)} state={state} group={panel||remote?null:group} pageKey={`${panel||''}:${detail?.id||''}:${section}:${remote?.id||''}`} instant={navigationInstant} navigate={goGroup} search={() => openSearch()} voiceSearch={() => openSearch(true)} searchAnchor={searchAnchor} settings={openSettings} updateTitle={updateTitle ?? undefined} updateVersion={availableUpdate?.version} openUpdates={openUpdates} taste={openTaste} editProfile={openProfile} history={()=>go('history')} theme={origin=>toggleTheme(origin, !remote || pageActive)} details={showDetails} readNotices={id=>perform(()=>api!.readReleases(id))} dismissNotices={ids=>perform(()=>api!.dismissReleaseNotices(ids))} activateTab={activateTab}/>
     {parkedPlayer && !overlay && <div className="player-preview">
       <button type="button" className="player-preview-resume"
         aria-label={t('Вернуться к просмотру «{0}»', parkedPlayer.title)} onClick={() => activateTab(parkedPlayer.id)}>
@@ -552,7 +561,9 @@ export default function App() {
                 setForYou(false); setFilter(type); setGenre(ALL_GENRES)
               }}>{t(type === 'films' ? 'Фильмы' : 'Сериалы')}</button>)}/>
         </> : undefined}
-        homeLibrary={homeBrowse && !state.sidebarCollapsed ? <HomeLibrary id={homeLibraryId} favorites={state.favorites} details={showDetails}
+        homeLibraryCompact={homeBrowse && state.sidebarCollapsed}
+        homeLibrary={homeBrowse ? <HomeLibrary id={homeLibraryId} compact={state.sidebarCollapsed}
+          expand={() => api && perform(() => api.sidebar(false))} favorites={state.favorites} details={showDetails}
           history={state.history} choices={state.playbackChoices} watch={requestWatch} busy={watching}/> : undefined}>
         {section === 'releases' && !query.trim() ? <UpcomingPage selectedTab={releaseTab} onTabChange={setReleaseTab} hideNavigation taste={state.taste} history={state.history} favorites={state.favorites} items={state.releases} follow={m => api!.followRelease(m)} remove={id => api!.unfollowRelease(id)} check={() => api!.checkReleases()} detail={showDetails} /> : <>
         {section === 'favorites' && !query.trim() && <ResumeShelf history={state.history} watch={requestWatch} busy={watching}/>}
@@ -645,7 +656,7 @@ export default function App() {
           : { label: t(availableUpdate.phase === 'ready' ? 'Установить' : 'Открыть релиз'), run: () => api!.applyUpdate() }}
         close={() => setDismissedUpdate(updateKey)}/>}
     {supportOpen && <SupportDialog close={() => { setSupportOpen(false); document.querySelector<HTMLButtonElement>('.header-profile')?.focus({ preventScroll: true }) }} />}
-    {startupDone && searchOpen && <SearchDialog query={searchDraft} change={setSearchDraft} movies={searchSuggestions} busy={indexing} phase={searchPhase} error={indexError} close={closeSearch} choose={chooseSearch} submit={search} allResults={format=>beginSearch(searchDraft,format)} />}
+    {startupDone && searchOpen && <SearchDialog anchor={searchAnchor} voiceOnOpen={voiceOnOpen} query={searchDraft} change={setSearchDraft} movies={searchSuggestions} busy={indexing} phase={searchPhase} error={indexError} close={closeSearch} choose={chooseSearch} submit={search} allResults={format=>beginSearch(searchDraft,format)} />}
   </div>
 }
 

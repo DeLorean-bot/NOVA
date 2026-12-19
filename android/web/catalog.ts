@@ -25,7 +25,7 @@ export async function catalog(type: Format, page: number, signal?: AbortSignal):
   for (const item of items) {
     try { const movie = normalizeMovie(item); movies.set(movie.id, movie) } catch { /* Skip invalid items. */ }
   }
-  return { movies: mergeCatalogMovies([...movies.values()], extra?.movies ?? []), hasMore: (existing.status === 'fulfilled' && existing.value.hasMore === true) || Boolean(extra?.nextPage) }
+  return { movies: await mergeWithVibix([...movies.values()], extra?.movies), hasMore: (existing.status === 'fulfilled' && existing.value.hasMore === true) || Boolean(extra?.nextPage) }
 }
 
 const snapshot = createVibixSnapshot(fetch, async type => {
@@ -45,6 +45,12 @@ function catalogExclusions() {
     })
   }
   return exclusions
+}
+
+export async function mergeWithVibix(primary: Movie[], extra?: Movie[]) {
+  if (!extra) return primary
+  const linked = primary.length ? await catalogExclusions().then(blocked => snapshot.match(primary, blocked)).catch(() => []) : []
+  return mergeCatalogMovies(mergeCatalogMovies(primary, linked), extra)
 }
 
 export async function vibixPage(params: Record<string, string>, signal?: AbortSignal) {
@@ -76,9 +82,16 @@ function playable(entry?: VideoEntry) {
 
 export async function sources(movie: Pick<Movie, 'id' | 'imdbId' | 'vibixId' | 'type'>, signal?: AbortSignal): Promise<Source[]> {
   const vibix = { ...vibixSource(movie.id, movie.imdbId, movie.vibixId, movie.type), embedded: true }
-  if (movie.id >= VIBIX_ID_BASE && movie.vibixId) return [vibix]
-  const { data } = await request('players', { id: String(movie.id) }, signal)
-  if (!Array.isArray(data)) throw new Error('Invalid source')
+  if (movie.id >= VIBIX_ID_BASE) return [vibix]
+  const response = await request('players', { id: String(movie.id) }, signal).catch(error => {
+    if (signal?.aborted || !movie.vibixId) throw error
+    return null
+  })
+  const data = response?.data
+  if (!Array.isArray(data)) {
+    if (movie.vibixId) return [vibix]
+    throw new Error('Invalid source')
+  }
   const options = (data as VideoEntry[]).flatMap((entry, index): Source[] => {
     const choices = (Array.isArray(entry?.translations) ? entry.translations : []).flatMap((voice, index): Translation[] => {
       const stream = playable(voice)

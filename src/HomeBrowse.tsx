@@ -1,5 +1,5 @@
-import { Fragment, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { ChevronLeft, ChevronRight, Play, X } from 'lucide-react'
+import { Fragment, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { Bookmark, ChevronDown, ChevronLeft, ChevronRight, Play, X, type LucideIcon } from 'lucide-react'
 import { genreLabel, getLanguage, t } from './i18n'
 import { MoviePoster } from './MoviePoster'
 import { ResumeLine, resumableMovies, resumeCaption, remainingCaption } from './ResumeShelf'
@@ -33,22 +33,35 @@ export function HomeGenres({ genres, selected, select, arrows = false, leading, 
 
   useLayoutEffect(() => {
     const node = track.current
-    if (!arrows || !node) return
+    if (!node) return
     const resize = new ResizeObserver(measure)
     resize.observe(node)
     if (node.firstElementChild) resize.observe(node.firstElementChild)
     measure()
     return () => resize.disconnect()
-  }, [arrows])
+  }, [])
 
   function scroll(direction: number) {
     const node = track.current
     if (node) node.scrollBy({ left: direction * node.clientWidth * .75, behavior: reduced ? 'instant' : 'smooth' })
   }
 
+  function moveFocus(event: KeyboardEvent<HTMLDivElement>) {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
+    const buttons = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('button'))
+    const index = buttons.findIndex(button => button === event.target)
+    if (index < 0) return
+    event.preventDefault()
+    const offset = event.key === 'ArrowRight' ? 1 : -1
+    const i = event.key === 'Home' ? 0 : event.key === 'End' ? buttons.length - 1
+      : Math.max(0, Math.min(buttons.length - 1, index + offset))
+    buttons[i].focus({ preventScroll: true })
+    buttons[i].scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' })
+  }
+
   return <div className="home-genres" role="group" aria-label={t('Все жанры')}
-    data-back={arrows && edges.previous} data-forward={arrows && edges.next}>
-    <div className="home-genre-track" ref={track} onScroll={arrows ? measure : undefined}>
+    data-previous={edges.previous} data-next={edges.next}>
+    <div className="home-genre-track" ref={track} onScroll={measure} onKeyDown={moveFocus}>
       <div className="home-genre-items">
         {leading}
         {options.map(genre => <Fragment key={genre}><button type="button" aria-pressed={selected === genre} onClick={() => select(genre)}>
@@ -56,10 +69,16 @@ export function HomeGenres({ genres, selected, select, arrows = false, leading, 
         </button>{genre === ALL_GENRES && formats}</Fragment>)}
       </div>
     </div>
-    {arrows && edges.previous && <button className="home-genre-arrow" data-backwards type="button"
-      aria-label={t('Предыдущие жанры')} onClick={() => scroll(-1)}><ChevronLeft size={17} aria-hidden="true"/></button>}
-    {arrows && edges.next && <button className="home-genre-arrow" type="button"
-      aria-label={t('Следующие жанры')} onClick={() => scroll(1)}><ChevronRight size={17} aria-hidden="true"/></button>}
+    {arrows && <>
+      <button className="home-genre-arrow" data-backwards type="button" aria-disabled={!edges.previous}
+        tabIndex={edges.previous ? 0 : -1} aria-label={t('Предыдущие жанры')} onClick={edges.previous ? () => scroll(-1) : undefined}>
+        <ChevronLeft size={17} aria-hidden="true"/>
+      </button>
+      <button className="home-genre-arrow" type="button" aria-disabled={!edges.next}
+        tabIndex={edges.next ? 0 : -1} aria-label={t('Следующие жанры')} onClick={edges.next ? () => scroll(1) : undefined}>
+        <ChevronRight size={17} aria-hidden="true"/>
+      </button>
+    </>}
   </div>
 }
 
@@ -72,6 +91,8 @@ type ResumeProps = {
 
 type HomeLibraryProps = ResumeProps & {
   id?: string
+  compact?: boolean
+  expand?: () => void
   favorites: Movie[]
   details: (movie: Movie) => void
 }
@@ -91,7 +112,29 @@ function resumeInfo(movie: Movie, saved?: SavedPlaybackChoice) {
   }
 }
 
-export function HomeLibrary({ id, favorites, details, history, choices, watch, busy }: HomeLibraryProps) {
+function LibraryGroup({ label, icon: Icon, compact, expand, children }: {
+  label: string; icon: LucideIcon; compact: boolean; expand?: () => void; children: ReactNode
+}) {
+  const panel = useId()
+  const [open, setOpen] = useState(true)
+  const expanded = open && !compact
+  return <section className="home-library-section" aria-label={label} data-open={expanded}>
+    <h3><button type="button" className="home-library-heading" aria-label={label} title={compact ? label : undefined}
+      aria-expanded={expanded} aria-controls={panel} onClick={() => {
+        if (compact) { setOpen(true); expand?.() }
+        else setOpen(previous => !previous)
+      }}>
+      <Icon aria-hidden="true" size={17}/>
+      <span>{label}</span>
+      <ChevronDown className="home-library-chevron" aria-hidden="true" size={14}/>
+    </button></h3>
+    <div className="home-library-expand" id={panel} inert={!expanded} aria-hidden={!expanded}>
+      <div className="home-library-items">{children}</div>
+    </div>
+  </section>
+}
+
+export function HomeLibrary({ id, compact = false, expand, favorites, details, history, choices, watch, busy }: HomeLibraryProps) {
   const [allWatching, setAllWatching] = useState(false)
   const [allFavorites, setAllFavorites] = useState(false)
   const watching = resumableMovies(history)
@@ -101,10 +144,9 @@ export function HomeLibrary({ id, favorites, details, history, choices, watch, b
   const artwork = [...watching, ...series].find(movie => movie.cover || movie.poster)
   const resumeHeading = t('Продолжить просмотр')
   const favoriteHeading = t('Любимые сериалы')
-  return <aside id={id} className="home-library" aria-label={t('Мой просмотр')}>
+  return <aside id={id} className="home-library" aria-label={t('Мой просмотр')} data-compact={compact}>
     {artwork && <img className="home-library-light" src={artwork.cover || artwork.poster} alt="" decoding="async" aria-hidden="true"/>}
-    <section className="home-library-section" aria-label={resumeHeading}>
-      <h3>{resumeHeading}</h3>
+    <LibraryGroup label={resumeHeading} icon={Play} compact={compact} expand={expand}>
       {watching.length ? watching.slice(0, allWatching ? watching.length : 5).map(movie => {
         const { voice, quality, progress, episodeLabel, episodeShort } = resumeInfo(movie, tracks.get(movie.id))
         return <button className="home-library-item home-library-resume" key={movie.id}
@@ -122,9 +164,9 @@ export function HomeLibrary({ id, favorites, details, history, choices, watch, b
       }) : <p className="home-library-empty">{t('Нет незавершённых просмотров')}</p>}
       {watching.length > 5 && <button className="home-library-more" type="button" aria-expanded={allWatching}
         onClick={() => setAllWatching(open => !open)}>{allWatching ? t('Свернуть') : t('Показать ещё')}</button>}
-    </section>
-    {series.length > 0 && <section className="home-library-section" aria-label={favoriteHeading}>
-      <h3>{favoriteHeading}</h3>
+    </LibraryGroup>
+    {(series.length > 0 || expand) && <LibraryGroup label={favoriteHeading} icon={Bookmark} compact={compact} expand={expand}>
+      {series.length === 0 && <p className="home-library-empty">{t('Сохранённых сериалов пока нет')}</p>}
       {series.slice(0, allFavorites ? series.length : 5).map(movie => <button className="home-library-item" key={movie.id}
         type="button" onClick={() => details(movie)}>
         <span className="home-library-art"><MoviePoster movie={movie} decorative/></span>
@@ -132,7 +174,7 @@ export function HomeLibrary({ id, favorites, details, history, choices, watch, b
       </button>)}
       {series.length > 5 && <button className="home-library-more" type="button" aria-expanded={allFavorites}
         onClick={() => setAllFavorites(open => !open)}>{allFavorites ? t('Свернуть') : t('Показать ещё')}</button>}
-    </section>}
+    </LibraryGroup>}
   </aside>
 }
 

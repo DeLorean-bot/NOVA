@@ -18,7 +18,7 @@ const { createLanSync } = require('./lan-sync.cjs');
 const librarySync = require('./library-sync.cjs');
 const playbackChoice = require('./playback-choice.cjs');
 const { pathToFileURL } = require('node:url');
-const { SOURCE, API, VIBIX_ID_BASE, webUrl, contentInfo, movieId, normalizeMovie, parseBlacklist, normalizePlayers, contentWarnings, mergeCatalogMovies, vibixMovie, vibixSource } = require('./core.cjs');
+const { SOURCE, API, VIBIX_ID_BASE, webUrl, contentInfo, movieId, normalizeMovie, mergePosterArtwork, parseBlacklist, normalizePlayers, contentWarnings, mergeCatalogMovies, vibixMovie, vibixSource } = require('./core.cjs');
 const { createVibixSnapshot } = require('./vibix-snapshot.cjs');
 const adblock = require('./adblock.cjs');
 const { metadataEndpoint, metadataPage, catalogParams, filterCatalogPage, externalTitle } = require('./library-source.cjs');
@@ -42,6 +42,7 @@ const ratingsFor = createRatings(async url => {
 });
 
 const testProfile = process.argv.find(a => a.startsWith('--test-profile='));
+const previewWindow = Boolean(testProfile) && process.argv.includes('--preview-window');
 // The public name changed. Keep the existing profile and Chromium sessions in place.
 app.setPath('userData', testProfile
   ? path.resolve(testProfile.slice('--test-profile='.length))
@@ -86,7 +87,8 @@ function vibixResult(items, nextPage, exclusions, page) {
     try {
       const movie = vibixMovie(item);
       if (exclusions.has(movie.id)) return [];
-      knownMovies.set(movie.id, { ...movie, ...knownMovies.get(movie.id), vibixId: movie.vibixId });
+      const known = knownMovies.get(movie.id);
+      knownMovies.set(movie.id, { ...movie, ...known, ...mergePosterArtwork(known, movie), vibixId: movie.vibixId });
       return [movie];
     } catch { return []; }
   });
@@ -119,15 +121,15 @@ async function vibixPage(params, blocked) {
   } catch { return null; }
 }
 
-function combineCatalogs(primary, extra) {
-  if (!extra) {
-    if (primary.status === 'rejected') throw primary.reason;
-    return primary.value;
-  }
+async function combineCatalogs(primary, extra) {
+  if (!extra && primary.status === 'rejected') throw primary.reason;
   const existing = primary.status === 'fulfilled' ? primary.value : { movies: [], nextPage: null };
-  const movies = mergeCatalogMovies(existing.movies, extra.movies);
+  const linked = extra && existing.movies.length
+    ? await restrictions().then(blocked => vibixSnapshot.match(existing.movies, blocked)).catch(() => [])
+    : [];
+  const movies = mergeCatalogMovies(mergeCatalogMovies(existing.movies, linked), extra?.movies ?? []);
   for (const movie of movies) if (movie.vibixId) knownMovies.set(movie.id, movie);
-  return { movies, nextPage: existing.nextPage || extra.nextPage };
+  return { movies, nextPage: existing.nextPage || extra?.nextPage };
 }
 
 async function sourceSearch(query, page = 1) {
@@ -252,7 +254,7 @@ async function fetchMetadata(params, page, key) {
   const result = metadataPage(body, page);
   for (const movie of result.movies) {
     const previous = knownMovies.get(movie.id);
-    knownMovies.set(movie.id, { ...previous, ...movie, cover: previous?.cover || '', poster: movie.poster || previous?.poster || '',
+    knownMovies.set(movie.id, { ...previous, ...movie, cover: previous?.cover || '', ...mergePosterArtwork(movie, previous),
       age: movie.age || previous?.age || '', contentWarnings: movie.contentWarnings?.length ? movie.contentWarnings : previous?.contentWarnings || [],
       premiereDate: movie.premiereDate || previous?.premiereDate });
   }
@@ -270,7 +272,7 @@ function cleanMovie(m) {
     vibixId: Number.isSafeInteger(m.vibixId) && m.vibixId > 0 && m.vibixId < 100_000_000_000 ? m.vibixId : undefined,
     title: String(m.title || `Фильм ${m.id}`).slice(0, 250), original: String(m.original || '').slice(0, 250),
     year: Number(m.year) || null, rating: Number(m.rating) || null,
-    poster: m.poster ? webUrl(m.poster) : '', cover: m.cover ? webUrl(m.cover) : '',
+    ...mergePosterArtwork(m), cover: m.cover ? webUrl(m.cover) : '',
     age: String(m.age || '').replace(/\D/g, ''),
     contentWarnings: contentWarnings(m.contentWarnings), trailer,
     genres: (Array.isArray(m.genres) ? m.genres : []).map(g => String(g).slice(0, 80)).slice(0, 5),
@@ -938,7 +940,7 @@ function registerHandlers() {
       vibixPage({ type, page: String(page) }),
     ]);
     const other = extra.status === 'fulfilled' ? extra.value : null;
-    const { movies } = combineCatalogs(primary, other);
+    const { movies } = await combineCatalogs(primary, other);
     const original = primary.status === 'fulfilled' ? primary.value : null;
     return { movies, total: original?.total ?? movies.length, hasMore: Boolean(original?.hasMore || other?.nextPage) };
   });
@@ -1018,7 +1020,8 @@ function registerHandlers() {
     if (movie.id >= VIBIX_ID_BASE && movie.vibixId) return movie;
     let result;try { result = (await sourceSearch(String(movie.id))).movies[0]; } catch(error) { if(movie.description)return movie;throw error; }
     if (!result) return movie;
-    return { ...movie, ...result, cover: movie.cover || knownMovies.get(movie.id)?.cover || '' };
+    return { ...movie, ...result, ...mergePosterArtwork(result, movie),
+      cover: result.cover || movie.cover || knownMovies.get(movie.id)?.cover || '' };
   });
   handle('ratings', (imdbId, type) => ratingsFor(String(imdbId), type));
   handle('community-top', async () => {
@@ -1164,7 +1167,7 @@ function registerHandlers() {
   handle('watch', async input => {
     let movie = cleanMovie(input);
     const known = knownMovies.get(movie.id);
-    if (known) movie = { ...movie, ...known, age: known.age || movie.age,
+    if (known) movie = { ...movie, ...known, ...mergePosterArtwork(known, movie), cover: known.cover || movie.cover, age: known.age || movie.age,
       contentWarnings: known.contentWarnings?.length ? known.contentWarnings : movie.contentWarnings };
     if (movie.id < VIBIX_ID_BASE && (!movie.poster || /^Кинопоиск · |^Фильм \d+$/.test(movie.title))) {
       try { movie = (await sourceSearch(String(movie.id))).movies[0] || movie; } catch {}
@@ -1417,7 +1420,7 @@ async function createWindow() {
   const testPosition=testDisplay?{x:testDisplay.workArea.x+Math.max(0,Math.floor((testDisplay.workArea.width-1440)/2)),y:testDisplay.workArea.y+Math.max(0,Math.floor((testDisplay.workArea.height-940)/2))}:{};
   win = new BrowserWindow({
     icon: windowIcon(),
-    title: 'NOVA', width: 1440, height: 940, minWidth: 980, minHeight: 680,...testPosition,
+    title: previewWindow ? 'NOVA Preview' : 'NOVA', width: 1440, height: 940, minWidth: 980, minHeight: 680,...testPosition,
     backgroundColor: state.theme === 'light' ? '#ffffff' : '#0b0b0d', roundedCorners: true, show: false,
     titleBarStyle: 'hidden',
     titleBarOverlay: { color: state.theme === 'light' ? '#ffffff' : '#0b0b0d', symbolColor: state.theme === 'light' ? '#252623' : '#f3f1ed', height: 32 },
@@ -1435,6 +1438,7 @@ async function createWindow() {
     nativeTheme.on('updated', syncIcon);
     window.once('closed', () => nativeTheme.removeListener('updated', syncIcon));
   }
+  if (previewWindow) win.on('page-title-updated', event => event.preventDefault());
   nativeMenus=createNativeMenus({BrowserWindow,ipcMain,parent:win,getState:()=>state,getView:()=>concealed?null:tabs.get(active)?.view,onCommand:command=>{if(command==='fullscreen')toggleFullscreen();else win.webContents.send('kadr:focus-search')}});
   playbackWarning = createPlaybackWarning({ BrowserWindow, parent: win, context: playbackWarningContext });
   Menu.setApplicationMenu(null);

@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, type RefObject } from 'react'
 import { useReducedMotion } from './kit/reduced-motion'
 
-/** Only content moves. Layout, scroll position and portal anchors stay stable. */
+/** Transition between sections without moving text, scroll position or portal anchors. */
 export function useSectionTransition(target: RefObject<HTMLElement | null>, section: string, instant = false) {
   const reduced = useReducedMotion()
   const previous = useRef(section)
@@ -12,16 +12,14 @@ export function useSectionTransition(target: RefObject<HTMLElement | null>, sect
     previous.current = section
     // Sample before cancellation so a second navigation continues from the
     // current visual state instead of flashing back to the first keyframe.
-    const current = node && animation.current ? getComputedStyle(node) : null
-    const opacity = current?.opacity
-    const transform = current?.transform
+    const opacity = node && animation.current ? getComputedStyle(node).opacity : undefined
     animation.current?.cancel()
     animation.current = null
     if (!node || reduced || (instant && document.documentElement.dataset.input !== 'pointer') || document.documentElement.dataset.input === 'keyboard' || before === section) return
     const next = node.animate([
-      { opacity: opacity ?? .18, transform: transform ?? 'translateY(16px)' },
-      { opacity: 1, transform: 'translateY(0)' },
-    ], { duration: 300, easing: getComputedStyle(node).getPropertyValue('--ease-out').trim() || 'ease-out' })
+      { opacity: opacity ?? .55 },
+      { opacity: 1 },
+    ], { duration: 180, easing: getComputedStyle(node).getPropertyValue('--ease-out').trim() || 'ease-out' })
     animation.current = next
     next.finished.then(() => { if (animation.current === next) animation.current = null }).catch(() => {})
   }, [target, section, instant, reduced])

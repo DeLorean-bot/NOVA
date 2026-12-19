@@ -93,3 +93,31 @@ test('WebView prefers verified external identifiers over publisher row numbers',
   assert.equal(new URL(vibixSource(6391711, 'tt28288478', 1065653, 'series').url).search, '?kp=6391711');
   assert.equal(new URL(vibixSource(VIBIX_ID_BASE + 907059, 'tt0104431', 907059, 'film').url).search, '?imdb=tt0104431');
 });
+
+test('A matching Vibix title outside the current page adds its artwork without replacing existing artwork', async () => {
+  const unrelated = Array.from({ length: 22 }, (_, i) => ({ id: i + 1, kp_id: 100 + i, type: 'movie' }));
+  const items = [...unrelated,
+    { id: 9377, kp_id: 326, type: 'movie', poster_url: 'https://example.org/vibix.jpg' },
+    { id: 1189, type: 'movie', imdb_id: 'tt0076759', poster_url: 'https://example.org/imdb.jpg' },
+  ];
+  const snapshot = createVibixSnapshot(async () => Response.json(items));
+  const primary = [
+    { id: 326, type: 'film', poster: 'https://example.org/legacy.jpg' },
+    { id: 333, type: 'film', imdbId: 'tt0076759', poster: '' },
+  ];
+  const first = await snapshot({ type: 'films', page: '1' }, new Set());
+  assert.equal(first.items.some(item => item.id === 9377), false);
+  const links = await snapshot.match(primary, new Set());
+  const films = mergeCatalogMovies(primary, links);
+  assert.deepEqual(films.map(movie => [movie.id, movie.vibixId, movie.poster, movie.posterAlternates]), [
+    [326, 9377, 'https://example.org/legacy.jpg', ['https://example.org/vibix.jpg']],
+    [333, 1189, 'https://example.org/imdb.jpg', undefined],
+  ]);
+  assert.deepEqual(await snapshot.match([primary[0]], new Set([326])), []);
+  assert.deepEqual(await snapshot.match([{ ...primary[0], type: 'series' }], new Set()), []);
+});
+
+test('Vibix entries synchronized by older versions can still play by their saved ID', () => {
+  const url = new URL(vibixSource(VIBIX_ID_BASE + 9377, undefined, undefined, 'series').url);
+  assert.equal(url.searchParams.get('series'), '9377');
+});

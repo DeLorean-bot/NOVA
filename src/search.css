@@ -1,10 +1,11 @@
 /* The input holds its size while matching titles expand below it. */
 .docs-search {
-  --search-field-height: 52px;
+  --search-field-height: 46px;
+  --search-top: clamp(48px, 12vh, 118px);
   --search-tools-height: 44px;
   --search-edge: 12px;
   position: fixed;
-  inset: clamp(48px, 12vh, 118px) 0 auto;
+  inset: var(--search-top) 0 auto;
   width: min(640px, calc(100vw - 32px));
   max-width: none;
   max-height: none;
@@ -17,13 +18,21 @@
   font: inherit;
   animation: docs-search-enter 180ms var(--ease-menu, ease-out);
 }
-.docs-search::backdrop { background: transparent; }
+.docs-search[data-anchored] {
+  --search-top: var(--search-y);
+  --search-field-height: 42px;
+  --search-dialog-width: min(max(360px, var(--search-width)), calc(100vw - 32px));
+  inset-inline: clamp(16px, calc(var(--search-x) - var(--search-dialog-width) / 2), calc(100vw - 16px - var(--search-dialog-width))) auto;
+  width: var(--search-dialog-width);
+  margin: 0;
+}
+.docs-search::backdrop { background: #08091029; }
 .docs-search-panel {
   position: relative;
   isolation: isolate;
   height: var(--search-field-height);
-  max-height: calc(100dvh - clamp(48px, 12vh, 118px) - 16px);
-  border-radius: 26px;
+  max-height: calc(100dvh - var(--search-top) - 16px);
+  border-radius: 17px;
   background: color-mix(in srgb, var(--menu-solid) 24%, var(--menu-glass));
   box-shadow: inset 0 1px 1px #ffffff24,var(--menu-shadow);
   backdrop-filter: var(--menu-blur);
@@ -48,12 +57,44 @@
   gap: 12px;
   height: var(--search-field-height);
   margin: 0;
-  padding: 0 18px 0 20px;
+  padding: 0 10px 0 13px;
   color: var(--secondary);
   background: transparent;
 }
 .docs-search-panel[data-expanded=true] .docs-search-field { background:color-mix(in srgb,var(--menu-solid) 93%, transparent); }
 .docs-search-panel[data-expanded=true] .docs-search-field { box-shadow: inset 0 -1px var(--edge); }
+.docs-search-submit {
+  align-self: stretch;
+  flex: 0 0 20px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  color: var(--secondary);
+  background: transparent;
+}
+.docs-search-submit:enabled:hover { color: var(--fg); }
+.docs-search-voice {
+  position: absolute;
+  inset: 0 auto auto calc(100% + 8px);
+  display: grid;
+  place-items: center;
+  width: var(--search-field-height);
+  min-height: var(--search-field-height);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: var(--fg);
+  background: var(--menu-solid);
+  box-shadow: var(--menu-shadow);
+}
+.docs-search-voice:is(:hover,[aria-pressed=true]) { background: var(--raised); }
+.docs-search-voice[aria-pressed=true] { color: var(--accent); }
+.docs-search-voice-status { padding: 7px 15px; }
+@media (max-width: 740px) {
+  .docs-search:not([data-anchored]) { width: calc(100vw - 80px); margin-inline: 16px auto; }
+}
+.docs-search-submit:disabled { color: var(--muted); }
 .docs-search-field input {
   flex: 1;
   min-width: 0;
@@ -235,7 +276,7 @@
 .search-result-art > img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .search-result-art .poster-unavailable { display: grid; place-items: center; padding: 0; }
 .search-result-art .poster-unavailable > span:last-child { display: none; }
-@keyframes docs-search-enter { from { opacity: 0; translate: 0 -4px; } to { opacity: 1; translate: none; } }
+@keyframes docs-search-enter { from { opacity: 0; } to { opacity: 1; } }
 @media (hover: hover) {
   .docs-search-result:hover > .material-symbol, .docs-search-all:hover > .material-symbol { translate: 3px 0; }
 }

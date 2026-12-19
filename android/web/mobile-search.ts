@@ -2,8 +2,8 @@ import { externalTitle, metadataPage } from '../../electron/library-source.cjs'
 import { findPlotMovies, plotWords } from '../../electron/plot-lookup.cjs'
 import { getContent, searchMovies } from '../../src/search'
 import type { Movie, SearchPhase } from '../../src/types'
-import { request, vibixPage } from './catalog'
-import { mergeCatalogMovies, VIBIX_ID_BASE } from '../../electron/core.cjs'
+import { mergeWithVibix, request, vibixPage } from './catalog'
+import { VIBIX_ID_BASE } from '../../electron/core.cjs'
 
 function getMetadata(params: Record<string, string>, page: number, signal: AbortSignal) {
   return request('metadata', { ...params, page: String(page) }, signal).then(result => metadataPage(result, page))
@@ -16,12 +16,18 @@ async function lookupId(params: Record<string, string>, signal: AbortSignal) {
   ])
   const other = extra.status === 'fulfilled' ? extra.value : null
   if (primary.status === 'rejected' && !other?.movies.length) throw primary.reason
-  return { movies: mergeCatalogMovies(primary.status === 'fulfilled' ? primary.value.movies : [], other?.movies ?? []) }
+  return { movies: await mergeWithVibix(primary.status === 'fulfilled' ? primary.value.movies : [], other?.movies) }
 }
 
 export async function movieDetails(id: number, signal: AbortSignal) {
   const { movies } = await lookupId({ kp: String(id) }, signal)
   return movies.find(movie => movie.id === id)
+}
+
+export async function lookupPosterMetadata(movie: Movie, identity: string) {
+  const imdb = identity.startsWith('tt')
+  const result = await getMetadata(imdb ? { imdb: identity } : { kp: identity }, 1, AbortSignal.timeout(7000))
+  return result.movies.find(item => item.type === movie.type && (imdb ? item.imdbId === identity : item.id === movie.id))
 }
 
 const titleKey = (text?: string) => (text || '').toLocaleLowerCase('ru').replace(/ё/g, 'е').replace(/[^\p{L}\p{N}]+/gu, '')
@@ -44,7 +50,7 @@ export async function findMovies(text: string, page: number, signal: AbortSignal
   const vibix = extra?.status === 'fulfilled' ? extra.value : null
   if (legacy?.status === 'rejected' && !vibix) throw legacy.reason
   const original = legacy?.status === 'fulfilled' ? legacy.value : empty
-  const titles = { movies: mergeCatalogMovies(original.movies, vibix?.movies ?? []), nextPage: original.nextPage || vibix?.nextPage || null }
+  const titles = { movies: await mergeWithVibix(original.movies, vibix?.movies), nextPage: original.nextPage || vibix?.nextPage || null }
   if (page > 1) return titles
   showTitles(titles.movies)
   const words = plotWords(text)

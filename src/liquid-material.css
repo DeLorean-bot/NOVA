@@ -1,21 +1,27 @@
-/* A single artwork layer gives translucent surfaces something to sample on quiet pages. */
+/* The canvas and adjacent controls sample the same soft artwork layer. */
 .nova-ambient { overflow: hidden; }
 .mobile-shell { isolation: isolate; }
 .mobile-shell > .nova-ambient { position: fixed; inset: 0; z-index: -1; pointer-events: none; }
-.nova-ambient img { display: none; }
+.nova-ambient-art { display: none; }
 .player-immersive .nova-ambient { display: none; }
 
 @media (prefers-reduced-transparency: no-preference) and (forced-colors: none) {
   @supports (backdrop-filter: blur(1px)) {
     :root {
-      --nova-glass-base: #13151c;
-      --nova-glass-ink: #e9edf7;
+      --nova-glass-base: #18191d;
+      --nova-glass-ink: #efeff3;
       --nova-glass-tint: color-mix(in srgb, var(--nova-glass-base) 58%, transparent);
       --nova-glass-rim: color-mix(in srgb, var(--nova-glass-ink) 17%, transparent);
       --nova-glass-sheen: color-mix(in srgb, var(--nova-glass-ink) 13%, transparent);
       --nova-glass-effect: blur(19px) saturate(145%);
       --nova-glass-fill: linear-gradient(154deg,var(--nova-glass-sheen),transparent 43%),var(--nova-glass-tint);
       --nova-glass-shadow: inset 0 1px 0 var(--nova-glass-rim), inset 0 -1px 0 #0002, 0 8px 26px #0002;
+      --nova-chrome-fill: linear-gradient(180deg,var(--nova-glass-sheen),transparent 82%),
+        color-mix(in srgb,var(--canvas,var(--chrome)) 54%,transparent);
+      --nova-chrome-blur: blur(27px) saturate(155%);
+      --nova-nav-fill: linear-gradient(160deg,var(--nova-glass-sheen),transparent 53%),
+        color-mix(in srgb,var(--nova-glass-base) 27%,transparent);
+      --nova-field-fill: color-mix(in srgb,var(--nova-glass-base) 46%,transparent);
     }
     :root:is([data-theme=light],[data-mobile-theme=light]) {
       --nova-glass-base: #f3f5fa;
@@ -26,27 +32,49 @@
     }
     .nova-ambient {
       background:
-        radial-gradient(ellipse at 28% -22%,color-mix(in srgb,var(--accent,#537aff) 38%, transparent),transparent 64%),
+        radial-gradient(ellipse 64% 220px at 31% 0,color-mix(in srgb,var(--accent) 15%,transparent),transparent),
+        radial-gradient(ellipse 46% 200px at 79% 0,color-mix(in srgb,var(--nova-glass-ink) 9%,transparent),transparent),
         var(--canvas,var(--chrome));
     }
-    .nova-ambient img {
+    .nova-ambient-art {
       display: block;
       position: absolute;
-      inset: -60px -45px auto;
-      width: calc(100% + 90px);
-      height: min(68dvh,590px);
-      object-fit: cover;
-      opacity: .43;
-      filter: blur(48px) saturate(125%);
-      mask-image: linear-gradient(black 17%, #000b 45%, transparent 100%);
+      inset: -9%;
+      opacity: .49;
+      filter: blur(76px) saturate(58%);
     }
-    .nova-ambient img[hidden] { display: none; }
-    :root:is([data-theme=light],[data-mobile-theme=light]) .nova-ambient img { opacity: .3; }
+    .nova-ambient-art img {
+      position: absolute;
+      width: 91%;
+      height: 106%;
+      object-fit: cover;
+      object-position: center 40%;
+      mask-image: radial-gradient(ellipse at center, black 21%, transparent 74%);
+    }
+    .nova-ambient-art img:first-child { inset: -24% auto auto -23%; }
+    .nova-ambient-art img:nth-child(2) { inset: -7% -28% auto auto; }
+    .nova-ambient-art img:nth-child(3) { inset: auto auto -31% -10%; }
+    .nova-ambient-art img:only-child {
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      mask-image: linear-gradient(#000c,black 28%,#0007 92%);
+    }
+    .nova-ambient:has(.nova-ambient-art)::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: linear-gradient(180deg,
+        color-mix(in srgb,var(--canvas,var(--chrome)) 25%,transparent),
+        color-mix(in srgb,var(--canvas,var(--chrome)) 51%,transparent));
+    }
+    :root:is([data-theme=light],[data-mobile-theme=light]) .nova-ambient-art { opacity: .43; }
 
-    .app .app-header :is(.nav-pill,.nav-round),
-    .app :is(.home-tools,.settings-panel,.settings-sections,.playback-choices,.community-invitation,.resume-entry),
+    .app :is(.settings-panel,.settings-sections,.settings-update,.profile-banner,.profile-destinations,.playback-choices,.community-invitation,.resume-entry,.player-preview),
+    .app .catalog-content .section-navigation,
+    .app .catalog-content .filterbar :is(.select-trigger,.format-tabs,.catalog-layout),
     .app .catalog-scene > .home-library,
-    .app .catalog-content .catalog-tools-bar,
     .docs-search .docs-search-panel,
     .docs-search .docs-search-menu,
     .header-menu .header-menu-surface,
@@ -54,7 +82,7 @@
     .control-menu,
     .feedback-toast.nl-feedback,
     .support-dialog,
-    .mobile-shell :is(.mobile-chrome[data-home=true],.mobile-account-menu,.mobile-search,.account-rows,.detail-lead,.mobile-update-banner),
+    .mobile-shell :is(.mobile-account-menu,.account-rows,.detail-lead,.mobile-update-banner),
     .mobile-shell .home-library-sheet,
     .player-page :is(.track-sheet,.player-island) {
       background: var(--nova-glass-fill);
@@ -64,16 +92,86 @@
       backdrop-filter: var(--nova-glass-effect);
     }
 
-    /* The controls in a glass surface share its blur rather than adding filters of their own. */
-    .app .home-tools :is(.home-tool,.home-genre-items button[aria-pressed=false]) {
-      background: color-mix(in srgb, currentColor 7%, transparent);
+    .app-header { background: none; }
+    .app-header::before,
+    .app .catalog-scene[data-home=true]::before,
+    .mobile-shell .mobile-chrome:is([data-home=true], [data-search=true]) {
+      background: var(--nova-chrome-fill);
       border-color: var(--nova-glass-rim);
+      box-shadow: 0 10px 22px #0002;
+      -webkit-backdrop-filter: var(--nova-chrome-blur);
+      backdrop-filter: var(--nova-chrome-blur);
     }
-    .app .home-tools :is(.home-tool:hover,.home-genre-items button[aria-pressed=false]:hover) {
+    .app-header:has(~ .workspace .catalog-scene[data-home=true])::before { content: none; }
+    .app .catalog-scene[data-home=true]::before {
+      content: '';
+      position: absolute;
+      inset: 0 0 auto;
+      height: var(--home-content-top);
+      z-index: 3;
+      pointer-events: none;
+    }
+    .app .catalog-scene > .home-tools { background: transparent; }
+    .app .app-header :is(.nav-pill,.nav-round),
+    .mobile-shell .mobile-chrome:is([data-home=true], [data-search=true]) .mobile-bar :is(.segments,.mobile-account-trigger,.mobile-search) {
+      background: var(--nova-field-fill);
+      border-color: var(--nova-glass-rim);
+      box-shadow: none;
+      -webkit-backdrop-filter: var(--nova-glass-effect);
+      backdrop-filter: var(--nova-glass-effect);
+    }
+    .app .app-header .header-navigation :is(.header-brand,.primary-navigation) {
+      background: transparent;
+      box-shadow: none;
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
+    .app .app-header .header-navigation :is(.header-brand,.primary-navigation)::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      border-radius: inherit;
+      pointer-events: none;
+      background: color-mix(in srgb,var(--nova-glass-base) 49%,transparent);
+      box-shadow: inset 0 0 0 1px color-mix(in srgb,var(--nova-glass-ink) 7%,transparent), 0 5px 16px #0003;
+      -webkit-backdrop-filter: blur(17px) saturate(145%);
+      backdrop-filter: blur(17px) saturate(145%);
+    }
+    .app .app-header .header-search,
+    .mobile-shell .mobile-chrome[data-search=true] .mobile-bar .mobile-search {
+      background: var(--nova-field-fill);
+      box-shadow: inset 0 1px 1px var(--nova-glass-sheen), 0 3px 10px #0002;
+    }
+    .docs-search .docs-search-panel {
+      background: linear-gradient(154deg,var(--nova-glass-sheen),transparent 50%),
+        color-mix(in srgb,var(--nova-glass-base) 72%,transparent);
+      box-shadow: inset 0 0 0 1px var(--nova-glass-rim), inset 0 1px 1px var(--nova-glass-sheen), 0 16px 38px #0005;
+      backdrop-filter: var(--nova-chrome-blur);
+    }
+    .docs-search-panel[data-expanded=true] .docs-search-field {
+      background: color-mix(in srgb,var(--nova-glass-base) 78%,transparent);
+    }
+    .app .catalog-scene > .home-library,
+    .mobile-shell .home-library-sheet {
+      box-shadow: 0 12px 28px #0003;
+    }
+
+    .app .catalog-content .filterbar .select-trigger {
+      background: var(--nova-glass-fill) !important;
+      border-color: transparent !important;
+    }
+    .app .catalog-content .filterbar .select-trigger:is(:hover,[aria-expanded=true]) {
+      background: color-mix(in srgb,var(--nova-glass-ink) 16%,var(--nova-glass-tint)) !important;
+    }
+    .app .home-tools .home-tool {
+      background: color-mix(in srgb,currentColor 8%,transparent);
+      border-color: transparent;
+    }
+    .app .home-tools .home-tool:hover {
       background: color-mix(in srgb, currentColor 13%, transparent);
     }
-    .app .home-tools, .app .catalog-content .catalog-tools-bar { border-radius: 13px; padding-inline: 5px; }
-    .app .app-header :is(.nav-pill,.nav-round):hover,
+    .app .app-header :is(.header-profile,.nav-round):not(.header-search):hover,
     .header-menu:hover .header-menu-surface { background: var(--nova-glass-fill); border-color: var(--nova-glass-rim); }
     .app .home-resume-shelf .home-resume-card,
     .mobile-shell .home-resume-shelf .home-resume-card {
@@ -83,24 +181,12 @@
     .app .home-resume-shelf .home-resume-card:enabled:hover,
     .mobile-shell .home-resume-shelf .home-resume-card:enabled:hover { background: var(--nova-glass-fill); }
 
-    .mobile-shell .mobile-chrome[data-home=true] :is(.segments,.mobile-account-trigger) {
-      background: color-mix(in srgb,var(--nova-glass-base) 45%,transparent);
-      -webkit-backdrop-filter: none;
-      backdrop-filter: none;
-    }
     .mobile-shell .mobile-chrome[data-home=true] .home-tools { background: none; }
     .mobile-shell .detail-lead::before { background: transparent; }
-    .mobile-shell .mobile-nav::after { background: var(--nova-glass-fill); }
-  }
-}
-@media (min-width: 600px) and (prefers-reduced-transparency: no-preference) and (forced-colors: none) {
-  @supports (backdrop-filter: blur(1px)) {
-    .mobile-shell .mobile-nav {
-      background: var(--nova-glass-fill);
+    .mobile-shell .mobile-nav::after {
+      background: var(--nova-nav-fill);
       border-color: var(--nova-glass-rim);
-      box-shadow: var(--nova-glass-shadow);
-      -webkit-backdrop-filter: var(--nova-glass-effect);
-      backdrop-filter: var(--nova-glass-effect);
+      box-shadow: inset 0 1px 0 var(--nova-glass-sheen), 0 8px 26px #0003;
     }
   }
 }

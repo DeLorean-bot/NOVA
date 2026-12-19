@@ -1,5 +1,11 @@
 import type { Movie } from './types'
 
+function posterAlternates(main: Movie, extra: Movie) {
+  const poster = main.poster || extra.poster
+  return [...new Set([extra.poster, ...(main.posterAlternates ?? []), ...(extra.posterAlternates ?? [])])]
+    .filter(url => url && url !== poster).slice(0, 4)
+}
+
 // Providers paginate independently, so the same title can reappear on a later page.
 export function appendCatalogPage(previous: Movie[], page: Movie[]) {
   const movies = new Map<number, Movie>()
@@ -13,7 +19,7 @@ export function appendCatalogPage(previous: Movie[], page: Movie[]) {
       ? [old, movie] : [movie, old]
     const merged = extra ? {
       ...extra, ...main, vibixId: main.vibixId ?? extra.vibixId,
-      cover: main.cover || extra.cover, poster: main.poster || extra.poster,
+      cover: main.cover || extra.cover, poster: main.poster || extra.poster, posterAlternates: posterAlternates(main, extra),
       description: main.description || extra.description, imdbId: main.imdbId || extra.imdbId,
     } : main
     movies.set(merged.id, merged)

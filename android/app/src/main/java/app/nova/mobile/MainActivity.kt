@@ -18,6 +18,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.speech.RecognizerIntent
 import android.util.Base64
 import android.view.MotionEvent
 import android.view.View
@@ -202,6 +203,10 @@ class MainActivity : Activity() {
                     "update-check" -> { AndroidUpdates.check(this@MainActivity, manual = true); return }
                     "update-install" -> { installUpdate(); return }
                     "update-notifications" -> { enableUpdateNotifications(); return }
+                    "voice-search-ru", "voice-search-en" -> {
+                        startVoiceSearch(if (data.endsWith("-en")) "en-US" else "ru-RU")
+                        return
+                    }
                     "profile-pick-avatar" -> { pickAvatar(); return }
                     "theme-light", "theme-dark", "theme-system" -> {
                         themeMode = data.removePrefix("theme-")
@@ -285,6 +290,22 @@ class MainActivity : Activity() {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == 62 && packageManager.canRequestPackageInstalls()) installUpdate()
         if (requestCode == 63 && resultCode == RESULT_OK) data?.data?.let(::readAvatar)
+        if (requestCode == voiceSearchRequest) {
+            val query = if (resultCode == RESULT_OK)
+                data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.trim()?.take(500) else null
+            sendUpdateMessage("voice-search-result", JSONObject().put("query", query ?: ""))
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun startVoiceSearch(language: String) {
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE, language)
+            .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+            .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+        runCatching { startActivityForResult(intent, voiceSearchRequest) }
+            .onFailure { sendUpdateMessage("voice-search-unavailable") }
     }
 
     @Suppress("DEPRECATION")
@@ -555,6 +576,7 @@ class MainActivity : Activity() {
     }
 }
 
+private const val voiceSearchRequest = 64
 private const val appHost = "appassets.androidplatform.net"
 private const val appPage = "/app/index.html"
 

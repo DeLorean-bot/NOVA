@@ -56,7 +56,6 @@ export function TabBar<T extends Tab>({ tabs, active, label, minimize, select }:
   function press(e: PointerEvent<HTMLElement>) {
     if (!e.isPrimary || e.button !== 0) return
     skipClick.current = false
-    if (!matchMedia('(max-width: 599px)').matches) return
     const button = (e.target as Element).closest('button')
     if (!button) return
     const root = e.currentTarget

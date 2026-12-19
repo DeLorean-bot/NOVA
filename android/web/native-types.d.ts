@@ -14,7 +14,10 @@ declare module '*.cjs' {
   export function vibixSource(id: number, imdbId?: string, vibixId?: number, type?: 'film' | 'series'): { name: string; url: string; translations: [] }
   export function vibixMovie(value: unknown): import('../../src/types').Movie
   export const VIBIX_ID_BASE: number
-  export function createVibixSnapshot(request: typeof fetch, bundled: (type: string) => Promise<unknown>): (params: Record<string, string>, blocked: Set<number>) => Promise<{ items: unknown[]; nextPage: number | null } | null>
+  export function createVibixSnapshot(request: typeof fetch, bundled: (type: string) => Promise<unknown>): {
+    (params: Record<string, string>, blocked: Set<number>): Promise<{ items: unknown[]; nextPage: number | null } | null>
+    match(movies: import('../../src/types').Movie[], blocked: Set<number>): Promise<import('../../src/types').Movie[]>
+  }
   export function metadataPage(value: unknown, page: number): {
     movies: (import('../../src/types').Movie & { tmdbId?: string })[]; nextPage: number | null
   }

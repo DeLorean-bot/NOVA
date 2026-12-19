@@ -1,4 +1,4 @@
-const { movieId, webUrl } = require('./core.cjs');
+const { movieId, webUrl, mergePosterArtwork } = require('./core.cjs');
 
 const kinds = /^(favorite|history|position|score|opinion):([1-9]\d{0,11})$/;
 const MAX_RECORDS = 10000;
@@ -30,7 +30,9 @@ function movie(value) {
     id, title: brief(value.title, 250) || String(id), original: brief(value.original, 250),
     type: value.type === 'series' ? 'series' : 'film', year: Number(value.year) || null,
     rating: Number(value.rating) > 0 && Number(value.rating) <= 10 ? Number(value.rating) : null,
-    poster: safeUrl(value.poster), cover: safeUrl(value.cover),
+    ...mergePosterArtwork(value), cover: safeUrl(value.cover),
+    ...(Number.isSafeInteger(value.vibixId) && value.vibixId > 0 && value.vibixId < 100_000_000_000 ? { vibixId: value.vibixId } : {}),
+    ...(/^tt\d{7,10}$/.test(value.imdbId) ? { imdbId: value.imdbId } : {}),
     genres: Array.isArray(value.genres) ? value.genres.slice(0, 5).map(g => brief(g, 80)).filter(Boolean) : [],
   };
 }

@@ -19,7 +19,9 @@ export function subscribeMobileEvents(listener: (message: MobileEvent) => void) 
 }
 
 export function mobileCommand(command: string) {
-  port?.postMessage(command)
+  if (!port) return false
+  port.postMessage(command)
+  return true
 }
 
 window.addEventListener('message', event => {

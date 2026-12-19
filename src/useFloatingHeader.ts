@@ -3,7 +3,7 @@ import { useLayoutEffect, type RefObject } from 'react'
 /** The header floats over the current scroll surface, including after page remounts. */
 export function useFloatingHeader(header: RefObject<HTMLElement | null>) {
   useLayoutEffect(() => {
-    const node = header.current, workspace = document.querySelector('.workspace')
+    const node = header.current, workspace = document.querySelector<HTMLElement>('.workspace')
     if (!node || !workspace) return
     const viewport = () => workspace.querySelector<HTMLElement>('.catalog-content,.page-frame')
     const sync = (view: HTMLElement | null) => {
@@ -14,19 +14,30 @@ export function useFloatingHeader(header: RefObject<HTMLElement | null>) {
       const view = event.target
       if (view instanceof HTMLElement && view.matches('.catalog-content,.page-frame') && workspace.contains(view)) sync(view)
     }
-    const wheel = (event: WheelEvent) => {
+    const wheel = (event: WheelEvent, cancelDefault = true) => {
       const view = viewport()
       if (!view || event.ctrlKey || event.defaultPrevented) return
-      event.preventDefault()
+      if (cancelDefault) event.preventDefault()
       const unit = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 20 : event.deltaMode === WheelEvent.DOM_DELTA_PAGE ? view.clientHeight : 1
       view.dispatchEvent(new Event('kadr:scroll-intent'))
       view.scrollBy({ top: event.deltaY * unit, left: event.deltaX * unit, behavior: 'instant' })
+    }
+    const toolbarWheel = (event: WheelEvent) => {
+      if (!(event.target instanceof Element) || !event.target.closest('.home-tools') ||
+          event.shiftKey || Math.abs(event.deltaX) >= Math.abs(event.deltaY)) return
+      wheel(event, false)
     }
     const observer = new MutationObserver(() => sync(viewport()))
     observer.observe(workspace, { childList: true })
     workspace.addEventListener('scroll', scroll, { capture: true, passive: true })
     node.addEventListener('wheel', wheel, { passive: false })
+    workspace.addEventListener('wheel', toolbarWheel, { passive: true })
     sync(viewport())
-    return () => { observer.disconnect(); workspace.removeEventListener('scroll', scroll, true); node.removeEventListener('wheel', wheel) }
+    return () => {
+      observer.disconnect()
+      workspace.removeEventListener('scroll', scroll, true)
+      workspace.removeEventListener('wheel', toolbarWheel)
+      node.removeEventListener('wheel', wheel)
+    }
   }, [header])
 }
