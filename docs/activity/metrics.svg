@@ -1,28 +1,28 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 264" role="img"
     aria-labelledby="title description">
   <title id="title">NOVA GitHub activity</title>
-  <desc id="description">2 stars and 140 Windows downloads on 2026-12-18. 27 daily samples.</desc>
+  <desc id="description">2 stars and 146 Windows downloads on 2026-12-19. 28 daily samples.</desc>
   <rect width="960" height="264" rx="22" fill="#0e1015"/>
   <g font-family="Segoe UI, Arial, sans-serif">
     <rect x="18" y="16" width="456" height="202" rx="16" fill="#171a21" stroke="#30343d"/>
     <text x="38" y="45" fill="#d2d8e6" font-size="14">Repository stars</text>
     <text x="38" y="71" fill="#fff" font-size="21" font-weight="600">2 stars</text>
     <path d="M63 173H431" stroke="#333844"/><text x="54" y="177" text-anchor="end" fill="#a9b1c3" font-size="11">0</text><path d="M63 132H431" stroke="#333844"/><text x="54" y="136" text-anchor="end" fill="#a9b1c3" font-size="11">1</text><path d="M63 91H431" stroke="#333844"/><text x="54" y="95" text-anchor="end" fill="#a9b1c3" font-size="11">2</text>
-    <polyline points="63.0,132.0 76.1,132.0 89.3,91.0 102.4,91.0 115.6,91.0 128.7,91.0 141.9,91.0 155.0,91.0 168.1,91.0 181.3,91.0 194.4,91.0 207.6,91.0 233.9,91.0 247.0,91.0 260.1,91.0 273.3,91.0 286.4,91.0 299.6,91.0 312.7,91.0 325.9,91.0 339.0,91.0 352.1,91.0 365.3,91.0 378.4,91.0 404.7,91.0 417.9,91.0 431.0,91.0" fill="none" stroke="#819cff" stroke-width="2.5"/>
+    <polyline points="63.0,132.0 75.7,132.0 88.4,91.0 101.1,91.0 113.8,91.0 126.4,91.0 139.1,91.0 151.8,91.0 164.5,91.0 177.2,91.0 189.9,91.0 202.6,91.0 228.0,91.0 240.7,91.0 253.3,91.0 266.0,91.0 278.7,91.0 291.4,91.0 304.1,91.0 316.8,91.0 329.5,91.0 342.2,91.0 354.9,91.0 367.6,91.0 392.9,91.0 405.6,91.0 418.3,91.0 431.0,91.0" fill="none" stroke="#819cff" stroke-width="2.5"/>
     <circle cx="431" cy="91" r="4" fill="#819cff"/>
     <text x="63" y="199" text-anchor="start" font-size="11" fill="#a9b1c3">2026-11-20</text>
-    <text x="431" y="199" text-anchor="end" font-size="11" fill="#a9b1c3">2026-12-18</text>
+    <text x="431" y="199" text-anchor="end" font-size="11" fill="#a9b1c3">2026-12-19</text>
   </g>
   <g font-family="Segoe UI, Arial, sans-serif">
     <rect x="486" y="16" width="456" height="202" rx="16" fill="#171a21" stroke="#30343d"/>
     <text x="506" y="45" fill="#d2d8e6" font-size="14">Windows downloads</text>
-    <text x="506" y="71" fill="#fff" font-size="21" font-weight="600">140 downloads</text>
-    <path d="M531 173H899" stroke="#333844"/><text x="522" y="177" text-anchor="end" fill="#a9b1c3" font-size="11">0</text><path d="M531 132H899" stroke="#333844"/><text x="522" y="136" text-anchor="end" fill="#a9b1c3" font-size="11">70</text><path d="M531 91H899" stroke="#333844"/><text x="522" y="95" text-anchor="end" fill="#a9b1c3" font-size="11">140</text>
-    <polyline points="531.0,166.6 544.1,166.0 557.3,151.3 570.4,146.1 583.6,133.2 596.7,119.7 609.9,118.5 623.0,115.6 636.1,112.7 649.3,112.7 662.4,112.1 675.6,109.7 701.9,109.7 715.0,109.7 728.1,106.2 741.3,106.2 754.4,106.2 767.6,103.9 780.7,103.9 793.9,103.9 807.0,103.9 820.1,102.1 833.3,102.1 846.4,98.0 872.7,96.3 885.9,96.3 899.0,91.0" fill="none" stroke="#67d4ad" stroke-width="2.5"/>
+    <text x="506" y="71" fill="#fff" font-size="21" font-weight="600">146 downloads</text>
+    <path d="M531 173H899" stroke="#333844"/><text x="522" y="177" text-anchor="end" fill="#a9b1c3" font-size="11">0</text><path d="M531 132H899" stroke="#333844"/><text x="522" y="136" text-anchor="end" fill="#a9b1c3" font-size="11">73</text><path d="M531 91H899" stroke="#333844"/><text x="522" y="95" text-anchor="end" fill="#a9b1c3" font-size="11">146</text>
+    <polyline points="531.0,166.8 543.7,166.3 556.4,152.2 569.1,147.2 581.8,134.8 594.4,121.9 607.1,120.8 619.8,118.0 632.5,115.2 645.2,115.2 657.9,114.6 670.6,112.3 696.0,112.3 708.7,112.3 721.3,109.0 734.0,109.0 746.7,109.0 759.4,106.7 772.1,106.7 784.8,106.7 797.5,106.7 810.2,105.0 822.9,105.0 835.6,101.1 860.9,99.4 873.6,99.4 886.3,94.4 899.0,91.0" fill="none" stroke="#67d4ad" stroke-width="2.5"/>
     <circle cx="899" cy="91" r="4" fill="#67d4ad"/>
     <text x="531" y="199" text-anchor="start" font-size="11" fill="#a9b1c3">2026-11-20</text>
-    <text x="899" y="199" text-anchor="end" font-size="11" fill="#a9b1c3">2026-12-18</text>
+    <text x="899" y="199" text-anchor="end" font-size="11" fill="#a9b1c3">2026-12-19</text>
   </g>
-  <text x="32" y="242" fill="#a9b1c3" font-family="Segoe UI, Arial, sans-serif" font-size="12">GitHub · 2026-12-18 UTC · 27 daily samples</text>
-  <text x="927" y="242" text-anchor="end" fill="#a9b1c3" font-family="Segoe UI, Arial, sans-serif" font-size="12">Installer 90 · ZIP 50</text>
+  <text x="32" y="242" fill="#a9b1c3" font-family="Segoe UI, Arial, sans-serif" font-size="12">GitHub · 2026-12-19 UTC · 28 daily samples</text>
+  <text x="927" y="242" text-anchor="end" fill="#a9b1c3" font-family="Segoe UI, Arial, sans-serif" font-size="12">Installer 94 · ZIP 52</text>
 </svg>
