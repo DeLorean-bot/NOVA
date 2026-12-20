@@ -116,15 +116,34 @@ function LibraryGroup({ label, icon: Icon, compact, expand, children }: {
   const panel = useId()
   const [open, setOpen] = useState(true)
   const expanded = open && !compact
+  const heading = useRef<HTMLButtonElement>(null)
+  const reveal = useRef(false)
+  useLayoutEffect(() => {
+    if (!expanded || !reveal.current || !heading.current) return
+    reveal.current = false
+    const button = heading.current
+    const rail = button.closest('aside')
+    if (!rail) return
+    // Wait for earlier groups to settle before revealing a shortcut below the fold.
+    const transitions = rail.getAnimations({ subtree: true })
+      .filter(animation => animation instanceof CSSTransition && animation.transitionProperty === 'grid-template-rows')
+    let cancelled = false
+    void Promise.allSettled(transitions.map(animation => animation.finished)).then(() => {
+      if (cancelled) return
+      const offset = button.getBoundingClientRect().top - rail.getBoundingClientRect().top
+      if (offset > rail.clientHeight - 100) rail.scrollTop += offset - 6
+    })
+    return () => { cancelled = true }
+  }, [expanded])
   return <section className="home-library-section" aria-label={label} data-open={expanded}>
-    <h3><button type="button" className="home-library-heading" aria-label={label} title={compact ? label : undefined}
+    <h3><button ref={heading} type="button" className="home-library-heading" aria-label={label} title={compact ? label : undefined}
       aria-expanded={expanded} aria-controls={panel} onClick={() => {
-        if (compact) { setOpen(true); expand?.() }
+        if (compact) { reveal.current = true; setOpen(true); expand?.() }
         else setOpen(previous => !previous)
       }}>
-      <Icon aria-hidden="true" size={17}/>
+      <Icon aria-hidden="true" size={20}/>
       <span>{label}</span>
-      <ChevronDown className="home-library-chevron" aria-hidden="true" size={14}/>
+      <ChevronDown className="home-library-chevron" aria-hidden="true" size={17}/>
     </button></h3>
     <div className="home-library-expand" id={panel} inert={!expanded} aria-hidden={!expanded}>
       <div className="home-library-items">{children}</div>
@@ -132,20 +151,44 @@ function LibraryGroup({ label, icon: Icon, compact, expand, children }: {
   </section>
 }
 
+function LibraryList({ movies, render }: { movies: Movie[]; render: (movie: Movie) => ReactNode }) {
+  const [all, setAll] = useState(false)
+  const [loaded, setLoaded] = useState(false)
+  const panel = useId()
+  return <>
+    {movies.slice(0, 5).map(render)}
+    {movies.length > 5 && <>
+      <div className="home-library-expand" id={panel} inert={!all} aria-hidden={!all}>
+        <div className="home-library-items">{loaded && movies.slice(5).map(render)}</div>
+      </div>
+      <button className="home-library-more" type="button" aria-expanded={all} aria-controls={panel}
+        onClick={() => { setLoaded(true); setAll(previous => !previous) }}>
+        <ChevronDown size={17} aria-hidden="true"/>{all ? t('Свернуть') : t('Показать ещё')}
+      </button>
+    </>}
+  </>
+}
+
 export function HomeLibrary({ id, compact = false, expand, favorites, details, history, choices, watch, busy }: HomeLibraryProps) {
-  const [allWatching, setAllWatching] = useState(false)
-  const [allFavorites, setAllFavorites] = useState(false)
   const watching = resumableMovies(history)
   const watchedIds = new Set(watching.map(movie => movie.id))
   const series = favorites.filter(movie => movie.type === 'series' && !watchedIds.has(movie.id))
   const tracks = new Map(choices?.map(choice => [choice.id, choice]))
   const artwork = [...watching, ...series].find(movie => movie.cover || movie.poster)
-  const resumeHeading = t('Продолжить просмотр')
+  const resumeHeading = t('Продолжить')
   const favoriteHeading = t('Любимые сериалы')
-  return <aside id={id} className="home-library" aria-label={t('Мой просмотр')} data-compact={compact}>
+  return <aside id={id} className="home-library" aria-label={t('Мой просмотр')} data-compact={compact}
+    onPointerDown={event => {
+      if (event.pointerType === 'mouse' && event.button !== 0) return
+      const row = (event.target as Element).closest('button')
+      if (!row || row.disabled) return
+      const rect = row.getBoundingClientRect()
+      row.style.setProperty('--press-x', (event.clientX - rect.left) + 'px')
+      row.style.setProperty('--press-y', (event.clientY - rect.top) + 'px')
+    }}>
     {artwork && <img className="home-library-light" src={artwork.cover || artwork.poster} alt="" decoding="async" aria-hidden="true"/>}
     <LibraryGroup label={resumeHeading} icon={Play} compact={compact} expand={expand}>
-      {watching.length ? watching.slice(0, allWatching ? watching.length : 5).map(movie => {
+      {watching.length ? <LibraryList movies={watching} render={movie => {
         const { quality, progress, episodeLabel, episodeShort } = resumeInfo(movie, tracks.get(movie.id))
         return <button className="home-library-item home-library-resume" key={movie.id}
           type="button" disabled={busy != null} aria-busy={busy === movie.id} onClick={() => watch(movie)}>
@@ -159,19 +202,15 @@ export function HomeLibrary({ id, compact = false, expand, favorites, details, h
             <ResumeLine movie={movie}/>
           </span>
         </button>
-      }) : <p className="home-library-empty">{t('Нет незавершённых просмотров')}</p>}
-      {watching.length > 5 && <button className="home-library-more" type="button" aria-expanded={allWatching}
-        onClick={() => setAllWatching(open => !open)}>{allWatching ? t('Свернуть') : t('Показать ещё')}</button>}
+      }}/> : <p className="home-library-empty">{t('Нет незавершённых просмотров')}</p>}
     </LibraryGroup>
     {(series.length > 0 || expand) && <LibraryGroup label={favoriteHeading} icon={Bookmark} compact={compact} expand={expand}>
       {series.length === 0 && <p className="home-library-empty">{t('Сохранённых сериалов пока нет')}</p>}
-      {series.slice(0, allFavorites ? series.length : 5).map(movie => <button className="home-library-item" key={movie.id}
+      <LibraryList movies={series} render={movie => <button className="home-library-item" key={movie.id}
         type="button" onClick={() => details(movie)}>
         <span className="home-library-art"><MoviePoster movie={movie} decorative/></span>
         <span className="home-library-text">{title(movie)}</span>
-      </button>)}
-      {series.length > 5 && <button className="home-library-more" type="button" aria-expanded={allFavorites}
-        onClick={() => setAllFavorites(open => !open)}>{allFavorites ? t('Свернуть') : t('Показать ещё')}</button>}
+      </button>}/>
     </LibraryGroup>}
   </aside>
 }

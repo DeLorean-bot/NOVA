@@ -165,7 +165,11 @@
     .docs-search-panel[data-expanded=true] .docs-search-field {
       background: color-mix(in srgb,var(--nova-glass-base) 78%,transparent);
     }
-    .app .catalog-scene > .home-library,
+    .app .catalog-scene > .home-library {
+      background: var(--nova-nav-fill);
+      backdrop-filter: var(--nova-chrome-blur);
+      box-shadow: inset 0 1px 0 var(--nova-glass-rim), 0 8px 26px #0002;
+    }
     .mobile-shell .home-library-sheet {
       box-shadow: 0 12px 28px #0003;
     }
@@ -176,10 +180,6 @@
     }
     .app .catalog-content .filterbar .select-trigger:is(:hover,[aria-expanded=true]) {
       background: color-mix(in srgb,var(--nova-glass-ink) 16%,var(--nova-glass-tint)) !important;
-    }
-    .app .home-tools .home-tool {
-      background: color-mix(in srgb,currentColor 8%,transparent);
-      border-color: transparent;
     }
     .app .home-tools .home-tool:hover {
       background: color-mix(in srgb, currentColor 13%, transparent);

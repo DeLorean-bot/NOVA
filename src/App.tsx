@@ -4,7 +4,7 @@ import { HomeGenres, HomeLibrary, HomeResumeShelf, ALL_GENRES } from './HomeBrow
 import { ResumeShelf } from './ResumeShelf'
 import { quickAccess } from './quickAccess'
 import { useViewingHistory, ViewingHistory } from './ViewingHistory'
-import { ChevronLeft, Copy, Minus, PanelLeft, Square } from 'lucide-react'
+import { ChevronLeft, Copy, Minus, Menu, Square } from 'lucide-react'
 import { genreLabel, getLanguage, setLanguage, t, useLanguage, type LanguageMode } from './i18n'
 import { MoviePoster } from './MoviePoster'
 import { excludesCountry, matchesRegions } from './catalog-regions'
@@ -571,7 +571,7 @@ export default function App() {
           <button type="button" className="home-tool" aria-controls={homeLibraryId}
             aria-expanded={!state.sidebarCollapsed} aria-label={t(state.sidebarCollapsed ? 'Показать боковую панель' : 'Свернуть боковую панель')}
             onClick={()=>api && perform(()=>api.sidebar(!state.sidebarCollapsed))}>
-            <PanelLeft size={18} aria-hidden="true"/>
+            <Menu size={20} aria-hidden="true"/>
           </button>
           <HomeGenres genres={genres} selected={forYou || filter !== 'all' ? '' : genre} select={value => {
             setForYou(false); setFilter('all'); setGenre(value)
