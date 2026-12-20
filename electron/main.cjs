@@ -309,7 +309,7 @@ function tabState(t) {
 }
 
 function snapshot() {
-  return { ...state, community: community && { ...community.state, github: gistCommunity?.state }, tabs: [...tabs.values()].filter(tab => !tab.preview).map(tabState), active, source: SOURCE, immersive: immersive(), fullscreen: Boolean(win && !win.isDestroyed() && win.isFullScreen()) };
+  return { ...state, community: community && { ...community.state, github: gistCommunity?.state }, tabs: [...tabs.values()].filter(tab => !tab.preview).map(tabState), active, source: SOURCE, immersive: immersive(), customCaption: process.platform === 'win32', maximized: Boolean(win && !win.isDestroyed() && win.isMaximized()), fullscreen: Boolean(win && !win.isDestroyed() && win.isFullScreen()) };
 }
 function emit() { if (win && !win.isDestroyed()) win.webContents.send('kadr:state', snapshot()); }
 
@@ -1413,7 +1413,7 @@ async function createWindow() {
     const light = appearance.theme === 'light';
     const color = light ? '#ffffff' : '#0b0b0d';
     win.setBackgroundColor(color);
-    win.setTitleBarOverlay({ color, symbolColor: light ? '#252623' : '#f3f1ed', height: 32 });
+    if (process.platform !== 'win32') win.setTitleBarOverlay({ color, symbolColor: light ? '#252623' : '#f3f1ed', height: 32 });
   });
   Object.assign(state, await appearanceStore.load(state));
   const testDisplay=testProfile&&screen.getPrimaryDisplay();
@@ -1423,7 +1423,7 @@ async function createWindow() {
     title: previewWindow ? 'NOVA Preview' : 'NOVA', width: 1440, height: 940, minWidth: 980, minHeight: 680,...testPosition,
     backgroundColor: state.theme === 'light' ? '#ffffff' : '#0b0b0d', roundedCorners: true, show: false,
     titleBarStyle: 'hidden',
-    titleBarOverlay: { color: state.theme === 'light' ? '#ffffff' : '#0b0b0d', symbolColor: state.theme === 'light' ? '#252623' : '#f3f1ed', height: 32 },
+    titleBarOverlay: process.platform !== 'win32' && { color: state.theme === 'light' ? '#ffffff' : '#0b0b0d', symbolColor: state.theme === 'light' ? '#252623' : '#f3f1ed', height: 32 },
     webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false, backgroundThrottling: false, disableHtmlFullscreenWindowResize: true, additionalArguments: [`--kadr-language=${language}`, `--kadr-language-mode=${languageMode}`, `--kadr-theme=${state.theme}`, `--kadr-motion=${state.motion ? 'on' : 'off'}`, `--kadr-glass-background=${state.glassBackground ? 'on' : 'off'}`, `--kadr-sidebar=${state.sidebarCollapsed ? 'compact' : 'full'}`] },
   });
   if (process.platform === 'win32') {
@@ -1450,6 +1450,8 @@ async function createWindow() {
     if (input.type === 'keyDown' && (input.key === 'Escape' || input.code === 'Escape') && win.isFullScreen() && !concealed) { event.preventDefault(); exitFullscreen(); }
   });
   win.on('resize', layout);
+  win.on('maximize', emit);
+  win.on('unmaximize', emit);
   win.on('focus', syncEscapeShortcut);
   win.on('blur', syncEscapeShortcut);
   win.on('enter-full-screen', () => { syncEscapeShortcut(); layout(); syncPlayerFullscreenControl(); emit(); });

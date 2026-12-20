@@ -134,7 +134,6 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .browser-nav { display: flex; gap: 2px; }
 .compact-button { min-height: 32px; padding: 7px 14px; font-size: 11px; }
 .app .remote-toolbar select { border: 1px solid #ffffff16; background: #24272e; max-width: 240px; }
-.translation-select { max-width: 250px; }
 .remote-slot { flex: 1; min-height: 0; background: #101113; }
 .remote-error { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 12px; color: #d9b5a0; background: #29221d; font-size: 11px; }
 .remote-error button { text-decoration: underline; }

@@ -129,15 +129,6 @@
   :root:not([data-motion=off]) .playback-fullscreen:is(:hover,:focus-visible) path:nth-child(2) { translate: 2px -2px; }
   :root:not([data-motion=off]) .playback-fullscreen:is(:hover,:focus-visible) path:nth-child(3) { translate: -2px 2px; }
   :root:not([data-motion=off]) .playback-fullscreen:is(:hover,:focus-visible) path:nth-child(4) { translate: 2px 2px; }
-  :root:not([data-motion=off]) .playback-audio-icon path { transition: transform var(--icon-response), opacity var(--icon-response); }
-  :root:not([data-motion=off]) .playback-select:is(:hover,:focus-visible) .audio-wave-inner { transform: translateX(1px); }
-  :root:not([data-motion=off]) .playback-select:is(:hover,:focus-visible) .audio-wave-outer { animation: playback-audio-wake 410ms ease-out both; }
   :root:not([data-motion=off]) .playback-source-icon .source-play { transition: transform var(--icon-response), fill-opacity var(--icon-response); }
   :root:not([data-motion=off]) .playback-source-icon .source-progress { transition: stroke-dashoffset var(--duration-move) var(--ease-out), opacity var(--duration-fast) ease; }
-}
-
-@keyframes playback-audio-wake {
-  0%, 100% { transform: translateX(0); opacity: 1; }
-  38% { transform: translateX(2px); opacity: .48; }
-  67% { transform: translateX(1px); opacity: 1; }
 }

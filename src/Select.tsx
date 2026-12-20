@@ -9,7 +9,7 @@ import { MenuIcon } from './MenuIcon'
 import type { MenuIconName } from './types'
 
 export type Choice = { value: string; label: string; icon?:MenuIconName; secondary?: string }
-export function Select({ value, options, onChange, label, className = '', typeahead = false, prefix, leading, playbackIcon }: { value: string; options: Choice[]; onChange: (value: string) => void; label: string; className?: string; typeahead?: boolean; prefix?: string; leading?: React.ReactNode; playbackIcon?: 'source' | 'audio' }) {
+export function Select({ value, options, onChange, label, className = '', typeahead = false, prefix, leading, playbackIcon }: { value: string; options: Choice[]; onChange: (value: string) => void; label: string; className?: string; typeahead?: boolean; prefix?: string; leading?: React.ReactNode; playbackIcon?: 'source' }) {
   const [open, setOpen] = useState(false), id = useId()
   const trigger = useRef<HTMLButtonElement>(null), menu = useRef<HTMLDivElement>(null)
   const focusMenu = useRef<'first'|'last'|null>(null)
@@ -80,8 +80,8 @@ export function Select({ value, options, onChange, label, className = '', typeah
       if(event.key==='ArrowDown'||event.key==='ArrowUp'){event.preventDefault();focusMenu.current=event.key==='ArrowUp'?'last':'first';if(open&&native.enabled)native.focus(focusMenu.current);else if(open){const items=[...menu.current!.querySelectorAll<HTMLButtonElement>('[role=option]')];(focusMenu.current==='last'?items.at(-1):items[0])?.focus()}else setOpen(true)}
       if(event.key==='Escape'&&open){event.preventDefault();close(true)}
     }}>{playbackIcon ? <>
-      {playbackIcon === 'audio' ? <AudioWaves/> : <PlayerScreen/>}
-      <span className="playback-select-value">{playbackIcon === 'audio' && value === '-1' ? label : selected ? t(selected.label) : value}</span>
+      <PlayerScreen/>
+      <span className="playback-select-value">{selected ? t(selected.label) : value}</span>
     </> : <>{leading}{prefix && <span className="select-prefix">{prefix}</span>}{selected&&optionIcon(selected)&&<MenuIcon name={optionIcon(selected)!}/>}<span>{selected ? t(selected.label) : value}</span></>}
     {!playbackIcon && alternatives.length > 0&&<ChevronDown size={14}/>}</button>
     {open&&!native.enabled&&createPortal(<div ref={menu} id={id} className={`control-menu${playbackIcon?' playback-options-menu':''}`} popover="manual" role="listbox" aria-label={label} onKeyDown={event=>{
@@ -114,13 +114,5 @@ function PlayerScreen() {
     <rect x="2" y="4" width="20" height="16" rx="3.5"/>
     <path className="source-play" d="M10 8.5v7l5.5-3.5Z"/>
     <path className="source-progress" d="M6 16.8h12" pathLength="1"/>
-  </svg>
-}
-
-function AudioWaves() {
-  return <svg className="playback-audio-icon" aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M4 10v4h3l4 4V6l-4 4H4Z"/>
-    <path className="audio-wave-inner" d="M14 9a4 4 0 0 1 0 6"/>
-    <path className="audio-wave-outer" d="M17 6a8 8 0 0 1 0 12"/>
   </svg>
 }

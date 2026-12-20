@@ -100,12 +100,10 @@ type HomeLibraryProps = ResumeProps & {
 const title = (movie: Movie) => getLanguage() === 'en' && movie.original ? movie.original : movie.title
 
 function resumeInfo(movie: Movie, saved?: SavedPlaybackChoice) {
-  const savedVoice = movie.resumeVoice || saved?.voiceLabel || saved?.voice
-  const voice = savedVoice?.toLowerCase() === 'профессиональный (дублированный)' ? t('Дубляж') : savedVoice
   const quality = movie.resumeQuality || saved?.qualityLabel || saved?.quality
   const episode = movie.resumeEpisode
   return {
-    voice, quality,
+    quality,
     progress: remainingCaption(movie) || (!episode ? resumeCaption(movie) : ''),
     episodeLabel: episode ? t('Сезон {0} · Серия {1}', episode.season, episode.episode) : '',
     episodeShort: episode ? episode.season + '×' + String(episode.episode).padStart(2, '0') : '',
@@ -148,7 +146,7 @@ export function HomeLibrary({ id, compact = false, expand, favorites, details, h
     {artwork && <img className="home-library-light" src={artwork.cover || artwork.poster} alt="" decoding="async" aria-hidden="true"/>}
     <LibraryGroup label={resumeHeading} icon={Play} compact={compact} expand={expand}>
       {watching.length ? watching.slice(0, allWatching ? watching.length : 5).map(movie => {
-        const { voice, quality, progress, episodeLabel, episodeShort } = resumeInfo(movie, tracks.get(movie.id))
+        const { quality, progress, episodeLabel, episodeShort } = resumeInfo(movie, tracks.get(movie.id))
         return <button className="home-library-item home-library-resume" key={movie.id}
           type="button" disabled={busy != null} aria-busy={busy === movie.id} onClick={() => watch(movie)}>
           <span className="home-library-art"><MoviePoster movie={movie} decorative/></span>
@@ -157,7 +155,7 @@ export function HomeLibrary({ id, compact = false, expand, favorites, details, h
             <small aria-label={[episodeLabel || t('Фильм'), progress].filter(Boolean).join(' · ')}>
               {[episodeShort || t('Фильм'), progress].filter(Boolean).join(' · ')}
             </small>
-            {(voice || quality) && <small>{[voice, quality].filter(Boolean).join(' · ')}</small>}
+            {quality && <small>{quality}</small>}
             <ResumeLine movie={movie}/>
           </span>
         </button>
@@ -197,13 +195,13 @@ export function HomeResumeShelf({ history, choices, watch, more, busy }: ResumeP
     </div>
     <div className="home-resume-track-list" ref={track}>
       {watching.slice(0, 10).map(movie => {
-        const { voice, quality, progress, episodeLabel, episodeShort } = resumeInfo(movie, tracks.get(movie.id))
+        const { quality, progress, episodeLabel, episodeShort } = resumeInfo(movie, tracks.get(movie.id))
         return <button className="home-resume-card" key={movie.id} type="button" disabled={busy != null}
           aria-busy={busy === movie.id} onClick={() => watch(movie)}>
           <span className="home-resume-cover"><MoviePoster movie={movie} decorative/>{quality && <small className="home-resume-quality">{quality}</small>}</span>
           <span className="home-resume-copy">
             <strong>{title(movie)}</strong>
-            {(episodeShort || voice) && <small aria-label={[episodeLabel, voice].filter(Boolean).join(' · ')}>{[episodeShort, voice].filter(Boolean).join(' · ')}</small>}
+            {episodeShort && <small aria-label={episodeLabel}>{episodeShort}</small>}
             <ResumeLine movie={movie}/>
             <small>{progress}</small>
           </span>

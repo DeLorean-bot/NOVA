@@ -4,7 +4,7 @@ import { HomeGenres, HomeLibrary, HomeResumeShelf, ALL_GENRES } from './HomeBrow
 import { ResumeShelf } from './ResumeShelf'
 import { quickAccess } from './quickAccess'
 import { useViewingHistory, ViewingHistory } from './ViewingHistory'
-import { PanelLeft } from 'lucide-react'
+import { ChevronLeft, Copy, Minus, PanelLeft, Square } from 'lucide-react'
 import { genreLabel, getLanguage, setLanguage, t, useLanguage, type LanguageMode } from './i18n'
 import { MoviePoster } from './MoviePoster'
 import { excludesCountry, matchesRegions } from './catalog-regions'
@@ -65,6 +65,7 @@ export default function App() {
   useInputModality()
   useLanguage()
   const [snapshot, setState] = useState(EMPTY)
+  const [captionCollapsed, setCaptionCollapsed] = useState(false)
   const [profileReady, setProfileReady] = useState(!api)
   const [startupDone, setStartupDone] = useState(false)
   const completeStartup = useCallback(() => setStartupDone(true), [])
@@ -519,9 +520,29 @@ export default function App() {
 
   return <div className={`app kadr-topnav${companion?.finished ? ' post-playback' : ''}${state.immersive && (!overlay || companion?.finished) && !unsafeMenu ? ' player-immersive' : ''}`} data-theme={state.theme} data-navigation-instant={navigationInstant}>
     <StartupIntro ready={startupReady} onDone={completeStartup} />
+    <div className="window-bar global-caption">
+      {api && state.customCaption && !state.fullscreen && <div className="caption-actions" data-collapsed={captionCollapsed}
+        role="group" aria-label={t('Управление окном')}>
+        <button type="button" className="caption-toggle" aria-expanded={!captionCollapsed} aria-controls="caption-controls"
+          aria-label={t(captionCollapsed ? 'Показать кнопки окна' : 'Скрыть кнопки окна')}
+          onClick={() => setCaptionCollapsed(collapsed => !collapsed)}>
+          <ChevronLeft size={14} aria-hidden="true"/>
+        </button>
+        <div className="caption-controls" id="caption-controls" inert={captionCollapsed} aria-hidden={captionCollapsed}>
+          <button type="button" aria-label={t('Свернуть окно')} onClick={() => perform(() => api.window('minimize'))}>
+            <Minus size={14} aria-hidden="true"/>
+          </button>
+          <button type="button" aria-label={t(state.maximized ? 'Восстановить окно' : 'Развернуть окно')} onClick={() => perform(() => api.window('maximize'))}>
+            {state.maximized ? <Copy size={12} aria-hidden="true"/> : <Square size={12} aria-hidden="true"/>}
+          </button>
+          <button type="button" className="caption-close" aria-label={t('Закрыть окно')} onClick={() => perform(() => api.window('close'))}>
+            <X size={15} aria-hidden="true"/>
+          </button>
+        </div>
+      </div>}
+    </div>
     <div className="app-backdrop" inert={!startupDone}>
     <AmbientArtwork className="reference-backdrop" movies={ambientMovies}/>
-    <div className="window-bar global-caption" aria-hidden="true"/>
     <AppNavigation support={() => setSupportOpen(true)} state={state} group={panel||remote?null:group} pageKey={`${panel||''}:${detail?.id||''}:${section}:${remote?.id||''}`} instant={navigationInstant} navigate={goGroup} search={() => openSearch()} voiceSearch={() => openSearch(true)} searchAnchor={searchAnchor} settings={openSettings} updateTitle={updateTitle ?? undefined} updateVersion={availableUpdate?.version} openUpdates={openUpdates} taste={openTaste} editProfile={openProfile} history={()=>go('history')} theme={origin=>toggleTheme(origin, !remote || pageActive)} details={showDetails} readNotices={id=>perform(()=>api!.readReleases(id))} dismissNotices={ids=>perform(()=>api!.dismissReleaseNotices(ids))} activateTab={activateTab}/>
     {parkedPlayer && !overlay && <div className="player-preview">
       <button type="button" className="player-preview-resume"
@@ -542,7 +563,7 @@ export default function App() {
       {remote && !pageActive && (remote.kind === 'site' || state.tabs.length > 1) && <div ref={tabsRoot} className="tabbar"><SelectionHighlight container={tabsRoot} axis="horizontal" value={`remote-${remote.id}`} instant={navigationInstant} layoutKey={state.tabs.map(t => `${t.id}:${t.title}`).join('|')} />{state.tabs.map(tab => <div data-selection-key={`remote-${tab.id}`} className={`remote-tab ${tab.id === state.active ? 'active' : ''}`} key={tab.id}><button onClick={e => { clearPages(); setNavigationInstant(e.detail === 0); perform(() => api!.tab(tab.id)) }}>{tab.kind !== 'site' ? <Play size={13} /> : <Globe2 size={13} />}<span>{tab.title}</span></button><button aria-label={t("Закрыть {0}", tab.title)} className="tab-close" onClick={() => perform(() => api!.closeTab(tab.id))}><X size={13} /></button></div>)}</div>}
 
       {pageView ? pageView : remote ? <div className="remote-container" data-kind={remote.kind}>
-        {remote.kind === 'site' ? <BrowserToolbar tab={remote} onNavigate={(action, address) => perform(() => api!.navigate(action, address))} onWatch={() => remote.detected && showDetails(findMovie(remote.detected.id, remote.detected.type, remote.title))} watching={watching !== null} /> : <PlaybackToolbar tab={remote} onDetails={() => remote.movie ? showDetails(remote.movie) : perform(() => api!.home())} onRelated={() => remote.movie && openCompanion(remote.movie)} onProvider={(provider, voice) => perform(() => api!.provider(provider, voice))} onNavigate={action => perform(() => api!.navigate(action))} onClose={state.tabs.length === 1 ? () => perform(() => api!.closeTab(remote.id)) : undefined}/>}
+        {remote.kind === 'site' ? <BrowserToolbar tab={remote} onNavigate={(action, address) => perform(() => api!.navigate(action, address))} onWatch={() => remote.detected && showDetails(findMovie(remote.detected.id, remote.detected.type, remote.title))} watching={watching !== null} /> : <PlaybackToolbar tab={remote} onDetails={() => remote.movie ? showDetails(remote.movie) : perform(() => api!.home())} onRelated={() => remote.movie && openCompanion(remote.movie)} onProvider={provider => perform(() => api!.provider(provider, -1))} onNavigate={action => perform(() => api!.navigate(action))} onClose={state.tabs.length === 1 ? () => perform(() => api!.closeTab(remote.id)) : undefined}/>}
         {remote.error && <div className="remote-error" role="status"><Info size={16} /><span>{t(remote.error)}</span><button onClick={() => perform(() => api!.navigate('reload'))}>{t("Повторить")}</button></div>}
         <div className="remote-slot" ref={remoteSlot}>{remoteStill && <img className="remote-still" src={remoteStill} alt="" />}</div>
       </div> : <Suspense fallback={<div className="catalog-loading" role="status">{t("Загружаем каталог…")}</div>}><CatalogScene title={section === 'home' ? undefined : section === 'search' ? t("Результаты поиска") : newReleases ? t("Новинки") : group === 'catalog' ? t("Каталог") : group === 'library' ? t("Медиатека") : t("Скоро в NOVA")} anchorVersion={isCatalog ? visible.length : undefined} pageCursor={startupDone && !overlay && !unsafeMenu ? nextCatalogPage : undefined} loadNext={loadMore} subtitle={section === 'history' ? t("Фильмы и сериалы, для которых вы открывали плеер") : undefined} sectionKey={section === 'releases' ? section + releaseTab : section} instant={navigationInstant} viewKey={catalogViewKey + (section === 'releases' ? releaseTab : '')} positions={catalogPositions.current} navigation={localNavigation}
@@ -679,13 +700,12 @@ function BrowserToolbar({ tab, onNavigate, onWatch, watching }: { tab: RemoteTab
 }
 
 function PlaybackToolbar({ tab, onDetails, onRelated, onProvider, onNavigate, onClose }: {
-  tab: RemoteTab; onDetails: () => void; onRelated: () => void; onProvider: (provider: number, voice: number) => void;
+  tab: RemoteTab; onDetails: () => void; onRelated: () => void; onProvider: (provider: number) => void;
   onNavigate: (action: 'external' | 'reload') => void; onClose?: () => void;
 }) {
   const trailer = tab.kind === 'trailer'
   const episode = tab.playback?.episode
   const providers = tab.providers.map((provider, i) => ({ value: String(i), label: provider.name }))
-  const voices = tab.providers[tab.provider]?.translations ?? []
   const metadata = trailer ? t('Трейлер') : episode ? t('Сезон {0} · Серия {1}', episode.season, episode.episode) : null
   return <div className="remote-toolbar playback-toolbar">
     <div className="playback-heading">
@@ -698,12 +718,7 @@ function PlaybackToolbar({ tab, onDetails, onRelated, onProvider, onNavigate, on
     </div>
     {!trailer && providers.length > 0 && <div className="playback-choices">
       <Select label={t('Источник')} playbackIcon="source" className="provider-select" value={String(tab.provider)}
-        onChange={value => { if (Number(value) !== tab.provider) onProvider(Number(value), -1) }} options={providers} />
-      {voices.length > 0 && <Select label={t('Озвучка')} playbackIcon="audio" className="translation-select" value={String(tab.translation)}
-        onChange={value => { if (Number(value) !== tab.translation) onProvider(tab.provider, Number(value)) }} options={[
-          { value: '-1', label: t('Озвучка в плеере') },
-          ...voices.map((voice, i) => ({ value: String(i), label: voice.name, secondary: voice.quality })),
-        ]} />}
+        onChange={value => { if (Number(value) !== tab.provider) onProvider(Number(value)) }} options={providers} />
     </div>}
     <div className="playback-tools">
       <PlayerMenu related={!trailer ? onRelated : undefined} reload={() => onNavigate('reload')}/>

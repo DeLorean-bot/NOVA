@@ -173,7 +173,7 @@
 .update-progress progress[value]::-webkit-progress-value { background: var(--accent); border-radius: inherit; transition: width 180ms linear; }
 @media(prefers-reduced-motion:reduce) { .update-progress progress[value]::-webkit-progress-value { transition: none; } }
 :root[data-motion='off'] .update-progress progress[value]::-webkit-progress-value { transition: none; }
-.app .settings-page .glass-toggle[aria-checked='true'] { background: var(--action-bg); }
+.app .settings-page .glass-toggle[aria-checked='true'] { background: color-mix(in srgb, var(--accent) 64%, var(--panel)); }
 .control-menu[data-side=top] { --menu-offset: 5px; }
 @keyframes control-menu-enter {
   from { opacity: 0; transform: translateY(var(--menu-offset, -5px)) scale(.96); }

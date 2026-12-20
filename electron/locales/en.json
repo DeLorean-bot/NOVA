@@ -470,5 +470,12 @@
   "Разделы настроек": "Settings sections",
   "Горячие клавиши": "Keyboard shortcuts",
   "Подключите GitHub, чтобы синхронизировать оценки.": "Connect GitHub to sync your ratings.",
+  "Управление окном": "Window controls",
+  "Показать кнопки окна": "Show window controls",
+  "Скрыть кнопки окна": "Hide window controls",
+  "Свернуть окно": "Minimize window",
+  "Развернуть окно": "Maximize window",
+  "Восстановить окно": "Restore window",
+  "Закрыть окно": "Close window",
   "Актёры и похожие фильмы": "Cast and related titles"
 }

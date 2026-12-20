@@ -83,6 +83,7 @@ export default function CatalogScene({ sectionKey, instant = false, viewKey, pos
       root.classList.remove('is-scrolling')
     }
     const scroll = () => {
+      root.toggleAttribute('data-scrolled', root.scrollTop > 2)
       if (!pending.current) position.current.top = root.scrollTop
       if (!scrolling) {
         scrolling = true

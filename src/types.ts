@@ -43,7 +43,7 @@ export type AppState = {
   profile: LocalProfile;
   favorites: Movie[]; history: Movie[]; releases: Release[]; sites: { id: string; name: string; url: string }[];
   tabs: RemoteTab[]; active: string | null; source: string;
-  theme: 'light' | 'dark'; motion: boolean; glassBackground: boolean; sidebarCollapsed: boolean; immersive: boolean; fullscreen: boolean;
+  theme: 'light' | 'dark'; motion: boolean; glassBackground: boolean; sidebarCollapsed: boolean; immersive: boolean; fullscreen: boolean; customCaption?: boolean; maximized?: boolean;
   taste: Taste;
   scores: Record<number, TitleScore>;
   community?: CommunityPreferences;

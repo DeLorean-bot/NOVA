@@ -41,7 +41,50 @@
 .app-header .header-actions { pointer-events: none; }
 .app-header::before { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; }
 .app-header[data-scrolled='true']::before { box-shadow: 0 8px 20px #0002; }
-.global-caption { position: relative; z-index: 7; background: var(--canvas); }
+.global-caption {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 7;
+  justify-content: flex-end;
+  padding: 0 8px 0 0;
+  background: transparent;
+  user-select: none;
+}
+.kadr-topnav:not(.player-immersive) .app-backdrop { padding-top: 32px; }
+.caption-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--fg);
+  -webkit-app-region: no-drag;
+}
+.caption-actions button {
+  display: grid;
+  place-items: center;
+  width: 35px;
+  height: 24px;
+  padding: 0;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  border-radius: 999px;
+}
+.caption-controls { display: flex; gap: 2px; max-inline-size: 109px; overflow: clip; }
+.caption-controls button { flex: 0 0 35px; }
+.caption-controls button:focus-visible { outline-offset: -2px; }
+.caption-actions .caption-toggle { width: 26px; }
+.caption-actions[data-collapsed=true] { gap: 0; }
+.caption-actions[data-collapsed=true] .caption-controls { max-inline-size: 0; }
+.caption-actions[data-collapsed=false] .caption-toggle svg { rotate: 180deg; }
+.caption-actions button:is(:hover, :focus-visible) { background: color-mix(in srgb, currentColor 14%, transparent); }
+.caption-actions button:active { background: color-mix(in srgb, currentColor 23%, transparent); }
+.caption-actions .caption-close:is(:hover, :focus-visible) { background: #b4243c; color: white; }
+.caption-actions .caption-close:active { background: #8d1930; }
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion='off']) .caption-controls { transition: max-inline-size 180ms var(--ease-menu); }
+  :root:not([data-motion='off']) .caption-toggle svg { transition: rotate 180ms var(--ease-menu); }
+  :root:not([data-motion='off']) .caption-actions button { transition: background-color 140ms ease-out, color 140ms ease-out; }
+}
 .kadr-topnav .workspace { position: relative; }
 .kadr-topnav .catalog-content { padding-top: 100px; scroll-padding-top: 100px; }
 .kadr-topnav .page-frame { padding-top: 84px; scroll-padding-top: 100px; }
