@@ -274,7 +274,7 @@ body:has(.docs-search[data-anchored][open]) .header-search { opacity: 0; }
 }
 .header-navigation .header-brand img { width: 29px; }
 .app .primary-navigation {
-  gap: 1px;
+  gap: 3px;
   height: 42px;
   padding: 4px;
   border-radius: 999px;
