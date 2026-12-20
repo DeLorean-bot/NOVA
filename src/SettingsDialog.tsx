@@ -1,3 +1,4 @@
+import { AudienceSetting } from './Audience'
 import { t, type LanguageMode } from './i18n'
 import { Select } from './Select'
 import { version } from '../package.json'
@@ -52,6 +53,7 @@ export default function SettingsDialog({ state, changeMotion, changeBackground, 
       <div className="settings-panels">
         {section === 'interface' && <section className="settings-panel" aria-labelledby="settings-interface-title">
           <h2 id="settings-interface-title">{t('Интерфейс')}</h2>
+          <div className="setting-row"><AudienceSetting/></div>
           <div className="setting-row"><div className="setting-copy"><h3>{t('Язык интерфейса')}</h3></div>
             <Select label={t('Язык интерфейса')} value={languageMode} options={[{ value: 'system', label: t('Язык системы') }, { value: 'ru', label: 'Русский' }, { value: 'en', label: 'English' }]} onChange={value => void changeLanguage(value === 'ru' || value === 'en' ? value : 'system')}/>
           </div>

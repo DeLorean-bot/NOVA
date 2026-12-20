@@ -248,6 +248,7 @@
         setting('captions',active('captions') || 'Выкл.');
         setting('size',sizes[captionSize]);
       }
+      if (window.novaIntro && list('episodes').length) row('Автопропуск заставок',window.novaIntro.enabled() ? 'Вкл.' : 'Выкл.',()=>{window.novaIntro.toggle(); render()});
       setting('quality',active('quality') || quality);
       if (state.rate) setting('rate',speed(state.rate));
     } else if (panel === 'rate' || panel === 'size') {
@@ -452,7 +453,7 @@
       send('getState');
     }
     if (event === 'file' || event === 'playlist_changed') {
-      if (event === 'file') selectedSeason = undefined;
+      if (event === 'file') { selectedSeason = undefined; window.novaIntro?.reset(); }
       if (data.playlistId && playlistId !== data.playlistId) {
         time = duration = 0;
         quality = track = title = '';
@@ -472,6 +473,11 @@
     if (event === 'play' || event === 'start') setPlaying(true);
     if (event === 'pause' || event === 'end') setPlaying(false);
     if (event === 'state' && typeof data.playing === 'boolean' && (data.playing || started || data.hasStarted || time > 0)) setPlaying(data.playing);
+    if (event === 'timeupdate' && !dragging) {
+      const episode = Number(active('episodes')?.match(/\d+/)?.[0]);
+      const season = Number(active('seasons')?.match(/\d+/)?.[0]) || (!list('seasons').length ? 1 : 0);
+      window.novaIntro?.update(state.browsingSeason && state.browsingSeason !== active('seasons') ? 0 : season,episode,time,duration,playing,jump);
+    }
     if (!dragging) paintTime(time);
     if (event === 'timeupdate' && playing && !dragging && parent !== window &&
         location.ancestorOrigins?.[0] === mobileOrigin && performance.now() - lastProgressAt >= 900) {
@@ -515,7 +521,7 @@
   $('back').onclick = () => skip(-10);
   $('forward').onclick = () => skip(10);
   seek.oninput = () => { dragging = true; reveal(); paintTime(seek.valueAsNumber); showPosition(seek.valueAsNumber / duration); };
-  seek.onchange = () => { dragging = false; seekTime.hidden = true; jump(seek.valueAsNumber); };
+  seek.onchange = () => { dragging = false; seekTime.hidden = true; window.novaIntro?.mark(time,seek.valueAsNumber); jump(seek.valueAsNumber); };
   seek.onpointercancel = () => { dragging = false; seekTime.hidden = true; paintTime(time); };
   $('fullscreen').onclick = async () => {
     try {

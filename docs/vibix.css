@@ -189,10 +189,11 @@ svg { width:21px; height:21px; fill:none; stroke:currentColor; stroke-width:1.9;
 @media (prefers-reduced-transparency: no-preference) and (forced-colors: none) {
   @supports (backdrop-filter: blur(1px)) {
     .glass, #options, #upNext, #feedback, .pill, #episodes {
-      background: linear-gradient(148deg,#ffffff28,transparent 50%),#11131e69;
+      background: linear-gradient(148deg,#ffffff20,transparent 56%),rgb(24 24 24 / 26%);
       border-color: #ffffff39;
-      backdrop-filter: blur(23px) saturate(160%) brightness(.82);
+      backdrop-filter: blur(20px) saturate(115%);
       box-shadow: inset 0 1px 0 #ffffff2c, inset 0 -1px 0 #ffffff0f, 0 4px 13px #0003;
     }
   }
 }
+#introAction { position:fixed; z-index:21; inset:auto max(16px,env(safe-area-inset-right)) max(84px,env(safe-area-inset-bottom)) auto; padding:0 16px; }

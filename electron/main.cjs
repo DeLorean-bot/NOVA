@@ -24,7 +24,7 @@ const adblock = require('./adblock.cjs');
 const { metadataEndpoint, metadataPage, catalogParams, filterCatalogPage, externalTitle } = require('./library-source.cjs');
 const { plotWords, findPlotMovies } = require('./plot-search.cjs');
 const { chromiumFetch } = require('./network.cjs');
-const { videoFacts, restorePosition, playedDelta, watchProgress, seriesEpisodeEnded } = require('./playback.cjs');
+const { seekIntro, videoFacts, restorePosition, playedDelta, watchProgress, seriesEpisodeEnded } = require('./playback.cjs');
 const { createPlaybackWarning } = require('./playback-warning.cjs');
 const { castQuery, castCredits } = require('./cast-credits.cjs');
 const { createUpcoming } = require('./upcoming.cjs');
@@ -301,7 +301,7 @@ function tabState(t) {
     canBack: wc.navigationHistory.canGoBack(), canForward: wc.navigationHistory.canGoForward(),
     error: t.error || '', detected: contentInfo(wc.getURL()), kind: t.kind,
     adblock: { enabled: true, blocked: t.blocked },
-    movie: t.movie || null,
+    introAction: t.introAction || null, movie: t.movie || null,
     playback: t.playback || null,
     providers: (t.providers || []).map(p => ({ name: p.name, translations: p.translations.map(x => ({ name: x.name, quality: x.quality })) })),
     provider: t.provider || 0, translation: t.translation ?? -1,
@@ -470,6 +470,12 @@ function clearWarningProbe(tab) {
   warningProbeTimer = undefined;
 }
 
+function introEpisode(tab,facts) {
+  if (tab.movie?.type !== 'series' || tab.providers?.[tab.provider]?.name?.toLowerCase() === 'vibix' ||
+      !facts?.episode || !facts.width || facts.duration < 300 || facts.time > 780) return null;
+  const {season,episode} = facts.episode;
+  return [tab.movie.id,season,episode].join('/');
+}
 async function pollPlayback() {
   if (pollingPlayback) return;
   const tab = tabs.get(active);
@@ -487,6 +493,14 @@ async function pollPlayback() {
       if (await restorePosition(facts, resume)) return;
     }
     if (revision === warningRevision && !warningProbeTimer && !concealed) maybeShowPlaybackWarning(tab, facts);
+    const key = introEpisode(tab,facts);
+    const segment = key && state.intros?.[key];
+    const inside = segment && facts.time >= segment.start && facts.time < segment.end - 1 &&
+      Math.abs(facts.duration - segment.duration) <= 3;
+    if (key !== tab.introEpisode) { tab.markStart = undefined; tab.introEpisode = key; tab.skippedIntro = false; }
+    const action = !key ? null : inside ? 'skip' : tab.markStart != null ? 'end' : facts.time < 600 ? 'start' : null;
+    if (tab.introAction !== action) { tab.introAction = action; emit(); }
+    if (inside && segment.auto && !facts.paused && !tab.skippedIntro) tab.skippedIntro = await seekIntro(facts,segment.end);
     const elapsed = Math.min(10, (now - (tab.probedAt || now)) / 1000);
     const delta = playedDelta(previous, facts, elapsed);
     tab.probedAt = now; tab.playback = facts;
@@ -1202,6 +1216,31 @@ function registerHandlers() {
     void save().catch(error => console.error('Could not save viewing history:', error.message));
     return id;
   });
+  handle('intro',async (id,action) => {
+    const tab = tabs.get(active);
+    if (!tab || tab.id !== id || action !== tab.introAction) return;
+    const view = tab.view;
+    const facts = await videoFacts(view.webContents);
+    const key = introEpisode(tab,facts);
+    if (!key || key !== tab.introEpisode || tabs.get(active) !== tab || view !== tab.view) return;
+    const position = Math.round(facts.time);
+    if (action === 'start' && position <= 600) { tab.markStart = position; tab.introAction = 'end'; }
+    else if (action === 'end') {
+      const start = tab.markStart;
+      tab.markStart = undefined; tab.introAction = 'start';
+      if (Number.isInteger(start) && position-start >= 12 && position-start <= 180) {
+        state.intros ??= {};
+        state.intros[key] = { start,end:position,duration:Math.round(facts.duration),auto:true };
+        await save();
+      }
+    } else if (action === 'skip') {
+      const segment = state.intros?.[key];
+      if (segment && facts.time >= segment.start && await seekIntro(facts,segment.end)) {
+        segment.auto = true; tab.skippedIntro = true; await save();
+      }
+    }
+    emit();
+  });
   handle('provider', (provider, translation) => {
     const t = tabs.get(active);
     if (!t || t.kind !== 'player' || !Number.isInteger(provider) || !t.providers[provider]) throw new Error('Плеер не найден');
@@ -1267,7 +1306,7 @@ function registerHandlers() {
     if (typeof enabled !== 'boolean') throw new Error('Некорректная настройка фона');
     await appearanceStore.set('glassBackground', enabled);
   });
-  handle('sidebar', async collapsed => {
+  handle('sidebar', async (collapsed = !state.sidebarCollapsed) => {
     if (typeof collapsed !== 'boolean') throw new Error('Некорректный режим панели');
     state.sidebarCollapsed = collapsed; await save(); emit();
   });
@@ -1353,6 +1392,7 @@ async function createWindow() {
       if (!Number.isInteger(score?.value) || score.value < 1 || score.value > 10) return [];
       try { const movie = cleanMovie(score.movie); return [[movie.id, { movie, value: score.value }]]; } catch { return []; }
     }));
+    state.intros = saved.intros && typeof saved.intros === 'object' ? saved.intros : {};
     state.sidebarCollapsed = saved.sidebarCollapsed === true;
     state.playbackChoices = Array.isArray(saved.playbackChoices) ? saved.playbackChoices.filter(c => Number.isSafeInteger(c?.id)).slice(0,100) : [];
     state.preferredProvider = typeof saved.preferredProvider === 'string' ? saved.preferredProvider.slice(0, 100) : '';

@@ -92,6 +92,7 @@ contextBridge.exposeInMainWorld('kadr', {
   conceal: value => invoke('conceal', value),
   navigate: (action, address) => invoke('navigate', action, address),
   watch: movie => invoke('watch', movie),
+  intro: (id,action) => invoke('intro',id,action),
   provider: (index, translation) => invoke('provider', index, translation),
   favorite: movie => invoke('favorite', movie),
   addSite: (name, url) => invoke('add-site', name, url),

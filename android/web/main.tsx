@@ -1,3 +1,4 @@
+import { Audience } from '../../src/Audience'
 import { AmbientArtwork } from '../../src/AmbientArtwork'
 import { appendCatalogPage } from '../../src/appendCatalogPage'
 import { StartupIntro } from '../../src/StartupIntro'
@@ -636,6 +637,7 @@ function App() {
     setPosition(next)
   }
   return <div className="mobile-shell">
+    <Audience platform="android"/>
     <AmbientArtwork movies={movie ? [movie]
       : position.page === 'library' && library.saved.length ? library.saved.slice(0, 12)
       : isSearchPage && matches.length ? matches.slice(0, 12)

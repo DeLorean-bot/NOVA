@@ -22,6 +22,7 @@
 }
 .kadr-topnav .catalog-scene[data-sidebar=true] > .catalog-content {
   width: auto;
+  padding-inline-start: var(--home-gutter);
   inset-inline-start: calc(var(--home-gutter) + var(--home-rail-width));
 }
 .home-tools {
@@ -145,9 +146,10 @@
   :root:not([data-motion=off]) .catalog-scene[data-sidebar=true] {
     --rail-motion: 300ms cubic-bezier(.17,.17,.1,1);
   }
-  .catalog-scene[data-sidebar=true] > .catalog-content { transition: inset-inline-start var(--rail-motion); }
-  .catalog-scene[data-sidebar=true] > .home-library { transition: width var(--rail-motion); }
-  .app .catalog-scene[data-sidebar=true] > .home-tools button.home-tool { transition: margin-inline-end var(--rail-motion),background-color 140ms; }
+  .catalog-scene[data-sidebar=true] > .catalog-content { transition: none; }
+  .catalog-scene[data-sidebar=true] > .home-library { transition: none; }
+  .app .catalog-scene[data-sidebar=true] > .home-tools button.home-tool { transition: background-color 140ms; }
+  .home-library[data-compact=true] .home-library-expand { transition: none; }
   .home-library-expand { transition: grid-template-rows 260ms var(--rail-ease), opacity 150ms ease-out; }
   .home-library-heading > :not(:first-child), .home-library-more svg {
     transition: rotate 210ms var(--rail-ease), opacity 400ms var(--rail-ease);
@@ -411,7 +413,7 @@
 .home-library { isolation: isolate; overflow: hidden; }
 .home-sheet-inner > .home-library { position: relative; }
 .home-library-section { position: relative; }
-.home-library-light { display: none; }
+
 .home-library .home-library-resume {
   min-height: 50px;
   padding: 5px 8px;
@@ -434,25 +436,12 @@
 
 @media (prefers-reduced-transparency: no-preference) and (forced-colors: none) {
   @supports (backdrop-filter: blur(1px)) {
-    .catalog-scene > .home-library,
     .home-library-sheet {
       background:
         linear-gradient(135deg, color-mix(in srgb, currentColor 9%, transparent), transparent 42%),
         color-mix(in srgb, var(--canvas, var(--glass-solid)) 76%, transparent);
       box-shadow: 0 10px 24px #0002;
       backdrop-filter: blur(20px) saturate(155%);
-    }
-    .home-library-light {
-      display: block;
-      position: absolute;
-      inset: -18px -18px auto;
-      width: calc(100% + 36px);
-      height: 180px;
-      object-fit: cover;
-      opacity: .19;
-      filter: blur(23px) saturate(135%);
-      mask-image: linear-gradient(black 42%, transparent);
-      pointer-events: none;
     }
   }
 }

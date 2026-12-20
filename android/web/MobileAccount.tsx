@@ -1,3 +1,4 @@
+import { AudienceSetting } from '../../src/Audience'
 import { Bookmark, Camera, ChevronDown, ChevronRight, Clock3, Download, Link2, Pencil, Settings, Star, User } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { getLanguage, setLanguage, type LanguageMode } from '../../src/i18n'
@@ -162,6 +163,7 @@ export function MobileSettings({ account, change, openSync, openUpdates }: {
     <h1 id="mobile-settings-title">{mobileText('Настройки', 'Settings')}</h1>
     <h2 className="account-group-heading" id="appearance-label">{mobileText('Интерфейс', 'Appearance')}</h2>
     <div className="account-rows" role="group" aria-labelledby="appearance-label">
+      <div className="account-setting"><AudienceSetting/></div>
       <div className="account-setting">
         <label htmlFor="mobile-account-language">{mobileText('Язык интерфейса', 'Interface language')}</label>
         <select id="mobile-account-language" value={account.language} onChange={event => change({ language: event.target.value as LanguageMode })}>

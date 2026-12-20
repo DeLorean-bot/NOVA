@@ -31,7 +31,7 @@ export type RemoteTab = {
   error: string; detected: { type: 'film' | 'series'; id: number } | null; kind: 'site' | 'player' | 'trailer';
   movie: Movie | null; providers: Provider[]; provider: number; translation: number;
   adblock: { enabled: boolean; blocked: number };
-  playback: Playback | null;
+  introAction?: 'start'|'end'|'skip'|null; playback: Playback | null;
 }
 export type LocalProfile = { name: string; avatar: string }
 export type MenuIconName = 'Star'|'ThumbDown'|'EyeOff'|'ThumbUp'|'Play'|'Volume2'|'User'|'Palette'|'Settings'|'Info'|'RotateCw'|'ShieldCheck'|'Bell'|'Film'|'Tv'|'Clock3'|'X'
@@ -115,6 +115,7 @@ export type API = {
   open(url: string): Promise<string>; home(): Promise<void>; tab(id: string): Promise<void>; closeTab(id: string): Promise<void>;
   bounds(rect: { x: number; y: number; width: number; height: number }): Promise<void>;
   conceal(value: boolean): Promise<string | null>; navigate(action: string, address?: string): Promise<void>; watch(movie: Movie): Promise<string>;
+  intro(id:string, action:'start'|'end'|'skip'):Promise<void>;
   provider(index: number, translation: number): Promise<void>; favorite(movie: Movie): Promise<void>;
   addSite(name: string, url: string): Promise<void>; removeSite(id: string): Promise<void>; clearHistory(): Promise<void>;
   followRelease(movie: Movie): Promise<void>; unfollowRelease(id: number): Promise<void>;
@@ -124,7 +125,7 @@ export type API = {
   language(value: LanguageMode): Promise<Language>;
   motion(enabled: boolean): Promise<void>;
   glassBackground(enabled: boolean): Promise<void>;
-  sidebar(collapsed: boolean): Promise<void>;
+  sidebar(collapsed?: boolean): Promise<void>;
   window(action: string): Promise<void>; onState(listener: (state: AppState) => void): () => void;
   onFocusSearch(listener: () => void): () => void;
   onShowReleases(listener: () => void): () => void;

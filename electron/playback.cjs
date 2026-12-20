@@ -71,6 +71,20 @@ async function restorePosition(facts, resume) {
     return true;
   })()`);
 }
+async function seekIntro(facts,end) {
+  const target = targets.get(facts);
+  if (!target || !Number.isInteger(end) || end <= facts.time || end > facts.duration - 5) return false;
+  const {frame,id,document,source} = target;
+  return frame.executeJavaScript(`(() => {
+    const probe = window.__novaVideoProbe;
+    if (probe?.document !== ${document}) return false;
+    const video = [...window.document.querySelectorAll('video')].find(v => probe.ids.get(v) === ${id});
+    if (!video || video.currentSrc !== ${JSON.stringify(source)} || video.seeking || video.currentTime >= ${end}) return false;
+    if (![...Array(video.seekable.length).keys()].some(i=>video.seekable.start(i)<=${end} && video.seekable.end(i)>=${end})) return false;
+    video.currentTime = ${end};
+    return true;
+  })()`);
+}
 function finalEpisodeCue(cues) {
   return cues.some(cue => {
     if (typeof cue !== 'string' || cue.length > 4000) return false;
@@ -115,4 +129,4 @@ function seriesEpisodeEnded(item, facts) {
   return item?.type === 'series' && facts?.ended === true && facts.duration > 600 && item.watchedSeconds >= 120;
 }
 
-module.exports = { VIDEO_PROBE, videoFacts, restorePosition, playedDelta, watchProgress, finalEpisodeCue, seriesEpisodeEnded };
+module.exports = { seekIntro, VIDEO_PROBE, videoFacts, restorePosition, playedDelta, watchProgress, finalEpisodeCue, seriesEpisodeEnded };

@@ -174,7 +174,6 @@ export function HomeLibrary({ id, compact = false, expand, favorites, details, h
   const watchedIds = new Set(watching.map(movie => movie.id))
   const series = favorites.filter(movie => movie.type === 'series' && !watchedIds.has(movie.id))
   const tracks = new Map(choices?.map(choice => [choice.id, choice]))
-  const artwork = [...watching, ...series].find(movie => movie.cover || movie.poster)
   const resumeHeading = t('Продолжить')
   const favoriteHeading = t('Любимые сериалы')
   return <aside id={id} className="home-library" aria-label={t('Мой просмотр')} data-compact={compact}
@@ -186,7 +185,6 @@ export function HomeLibrary({ id, compact = false, expand, favorites, details, h
       row.style.setProperty('--press-x', (event.clientX - rect.left) + 'px')
       row.style.setProperty('--press-y', (event.clientY - rect.top) + 'px')
     }}>
-    {artwork && <img className="home-library-light" src={artwork.cover || artwork.poster} alt="" decoding="async" aria-hidden="true"/>}
     <LibraryGroup label={resumeHeading} icon={Play} compact={compact} expand={expand}>
       {watching.length ? <LibraryList movies={watching} render={movie => {
         const { quality, progress, episodeLabel, episodeShort } = resumeInfo(movie, tracks.get(movie.id))

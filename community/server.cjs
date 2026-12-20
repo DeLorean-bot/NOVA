@@ -44,12 +44,17 @@ function createCommunityServer(database = ':memory:') {
     } catch (error) { db.exec('ROLLBACK'); throw error; }
   }
 
+  const intros = require('./intros.cjs').introRoutes(db);
   const server = createServer({ requestTimeout: 15_000, headersTimeout: 8_000 }, async (request, response) => {
     const send = (status, body) => {
       response.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
       response.end(JSON.stringify(body));
     };
     const url = request.url;
+    if (url.startsWith('/v1/intros/')) {
+      try { if (await intros(request,response,send)) return; }
+      catch { if (!response.destroyed && !response.headersSent) send(500,{error:'intro_error'}); return; }
+    }
     if (request.method === 'GET') {
       if (url === '/v1/vibix/catalog' || url.startsWith('/v1/vibix/catalog?')) {
         const { status, body } = await vibixCatalog(new URL(url, 'http://localhost').searchParams);

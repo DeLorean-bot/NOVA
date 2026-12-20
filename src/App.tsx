@@ -1,3 +1,4 @@
+import { Audience } from './Audience'
 import { AmbientArtwork } from './AmbientArtwork'
 import { appendCatalogPage } from './appendCatalogPage'
 import { HomeGenres, HomeLibrary, HomeResumeShelf, ALL_GENRES } from './HomeBrowse'
@@ -519,6 +520,7 @@ export default function App() {
   const updateTitle = availableUpdate && t(availableUpdate.phase === 'ready' ? 'NOVA {0} готова к установке' : 'Доступна версия {0}', availableUpdate.version)
 
   return <div className={`app kadr-topnav${companion?.finished ? ' post-playback' : ''}${state.immersive && (!overlay || companion?.finished) && !unsafeMenu ? ' player-immersive' : ''}`} data-theme={state.theme} data-navigation-instant={navigationInstant}>
+    <Audience platform="windows"/>
     <StartupIntro ready={startupReady} onDone={completeStartup} />
     <div className="window-bar global-caption">
       {api && state.customCaption && !state.fullscreen && <div className="caption-actions" data-collapsed={captionCollapsed}
@@ -570,7 +572,7 @@ export default function App() {
         homeTools={homeBrowse ? <>
           <button type="button" className="home-tool" aria-controls={homeLibraryId}
             aria-expanded={!state.sidebarCollapsed} aria-label={t(state.sidebarCollapsed ? 'Показать боковую панель' : 'Свернуть боковую панель')}
-            onClick={()=>api && perform(()=>api.sidebar(!state.sidebarCollapsed))}>
+            onClick={()=>api && perform(()=>api.sidebar())}>
             <Menu size={20} aria-hidden="true"/>
           </button>
           <HomeGenres genres={genres} selected={forYou || filter !== 'all' ? '' : genre} select={value => {
@@ -721,6 +723,9 @@ function PlaybackToolbar({ tab, onDetails, onRelated, onProvider, onNavigate, on
         onChange={value => { if (Number(value) !== tab.provider) onProvider(Number(value)) }} options={providers} />
     </div>}
     <div className="playback-tools">
+      {tab.introAction && <button type="button" onClick={()=>tab.introAction && api?.intro(tab.id,tab.introAction)}>
+        {t(({start:'Начало заставки',end:'Конец заставки',skip:'Пропустить заставку'})[tab.introAction])}
+      </button>}
       <PlayerMenu related={!trailer ? onRelated : undefined} reload={() => onNavigate('reload')}/>
       <button type="button" className="icon-button playback-external" aria-label={t('Открыть в браузере')} onClick={() => onNavigate('external')}><ExternalLink size={17}/></button>
       <button type="button" className="icon-button playback-fullscreen" aria-label={t('Полный экран (F11)')} onClick={() => api?.window('fullscreen')}>
