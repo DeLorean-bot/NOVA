@@ -1,3 +1,4 @@
+import { useBrowseHeader } from './useBrowseHeader'
 import { Component, useCallback, useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react'
 import { useSectionTransition } from './useSectionTransition'
 
@@ -51,6 +52,7 @@ class CatalogResults extends Component<ResultsProps> {
 
 export default function CatalogScene({ sectionKey, instant = false, viewKey, positions, pageCursor, anchorVersion, loadNext, children, navigation, homeLibrary, homeLibraryCompact = false, homeTools, title, subtitle }: Props) {
   const viewport = useRef<HTMLDivElement>(null), results = useRef<HTMLDivElement>(null)
+  useBrowseHeader(Boolean(homeTools), viewport)
   const position = useRef<CatalogPosition>({ top: 0 })
   const pending = useRef<CatalogPosition | null>(null)
   useSectionTransition(results, sectionKey, instant)

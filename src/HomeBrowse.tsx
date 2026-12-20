@@ -46,6 +46,18 @@ export function HomeGenres({ genres, selected, select, arrows = false, leading, 
     if (node) node.scrollBy({ left: direction * node.clientWidth * .75, behavior: reduced ? 'instant' : 'smooth' })
   }
 
+  function revealGenre(button: HTMLButtonElement, instant = false) {
+    const node = track.current
+    if (!node) return
+    const bounds = node.getBoundingClientRect()
+    const item = button.getBoundingClientRect()
+    const padding = getComputedStyle(node)
+    const start = bounds.left + parseFloat(padding.scrollPaddingLeft || '0')
+    const end = bounds.right - parseFloat(padding.scrollPaddingRight || '0')
+    const left = item.left < start ? item.left - start - 8 : item.right > end ? item.right - end + 8 : 0
+    if (left) node.scrollBy({ left, behavior: instant || reduced ? 'instant' : 'smooth' })
+  }
+
   function moveFocus(event: KeyboardEvent<HTMLDivElement>) {
     if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
     const buttons = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('button'))
@@ -56,12 +68,16 @@ export function HomeGenres({ genres, selected, select, arrows = false, leading, 
     const i = event.key === 'Home' ? 0 : event.key === 'End' ? buttons.length - 1
       : Math.max(0, Math.min(buttons.length - 1, index + offset))
     buttons[i].focus({ preventScroll: true })
-    buttons[i].scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' })
+    revealGenre(buttons[i], true)
   }
 
   return <div className="home-genres" role="group" aria-label={t('Все жанры')}
     data-previous={edges.previous} data-next={edges.next}>
-    <div className="home-genre-track" ref={track} onScroll={measure} onKeyDown={moveFocus}>
+    <div className="home-genre-track" ref={track} onScroll={measure} onKeyDown={moveFocus}
+      onClick={event => {
+        const button = (event.target as Element).closest('button')
+        if (button) revealGenre(button)
+      }}>
       <div className="home-genre-items">
         {leading}
         {options.map(genre => <Fragment key={genre}><button type="button" aria-pressed={selected === genre} onClick={() => select(genre)}>

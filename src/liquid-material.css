@@ -36,9 +36,6 @@
         radial-gradient(ellipse 46% 200px at 79% 0,color-mix(in srgb,var(--nova-glass-ink) 9%,transparent),transparent),
         var(--canvas,var(--chrome));
     }
-    .kadr-topnav .reference-backdrop {
-      background: var(--canvas);
-    }
     .nova-ambient-art {
       display: block;
       position: absolute;
@@ -96,24 +93,50 @@
     }
 
     .app-header { background: none; }
+    /* Let the same artwork scroll under the caption, navigation and genre row. */
+    .kadr-topnav:not(.player-immersive) .app-backdrop:has(.catalog-scene[data-home=true]):not(:has(.tabbar)) {
+      padding-top: 0;
+    }
+    .workspace:not(:has(.tabbar)) .catalog-scene[data-home=true] {
+      --home-top: 108px;
+    }
     .app-header::before,
     .app .catalog-scene[data-home=true]::before,
-    .mobile-shell .mobile-chrome:is([data-home=true], [data-search=true]) {
+    .mobile-shell .mobile-chrome[data-search=true] {
       background: var(--nova-chrome-fill);
       border-color: var(--nova-glass-rim);
       box-shadow: 0 10px 22px #0002;
       -webkit-backdrop-filter: var(--nova-chrome-blur);
       backdrop-filter: var(--nova-chrome-blur);
     }
-    .kadr-topnav .app-header::before { mask-image: linear-gradient(180deg, transparent, black 27px, black 53%, transparent); }
-
+    /* Keep the artwork continuous through the window controls and toolbar. */
+    .app.kadr-topnav {
+      --nova-toolbar-glass: linear-gradient(155deg,var(--nova-glass-sheen),transparent 65%),
+        color-mix(in srgb,var(--nova-glass-base) 27%,transparent);
+      --nova-toolbar-shadow: inset 0 1px 1px var(--nova-glass-rim), 0 3px 12px #0001;
+    }
+    .app.kadr-topnav .app-header::before {
+      top: -32px;
+      box-shadow: none;
+      mask-image: linear-gradient(black calc(100% - 15px), transparent);
+    }
+    .app.kadr-topnav .app-header::before,
     .app.kadr-topnav .catalog-scene[data-home=true]::before {
-      mask-image: linear-gradient(180deg, transparent, black 32px, black calc(100% - 12px), transparent);
+      background: color-mix(in srgb,var(--canvas) 34%,transparent);
       opacity: 0;
     }
-    .app.kadr-topnav .catalog-scene[data-home=true]:has(> .catalog-content[data-scrolled])::before { opacity: 1; }
     @media (prefers-reduced-motion: no-preference) {
-      :root:not([data-motion=off]) .app.kadr-topnav .catalog-scene[data-home=true]::before { transition: opacity 160ms ease-out; }
+      :root:not([data-motion=off]) .app.kadr-topnav .app-header::before {
+        transition: opacity 160ms ease-out;
+      }
+    }
+    .app.kadr-topnav .app-header[data-scrolled=true]::before,
+    .app.kadr-topnav .catalog-scene[data-home=true]:has(.catalog-content[data-scrolled])::before {
+      opacity: 1;
+    }
+    .app.kadr-topnav .catalog-scene[data-home=true]::before {
+      mask-image: none;
+      box-shadow: none;
     }
     .app-header:has(~ .workspace .catalog-scene[data-home=true])::before { content: none; }
     .app .catalog-scene[data-home=true]::before {
@@ -146,12 +169,15 @@
       z-index: -1;
       border-radius: inherit;
       pointer-events: none;
-      background: color-mix(in srgb,var(--nova-glass-base) 49%,transparent);
-      box-shadow: inset 0 0 0 1px color-mix(in srgb,var(--nova-glass-ink) 7%,transparent), 0 5px 16px #0003;
+      background: var(--nova-toolbar-glass);
+      box-shadow: var(--nova-toolbar-shadow);
       -webkit-backdrop-filter: blur(17px) saturate(145%);
       backdrop-filter: blur(17px) saturate(145%);
     }
-    .app .app-header .header-search,
+    .app .app-header :is(.header-search,.nav-round,.header-profile) {
+      background: var(--nova-toolbar-glass);
+      box-shadow: var(--nova-toolbar-shadow);
+    }
     .mobile-shell .mobile-chrome[data-search=true] .mobile-bar .mobile-search {
       background: var(--nova-field-fill);
       box-shadow: inset 0 1px 1px var(--nova-glass-sheen), 0 3px 10px #0002;
@@ -201,5 +227,51 @@
       border-color: var(--nova-glass-rim);
       box-shadow: inset 0 1px 0 var(--nova-glass-sheen), 0 8px 26px #0003;
     }
+  }
+}
+
+/* Keep the main navigation and library shortcut anchored while genres recede. */
+.mobile-shell .mobile-chrome[data-home=true] {
+  background: transparent;
+  pointer-events: none;
+}
+.mobile-shell .mobile-chrome[data-home=true]::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--nova-chrome-fill, var(--chrome));
+  backdrop-filter: var(--nova-chrome-blur, none);
+  box-shadow: 0 10px 22px #0002;
+}
+.mobile-shell .mobile-chrome[data-home=true] .home-tools { pointer-events: auto; }
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion=off]) .home-tools .home-genres,
+  :root:not([data-motion=off]) :where(.app .catalog-scene, .mobile-shell .mobile-chrome)[data-home=true]::before {
+    transition: translate 280ms cubic-bezier(.2,.8,.2,1), opacity 170ms ease-out;
+  }
+  :root[data-browse-away] .app .catalog-scene[data-home=true]::before {
+    translate: 0 calc(-1 * var(--home-toolbar-height));
+    transition-duration: 200ms;
+  }
+  :root[data-browse-away] .mobile-shell .mobile-chrome[data-home=true]::before {
+    translate: 0 -51px;
+    transition-duration: 200ms;
+  }
+  :root[data-browse-away] .home-tools .home-genres {
+    translate: 0 -20px;
+    opacity: 0;
+    transition-duration: 180ms, 120ms;
+  }
+  :root[data-browse-away] :is(.app, .mobile-shell .mobile-chrome[data-home=true]) .home-tools,
+  :root[data-browse-away] .home-tools .home-genres .home-genre-arrow {
+    pointer-events: none;
+    background: transparent;
+    border-color: transparent;
+  }
+  :root[data-browse-away] .home-tools .home-tool {
+    pointer-events: auto;
+    background: var(--nova-field-fill, var(--panel, var(--chrome)));
+    backdrop-filter: var(--nova-glass-effect, none);
   }
 }
