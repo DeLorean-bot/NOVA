@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<title>Вход в NOVA</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100svh;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 20%,#263b65,#101118 68%);color:#fafafa;font:16px/1.5 system-ui}
+main{width:min(420px,92vw);padding:36px 26px;text-align:center;border-radius:32px;background:#ffffff0d;border:1px solid #ffffff26;box-shadow:0 22px 70px #0003}
+h1{font-size:25px;line-height:1.2;letter-spacing:-.04em}
+p{color:#d0d3de;margin:14px auto 24px}
+a{display:block;padding:13px;border-radius:32px;color:white;text-decoration:none;background:#2966e6;font-weight:600}
+[hidden]{display:none}
+</style>
+</head>
+<body>
+<main><b>NOVA</b><h1>Вход в приложение</h1><p>Откройте NOVA и войдите с почтой и паролем.</p>
+<a hidden>Открыть NOVA</a></main>
+<script>
+const query = new URLSearchParams(location.search)
+const fragment = new URLSearchParams(location.hash.slice(1))
+history.replaceState(null,'',location.pathname)
+const code = query.get('code')
+const link = document.querySelector('a')
+if (query.has('error') || fragment.has('error')) {
+  document.querySelector('h1').textContent = 'Ссылка недействительна'
+  document.querySelector('p').textContent = 'Запросите новое письмо в NOVA или войдите, если уже подтвердили почту.'
+} else if (/^[a-zA-Z0-9_-]{20,160}$/.test(code || '') || fragment.get('type') === 'signup') {
+  document.querySelector('h1').textContent = 'Почта подтверждена'
+  document.querySelector('p').textContent = 'Если приложение не открылось, нажмите кнопку. На другом устройстве войдите с почтой и паролем.'
+  link.href = 'nova-kadr://auth/confirmed' + (/^[a-zA-Z0-9_-]{20,160}$/.test(code || '') ? '?code=' + code : '')
+  link.hidden = false
+  location.href = link.href
+}
+</script>
+</body>
+</html>
