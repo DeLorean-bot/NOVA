@@ -39,16 +39,18 @@ export function tasteModel(history: Movie[], favorites: Movie[], taste: Taste = 
   watched.forEach((movie, index) => {
     const days = Math.max(0, (Date.now() - date(movie)) / 86400000)
     const recency = date(movie) ? Math.exp(-days / 60) : 1 / (1 + index / 8)
-    const engagement = 2 + Math.min(6, Math.log1p((movie.watchedSeconds || 0) / 120) * 2) + (movie.completed ? 2 : 0)
+    const seconds = movie.watchedSeconds || 0
+    const fraction = movie.watchedDuration ? Math.min(1, seconds / movie.watchedDuration) : 0
+    const engagement = Math.min(4, Math.log1p(seconds / 120)) + 4 * fraction + (movie.completed ? 3 : 0)
     add(movie, engagement * recency, 'watched')
   })
   favorites.filter(movie => !hasOpinion(movie)).slice(0, 40).forEach(movie => add(movie, 2, 'saved'))
-  taste.liked.slice(0, 60).forEach(movie => add(movie, 8, 'liked'))
-  taste.disliked.forEach(movie => subtract(movie, 2))
+  taste.liked.filter(movie => !scores[movie.id]).slice(0, 60).forEach(movie => add(movie, 8, 'liked'))
+  taste.disliked.filter(movie => !scores[movie.id]).forEach(movie => subtract(movie, 2))
   for (const { movie, value } of Object.values(scores)) {
-    if (opinions.has(movie.id)) continue
-    if (value >= 7) add(movie, (value - 6) * 2, 'liked')
-    if (value <= 4) subtract(movie, (5 - value) * 2)
+    const weight = (value - 5.5) * 2
+    if (weight > 0) add(movie, weight, 'liked')
+    else subtract(movie, -weight)
   }
   return {
     affinity: (movie: Movie) => {

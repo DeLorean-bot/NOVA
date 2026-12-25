@@ -1,3 +1,4 @@
+import { NovaAccount } from './LiveCommunity'
 import { Star } from 'lucide-react'
 import { t } from './i18n'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
@@ -46,6 +47,7 @@ export default function ProfilePage({ summary, state, save, collection, history,
       {profile.avatar && <button className="profile-reset-photo" disabled={busy} onClick={async()=>{setBusy(true);setError('');try{await save({avatar:''})}catch(e){if(alive.current)setError((e as Error).message)}finally{if(alive.current)setBusy(false)}}}>{t("Убрать аватарку")}</button>}
     </div>
     {error && <p className="profile-error" role="alert">{error}</p>}
+    <NovaAccount/>
     {summary}
     <div className="profile-library">
       <h2>{t("Медиатека")}</h2>

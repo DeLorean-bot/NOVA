@@ -1,8 +1,13 @@
+import { GenreRail, useGenreIcons } from '../../src/GenreDisplay'
+import { Welcome } from '../../src/Welcome'
+import { Presence, byTrend, communityPicks, useLive } from '../../src/LiveCommunity'
+import { recommendations } from '../../src/recommendations'
 import { useBrowseHeader } from '../../src/useBrowseHeader'
-import { Audience } from '../../src/Audience'
+import { Audience, goal } from '../../src/Audience'
 import { AmbientArtwork } from '../../src/AmbientArtwork'
 import { appendCatalogPage } from '../../src/appendCatalogPage'
 import { StartupIntro } from '../../src/StartupIntro'
+import { Channels } from '../../src/Channels'
 import { TabBar } from './TabBar'
 import { HomeGenres, HomeLibrarySheet, HomeResumeShelf, ALL_GENRES } from '../../src/HomeBrowse'
 import { DetailProgress, ResumeLine, ResumeShelf, resumeCaption } from '../../src/ResumeShelf'
@@ -31,6 +36,11 @@ import { collapsEpisodeUrl, episodeCoordinates } from '../../electron/library-sy
 import './mobile.css'
 import './player.css'
 import '../../src/liquid-material.css'
+import '../../src/liquid-navigation.css'
+import '../../src/press-response.css'
+import { installPressResponse } from '../../src/press-response'
+
+installPressResponse()
 
 applyMobileAccount(readMobileAccount())
 const label = (ru: string, en: string) => getLanguage() === 'en' ? en : ru
@@ -78,11 +88,16 @@ function useCatalog(format: Format) {
 }
 
 function Cards({ movies, open, scores }: { movies: Movie[]; open: (movie: Movie) => void; scores?: Collection['scores'] }) {
-  return <div className="mobile-grid">{movies.map(movie => <button className="mobile-card" key={movie.id} onClick={() => open(movie)}>
+  const icons = useGenreIcons()
+  return <div className="mobile-grid">{movies.map(movie => <div className="mobile-card" key={movie.id}>
+    <button className="mobile-card-open" onClick={() => open(movie)}>
     <span className="mobile-poster"><MoviePoster movie={movie} decorative/>{movie.rating && <span className="mobile-rating">{movie.rating.toFixed(1)}</span>}</span>
     <strong>{title(movie)}</strong><small>{scores?.[movie.id] ? label('Моя оценка', 'My rating') + ' · ' + scores[movie.id].value + '/10'
       : movie.resumeEpisode && !movie.completed ? episodeLabel(movie.resumeEpisode) : movie.year || ''}</small>
-  </button>)}</div>
+      {!icons && movie.genres.length > 0 && <small>{movie.genres.map(genreLabel).join(' · ')}</small>}
+    </button>
+    {icons && <GenreRail genres={movie.genres} rated={!!movie.rating}/>}
+  </div>)}</div>
 }
 
 type TrackGroup = {
@@ -170,8 +185,8 @@ function playbackChoices(): PlaybackChoice[] {
   } catch { return [] }
 }
 
-function Player({ movie, close, started, position, episode, knownHistory, recordPosition, rate, saved, toggleSaved }: {
-  movie: Movie; close: () => void; started: () => void; position: number; episode?: Episode; knownHistory: boolean
+function Player({ movie, close, started, position, episode, knownHistory, previousWatch, existingScore, recordPosition, rate, saved, toggleSaved }: {
+  movie: Movie; close: () => void; started: () => void; position: number; episode?: Episode; knownHistory: boolean; previousWatch: number; existingScore?: number
   saved: boolean; toggleSaved: () => void
   recordPosition: (time: number, watched: number, complete: boolean, episode?: Episode, media?: ResumeMedia) => void; rate: (score: number) => void
 }) {
@@ -180,7 +195,15 @@ function Player({ movie, close, started, position, episode, knownHistory, record
   const [voice, setVoice] = useState(0)
   const [retry, setRetry] = useState(0)
   const [error, setError] = useState('')
+  const prior = useRef(previousWatch)
   const [finished, setFinished] = useState(false)
+  const offered = useRef(false)
+  function finish() {
+    if (offered.current) return
+    offered.current = true
+    goal('watch_complete')
+    if (!existingScore) setFinished(true)
+  }
   const [reported, setReported] = useState<{ streamUrl: string; episode?: Episode }>()
   const video = useRef<HTMLVideoElement>(null)
   const frame = useRef<HTMLIFrameElement>(null)
@@ -257,17 +280,25 @@ function Player({ movie, close, started, position, episode, knownHistory, record
     if (watched < 3) return
     if (!force && Date.now() - lastSaved.current < 5000) return
     lastSaved.current = Date.now()
-    const complete = ended && watched >= element.duration * .85
+    const complete = (ended || element.currentTime >= element.duration - 3) &&
+      (watched >= element.duration * .85 || (position > 0 && watched >= 3 && prior.current + watched >= element.duration * .85))
     latest.current = { position: element.currentTime, episode: undefined }
-    recordPosition(complete ? 0 : Math.floor(element.currentTime), Math.floor(watched), complete, undefined, {
+    recordPosition(complete ? 0 : Math.floor(element.currentTime), Math.floor(prior.current + watched), complete, undefined, {
       duration: element.duration,
       voice: voice > 0 ? provider?.translations[voice - 1]?.name : undefined,
       quality: element.videoHeight ? element.videoHeight + 'p' : undefined,
     })
-    if (complete) setFinished(true)
+    if (complete) finish()
   }
   const recordEmbedded = useRef(recordPosition)
   recordEmbedded.current = recordPosition
+  function saveEmbedded(time: number, duration: number, watched: number, episode: Episode | undefined, final: boolean, media: ResumeMedia) {
+    const total = prior.current + watched
+    const atEnd = time >= duration - 5 && watched >= 3
+    const complete = atEnd && (movie.type === 'film' ? total >= duration * .85 : final && watched >= 120)
+    recordEmbedded.current(complete ? 0 : Math.floor(time), Math.floor(total), complete, episode, media)
+    if (complete) finish()
+  }
   useEffect(() => {
     if (!streamUrl || !isCollaps) return
     const origin = new URL(streamUrl).origin
@@ -300,7 +331,7 @@ function Player({ movie, close, started, position, episode, knownHistory, record
       if (delta <= 0 || delta > elapsed * 2.5 + 1) return
       watched += Math.min(delta, elapsed)
       latest.current = { position: time, episode: activeEpisode }
-      recordEmbedded.current(Math.floor(time), Math.floor(watched), false, activeEpisode, {
+      saveEmbedded(time, duration, watched, activeEpisode, event.data.finalEpisode === true, {
         duration,
         voice: voice > 0 ? provider?.translations[voice - 1]?.name : undefined,
         quality: voice > 0 ? provider?.translations[voice - 1]?.quality : undefined,
@@ -322,7 +353,7 @@ function Player({ movie, close, started, position, episode, knownHistory, record
       const { time, duration } = data
       const episode = movie.type === 'series' ? episodeCoordinates(data.episode) : undefined
       if (movie.type === 'series' && !episode) return
-      if (!Number.isFinite(time) || !Number.isFinite(duration) || duration <= 600 || time < 0 || time >= duration || time > 200000) return
+      if (!Number.isFinite(time) || !Number.isFinite(duration) || duration <= 600 || time < 0 || time > duration || time > 200000) return
       const at = performance.now()
       const last = previous
       previous = { time, at, episode }
@@ -335,10 +366,10 @@ function Player({ movie, close, started, position, episode, knownHistory, record
       if (seconds <= 0 || seconds > elapsed * 2.5 + 1) return
       watched += Math.min(seconds, elapsed)
       latest.current = { position: time, episode }
-      if (Date.now() - lastSaved.current < 5000) return
+      if (time < duration - 5 && Date.now() - lastSaved.current < 5000) return
       lastSaved.current = Date.now()
       const label = (value: unknown) => typeof value === 'string' ? value.trim().slice(0, 100) : undefined
-      recordEmbedded.current(Math.floor(time), Math.floor(watched), false, episode, {
+      saveEmbedded(time, duration, watched, episode, data.finalEpisode === true, {
         duration, voice: label(data.voice), quality: label(data.quality),
       })
     }
@@ -359,11 +390,14 @@ function Player({ movie, close, started, position, episode, knownHistory, record
         onClick={() => stage.current?.requestFullscreen().catch(() => undefined)}><Maximize size={20} aria-hidden="true"/></button>}
     <div className="mobile-video" ref={stage}>
       {finished ? <div className="player-message">
-        <p>{label('Оценить фильм', 'Rate this film')}</p>
-        <select aria-label={label('Оценка', 'Rating')} defaultValue="" onChange={event => {
-          rate(Number(event.target.value)); setFinished(false); close()
-        }}><option value="" disabled>{label('Выбрать оценку', 'Choose a rating')}</option>
-          {Array.from({ length: 10 }, (_, i) => <option key={i} value={i + 1}>{i + 1} / 10</option>)}</select>
+        <section className="nova-rate">
+          <small>{title(movie)}</small>
+          <h2>{label('Как вам просмотр?', 'How was it?')}</h2>
+          <div>{Array.from({ length: 10 }, (_, i) => <button key={i} type="button"
+            aria-label={label(`${i + 1} из 10`, `${i + 1} out of 10`)}
+            onClick={() => { rate(i + 1); goal('rate'); close() }}>{i + 1}</button>)}</div>
+          <button className="pill" onClick={close}>{label('Позже', 'Later')}</button>
+        </section>
       </div>
         : error ? <div className="player-message" role="alert"><p>{error}</p><button className="pill" onClick={() => setRetry(i => i + 1)}>{label('Повторить', 'Retry')}</button></div>
         : !stream ? <p className="player-message player-loading" role="status">{label('Открываем видео…', 'Opening video…')}</p>
@@ -566,8 +600,11 @@ function App() {
     })
     setFeedback({ movie: original, previousIndex, id: ++feedbackId.current })
   }
-  const nav = [{page:'home', icon: Compass, name: label('Главная', 'Home')}, {page:'search', icon: Search, name: label('Поиск', 'Search')},
-    {page:'library', icon: Library, name: label('Медиатека', 'Library')}] as const
+  const nav = [
+    {page:'home', icon: Compass, name: label('Главная', 'Home')},
+    {page:'library', icon: Library, name: label('Медиатека', 'Library')},
+    {page:'search', icon: Search, name: label('Поиск', 'Search')},
+  ] as const
   const matches = useMemo(() => activeQuery ? mergeSearchResults(
     [...films.movies, ...series.movies, ...library.saved, ...library.recent], search.movies, activeQuery,
   ) : [], [activeQuery, films.movies, series.movies, library, search.movies])
@@ -576,7 +613,31 @@ function App() {
   const [homeGenre, setHomeGenre] = useState(ALL_GENRES)
   const homeGenres = useMemo(() => [...new Set(catalogMovies.flatMap(item => item.genres))]
     .sort((a,b) => genreLabel(a).localeCompare(genreLabel(b), getLanguage())), [catalogMovies, english])
-  const homeMovies = homeGenre === ALL_GENRES ? catalogMovies : catalogMovies.filter(item => item.genres.includes(homeGenre))
+  const personal = useMemo(() => {
+    if (!library.recent.some(item => item.watchedSeconds && item.watchedSeconds >= 120) &&
+        !Object.keys(library.scores).length && !library.saved.length && !library.taste.liked.length) return []
+    return recommendations(catalogMovies, library.recent, library.saved, Math.floor(Date.now() / 86400000),
+      library.taste.seen, library.taste, library.scores).slice(0, 6)
+  }, [catalogMovies, library])
+  const {data: audience} = useLive()
+  const [ratedIds,setRatedIds] = useState<number[]>([])
+  useEffect(() => {
+    const request = new AbortController()
+    fetch('https://raw.githubusercontent.com/DeLorean-bot/NOVA/community-ratings/ratings.json', {
+      signal:request.signal, credentials:'omit', redirect:'error'
+    }).then(response => response.json()).then(data => {
+      if (data.version === 1 && Array.isArray(data.ratings)) {
+        setRatedIds(data.ratings.slice(0,12).map((rating: {id:number}) => rating.id).filter(Number.isSafeInteger))
+      }
+    }).catch(() => {})
+    return () => request.abort()
+  }, [])
+  const choices = useMemo(() => {
+    const rated = ratedIds.flatMap(id => catalogMovies.find(movie => movie.id === id) ?? [])
+    return communityPicks(catalogMovies, rated, audience?.trending ?? []).slice(0,6)
+  }, [ratedIds,catalogMovies,audience])
+  const homeMovies = useMemo(() => homeGenre === ALL_GENRES ? byTrend(catalogMovies,audience?.trending)
+    : catalogMovies.filter(item => item.genres.includes(homeGenre)), [homeGenre, catalogMovies,audience])
   const homeArtwork = catalogMovies.find(item => item.cover)
   const hero = homeGenre === ALL_GENRES ? homeArtwork : undefined
   const searchSuggestions = useMemo(() => quickAccess(
@@ -627,8 +688,8 @@ function App() {
       <button className="round" aria-label={label('Закрыть уведомление', 'Dismiss notification')} onClick={() => setFeedback(undefined)}><X size={16}/></button>
     </div>}
   </div>
-  if (movie && position.playing) return <><Player key={movie.id} movie={movie} close={() => history.back()} started={() => mark(movie)} position={resumeAt}
-    episode={resumeEpisode} knownHistory={Boolean(progress)} saved={isSaved} toggleSaved={() => toggleSaved(movie)}
+  if (movie && position.playing) return <><Presence platform="android" movie={progress}/><Player key={movie.id} movie={movie} close={() => history.back()} started={() => mark(movie)} position={resumeAt}
+    episode={resumeEpisode} knownHistory={Boolean(progress)} previousWatch={progress?.watchedSeconds || 0} existingScore={library.scores[movie.id]?.value} saved={isSaved} toggleSaved={() => toggleSaved(movie)}
     recordPosition={(time, watched, complete, episode, media) => recordPosition(movie, time, watched, complete, episode, media)}
     rate={value => setLibrary(previous => ({ ...previous, scores: { ...previous.scores, [movie.id]: { movie, value } } }))}/>
     {collectionNotice}</>
@@ -643,6 +704,8 @@ function App() {
       : position.page === 'library' && library.saved.length ? library.saved.slice(0, 12)
       : isSearchPage && matches.length ? matches.slice(0, 12)
       : homeMovies.slice(0, 12)}/>
+    <Presence platform="android"/>
+    {started && <Welcome/>}
     {!started && <StartupIntro mobile playCue={playStartupCue} ready={!!feed.movies.length || !!feed.error || !feed.loading} onDone={finishStartup}/>}
     <div className="mobile-chrome" data-home={home} data-search={position.page === 'search' && !movie}>
     <header className="mobile-bar" data-home={position.page === 'home' && !movie} data-search={position.page === 'search' && !movie}>
@@ -726,6 +789,7 @@ function App() {
             : <p>{label('Здесь появятся оценки после просмотра.', 'Ratings will appear here after watching.')}</p>}
         </> : position.page === 'sync' ? <SyncPage sync={sync} english={english}/>
         : position.page === 'updates' ? <UpdatePage updates={updates} english={english}/> : position.page === 'library' ? <>
+        <Channels native={{command: mobileCommand, subscribe: subscribeMobileEvents}}/>
         <ResumeShelf history={library.recent} watch={item => navigate({ page: 'library', movie: item, playing: true })}/>
         {library.recent.length > 0 && <><h2>{label('Недавнее', 'Recent')}</h2><Cards movies={library.recent} open={open}/></>}
         {Object.keys(library.scores).length > 0 && <><h2>{label('Мои оценки', 'My ratings')}</h2>
@@ -770,6 +834,14 @@ function App() {
         </div>}
         <HomeResumeShelf history={library.recent} choices={playbackChoices()}
           watch={item=>navigate({page:'home',movie:item,playing:true})} more={()=>navigate({page:'library'})}/>
+        {homeGenre === ALL_GENRES && personal.length > 0 && <>
+          <h2>{label('Для вас', 'For you')}</h2>
+          <Cards movies={personal} open={open}/>
+        </>}
+        {homeGenre === ALL_GENRES && choices.length > 0 && <>
+          <h2>{label('Выбор пользователей','Community picks')}</h2>
+          <Cards movies={choices} open={open}/>
+        </>}
         <h1>{homeGenre === ALL_GENRES ? label('В тренде', 'Trending') : genreLabel(homeGenre)}</h1>
         <Cards movies={homeMovies} open={open}/>
         {feed.loading && <p role="status">{label('Загружаем каталог…', 'Loading catalog…')}</p>}
@@ -779,7 +851,7 @@ function App() {
       </div>}
     </main>
     <TabBar tabs={nav} label={label('Навигация', 'Navigation')}
-      active={['history', 'ratings'].includes(position.page) ? 'library' : position.page}
+      active={isPersonalPage ? 'library' : position.page}
       minimize={!movie && (position.page === 'home' || position.page === 'library')}
       select={page => {
         if (position.page === 'search' && page === 'search' && !movie) {

@@ -1,3 +1,6 @@
+import { GenreSetting } from '../../src/GenreDisplay'
+import { AudiencePanel } from '../../src/AudiencePanel'
+import { NovaAccount, useAccount } from '../../src/LiveCommunity'
 import { AudienceSetting } from '../../src/Audience'
 import { Bookmark, Camera, ChevronDown, ChevronRight, Clock3, Download, Link2, Pencil, Settings, Star, User } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
@@ -144,6 +147,7 @@ export function MobileProfile({ account, change, open, summary }: {
         <button className="pill" type="button" onClick={() => setName(undefined)}>{mobileText('Отмена', 'Cancel')}</button>
       </form>}
     </div>
+    <NovaAccount/>
     {summary}
     {error && <p role="alert">{mobileText('Не удалось открыть изображение.', 'Could not open the image.')}</p>}
     <div className="account-rows">
@@ -159,11 +163,16 @@ export function MobileProfile({ account, change, open, summary }: {
 export function MobileSettings({ account, change, openSync, openUpdates }: {
   account: Account; change: (data: Partial<Account>) => void; openSync: () => void; openUpdates: () => void
 }) {
+  const user = useAccount()
   return <section className="mobile-account-page" aria-labelledby="mobile-settings-title">
     <h1 id="mobile-settings-title">{mobileText('Настройки', 'Settings')}</h1>
+    <NovaAccount/>
+    {user?.app_metadata.nova_admin === true && <AudiencePanel/>}
+    <h2 className="account-group-heading">{mobileText('Конфиденциальность','Privacy')}</h2>
+    <AudienceSetting/>
     <h2 className="account-group-heading" id="appearance-label">{mobileText('Интерфейс', 'Appearance')}</h2>
     <div className="account-rows" role="group" aria-labelledby="appearance-label">
-      <div className="account-setting"><AudienceSetting/></div>
+      <GenreSetting mobile/>
       <div className="account-setting">
         <label htmlFor="mobile-account-language">{mobileText('Язык интерфейса', 'Interface language')}</label>
         <select id="mobile-account-language" value={account.language} onChange={event => change({ language: event.target.value as LanguageMode })}>

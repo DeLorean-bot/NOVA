@@ -6,6 +6,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.concurrent.CompletableFuture
 
 internal class CatalogGateway {
     private val api = "https://playcdnfb.top"
@@ -24,8 +25,9 @@ internal class CatalogGateway {
                 val page = uri.getQueryParameter("page")?.toIntOrNull()
                 if (type !in listOf("films", "series") || page == null || page !in 1..34) response(400)
                 else {
-                    val blocked = blacklist()
+                    val restrictionsReady = CompletableFuture.supplyAsync { blacklist() }
                     val data = JSONObject(fetch("$api/api/popular?type=$type&page=$page")).getJSONObject("data")
+                    val blocked = restrictionsReady.get()
                     val entries = data.getJSONArray("items")
                     val allowed = JSONArray()
                     for (i in 0 until entries.length()) {

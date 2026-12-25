@@ -68,6 +68,7 @@ export type API = {
   initialTheme: 'light' | 'dark';
   initialLanguage?: Language;
   initialLanguageMode?: LanguageMode;
+  onConfirmation(listener: (code: string) => void): () => void;
   initialMotion: boolean;
   initialGlassBackground: boolean;
   initialSidebarCollapsed: boolean;
@@ -82,6 +83,7 @@ export type API = {
   applyUpdate(): Promise<void>;
   onUpdateStatus(listener: (status: UpdateStatus) => void): () => void;
   onShowUpdates(listener: () => void): () => void;
+  recognizeVoice(samples: Float32Array, language: string): Promise<string>;
   search(query: string, page?: number, requestId?: number): Promise<{ movies: Movie[]; nextPage: number | null }>;
   onSearchPhase(listener: (requestId: number, phase: SearchPhase) => void): () => void;
   episodeEnded(): Promise<boolean>;
@@ -92,6 +94,7 @@ export type API = {
   recommendations(refresh?: boolean): Promise<{ movies: Movie[]; added: number; hasMore: boolean; seen: number[] }>;
   rateMovie(movie: Movie, action: FilmOpinion): Promise<void>;
   undoFeedback(token:string): Promise<void>;
+  posterTitle(title:string):Promise<Movie[]>;
   posterStatus(id:number,size:'small'|'large'):Promise<{missing:boolean}>;
   onFeedback(listener:(notice:FeedbackNotice)=>void):()=>void;
   filmMenu(movie: Movie): Promise<void>;

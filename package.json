@@ -1,13 +1,15 @@
 {
   "name": "kadr-desktop",
   "productName": "NOVA",
-  "version": "0.8.45",
+  "version": "0.8.46",
   "description": "Фильмы и сериалы в одном окне",
   "author": "NOVA",
   "private": true,
   "main": "electron/main.cjs",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
+    "voice:model": "node scripts/voice-model.cjs",
+    "prestart": "npm run voice:model",
     "start": "npm run build && node scripts/start.cjs",
     "build": "vite build",
     "test": "node --test tests/*.test.cjs",
@@ -19,14 +21,17 @@
   "dependencies": {
     "@fontsource-variable/geologica": "^5.3.0",
     "@glass-sdk/liquid-glass": "~0.0.2",
+    "@supabase/supabase-js": "^2.121.0",
     "dictionary-ru": "3.0.0",
     "electron-updater": "6.8.11",
+    "hls.js": "1.7.5",
     "jsqr": "1.4.0",
     "lucide-react": "0.468.0",
     "nspell": "2.1.5",
     "qrcode": "1.5.4",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "sherpa-onnx-node": "2.0.4"
   },
   "devDependencies": {
     "@types/react": "^19.3.0",
@@ -41,6 +46,7 @@
   },
   "build": {
     "appId": "local.kadr.desktop",
+    "protocols": [{ "name": "NOVA", "schemes": ["nova-kadr"] }],
     "productName": "NOVA",
     "directories": {
       "output": "release/${version}"
@@ -58,6 +64,16 @@
     ],
     "extraResources": [
       {
+        "from": "build/voice",
+        "to": "voice",
+        "filter": [
+          "tiny-*.int8.onnx",
+          "tiny-tokens.txt",
+          "ru/*.onnx",
+          "ru/tokens.txt"
+        ]
+      },
+      {
         "from": "build/app-update.yml",
         "to": "app-update.yml"
       }
@@ -72,6 +88,10 @@
       "signExecutable": false,
       "artifactName": "NOVA-${version}-win-x64.${ext}"
     },
+    "beforePack": "./scripts/voice-model.cjs",
+    "asarUnpack": [
+      "node_modules/sherpa-onnx-win-x64/**/*"
+    ],
     "asar": true,
     "electronUpdaterCompatibility": ">=6.8.11",
     "publish": {

@@ -22,13 +22,14 @@ export function StartupIntro({ ready, onDone, mobile = false, playCue }: { playC
 
   useEffect(() => {
     if (startup !== 'logo') return
-    const deadline = setTimeout(() => setPhase('wordmark'), 8000)
+    const deadline = setTimeout(() => setPhase('wordmark'), reduce ? 850 : 3000)
     return () => clearTimeout(deadline)
-  }, [startup])
+  }, [startup, reduce])
   useEffect(() => {
     if (startup !== 'logo' || !ready || (!reduce && !assembled)) return
     let active = true
     let timer: ReturnType<typeof setTimeout>
+    const deadline = setTimeout(() => setPhase('wordmark'), reduce ? 100 : 400)
     let stable = false
     const check = () => {
       if (!active) return
@@ -47,7 +48,7 @@ export function StartupIntro({ ready, onDone, mobile = false, playCue }: { playC
       timer = setTimeout(check, 80)
     }
     check()
-    return () => { active = false; clearTimeout(timer) }
+    return () => { active = false; clearTimeout(timer); clearTimeout(deadline) }
   }, [ready, startup, assembled, reduce, mobile])
   useEffect(() => {
     if (startup !== 'wordmark' && startup !== 'reveal') return

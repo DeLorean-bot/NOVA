@@ -92,7 +92,7 @@ main { max-width: 1100px; margin: 0 auto; padding: 10px max(16px, var(--safe-rig
 .hero-feature + h1 { margin-top: 24px; font-size: clamp(1.3rem, 5vw, 1.8rem); }
 .mobile-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(126px, 39vw), 1fr)); gap: 20px 12px; }
 .mobile-card { display: grid; align-content: start; gap: 4px; background: none; border: 0; min-width: 0; padding: 0; border-radius: 10px; text-align: left; }
-.mobile-card .mobile-poster { margin-bottom: 4px; }
+.mobile-card .mobile-poster { margin-bottom: 4px; content-visibility: auto; }
 .mobile-card strong { line-height: 1.35; overflow-wrap: anywhere; }
 .mobile-card small { color: var(--muted); }
 .mobile-poster { display: block; position: relative; aspect-ratio: 2 / 3; overflow: hidden; background: var(--surface); border-radius: 16px; }
@@ -151,7 +151,7 @@ main { max-width: 1100px; margin: 0 auto; padding: 10px max(16px, var(--safe-rig
 .mobile-nav {
   position: fixed; z-index: 2; display: flex;
   inset: auto max(12px, var(--safe-right)) calc(10px + var(--safe-bottom)) max(12px, var(--safe-left));
-  padding: 4px; margin-inline: auto; max-width: 440px;
+  padding: 4px; margin-inline: auto; max-width: 362px;
 }
 .mobile-nav button { flex: 1 1 0; min-width: 48px; min-height: 54px; padding: 4px 2px; border: 0; border-radius: 10px; background: transparent; color: var(--muted); display: grid; place-content: center; gap: 3px; justify-items: center; font-size: .78rem; overflow-wrap: anywhere; transition: color 150ms ease, background-color 150ms ease; }
 .mobile-nav button svg { box-sizing: content-box; padding: 1px 10px; border-radius: 8px; transition: background-color 150ms ease, transform 180ms var(--ease-out); }
@@ -183,13 +183,13 @@ main { max-width: 1100px; margin: 0 auto; padding: 10px max(16px, var(--safe-rig
   .feedback-undo { padding-inline:6px; }
 }
 .player-page + .mobile-feedback { bottom:calc(12px + var(--safe-bottom)); }
-:is(.feedback-message, .mobile-account-menu, .mobile-nav, .mobile-search, .mobile-bar > .round, .mobile-bar h1, .segments, .mobile-account-trigger) {
+:is(.feedback-message, .mobile-account-menu, .mobile-search, .mobile-bar > .round, .mobile-bar h1, .segments, .mobile-account-trigger) {
   border: 1px solid var(--glass-edge);
   background-color: var(--glass-solid);
   box-shadow: 0 8px 24px var(--glass-shadow);
 }
 @supports (backdrop-filter: blur(1px)) {
-  :is(.feedback-message, .mobile-account-menu, .mobile-nav, .mobile-search, .mobile-bar > .round, .mobile-bar h1, .segments, .mobile-account-trigger) {
+  :is(.feedback-message, .mobile-account-menu, .mobile-search, .mobile-bar > .round, .mobile-bar h1, .segments, .mobile-account-trigger) {
     background-color: var(--glass-tint);
     backdrop-filter: blur(18px) saturate(1.38);
   }
@@ -211,11 +211,11 @@ main { max-width: 1100px; margin: 0 auto; padding: 10px max(16px, var(--safe-rig
   .detail-playback { grid-column: 2; }
 }
 @media (hover: hover) {
-  .mobile-nav button:hover svg { transform: translateY(-2px); }
+
   .mobile-account-trigger:hover, .account-row:hover { background: var(--selected); }
 }
 @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
-  :is(.feedback-message, .mobile-account-menu, .mobile-nav, .mobile-search, .mobile-bar > .round, .mobile-bar h1, .segments, .mobile-account-trigger) {
+  :is(.feedback-message, .mobile-account-menu, .mobile-search, .mobile-bar > .round, .mobile-bar h1, .segments, .mobile-account-trigger) {
     background-color: var(--glass-solid);
     backdrop-filter: none;
   }
@@ -305,15 +305,9 @@ main { max-width: 1100px; margin: 0 auto; padding: 10px max(16px, var(--safe-rig
   :root:not([data-motion=off]) :is(.round,.primary,.account-row,.mobile-account-menu button,.mobile-nav button) > svg {
     transition: translate 160ms var(--ease-out), scale 160ms var(--ease-out), rotate 180ms var(--ease-out), background-color 150ms ease, transform 180ms var(--ease-out);
   }
-  :root:not([data-motion=off]) .round:active > .lucide-bookmark { translate: 0 -3px; }
-  :root:not([data-motion=off]) :is(.round,.primary,.mobile-nav button,.mobile-account-menu button):active > svg { scale: .88; }
-  :root:not([data-motion=off]) .round:active > .lucide-chevron-left { translate: -3px 0; }
-  :root:not([data-motion=off]) .account-row:active > .lucide-chevron-right { translate: 3px 0; }
-  :root:not([data-motion=off]) .search-clear:active > svg { rotate: 45deg; }
-  :root:not([data-motion=off]) .player-fullscreen:active > svg { scale: 1.15; }
 }
 /* Keep the header transparent so its menu can sample the scrolling artwork. */
-.mobile-bar :is(.segments,.mobile-account-trigger,h1,.round), .mobile-account-menu, .mobile-nav {
+.mobile-bar :is(.segments,.mobile-account-trigger,h1,.round), .mobile-account-menu {
   border-radius: 28px;
   box-shadow: inset 0 1px 0 var(--glass-sheen), 0 3px 12px #0002;
 }
@@ -334,9 +328,9 @@ main { max-width: 1100px; margin: 0 auto; padding: 10px max(16px, var(--safe-rig
 .mobile-nav button { position: relative; font-weight: 550; color: var(--glass-label); }
 .mobile-nav button[aria-current=page] { color: var(--nav-ink); }
 .mobile-nav button span { line-height: 14px; }
-.mobile-nav::before { width: calc((100% - 8px) / var(--tab-count, 3)); translate: var(--finger, var(--selected-tab, 0%)) 0; }
+.mobile-nav::before { width: calc((100% - 8px - var(--search-size) - 10px) / var(--tab-count, 2)); translate: var(--finger, var(--selected-tab, 0%)) 0; }
 .mobile-nav:not(:has([aria-current])):not([data-tracking])::before { display: none; }
-.mobile-nav[data-compact=true]:not(:focus-visible):not(:has(:focus-visible)) { max-width: 196px; }
+.mobile-nav[data-compact=true]:not(:focus-visible):not(:has(:focus-visible)) { max-width: 202px; --search-size: 56px; }
 .mobile-nav[data-compact=true]:not(:has(:focus-visible)) button { min-height: 48px; gap: 0; }
 .mobile-nav[data-compact=true]:not(:has(:focus-visible)) button span { opacity: 0; line-height: 0; overflow: hidden; }
 .mobile-feedback { bottom: calc(82px + var(--safe-bottom)); }
@@ -427,12 +421,6 @@ main { max-width: 1100px; margin: 0 auto; padding: 10px max(16px, var(--safe-rig
 }
 
 @media (prefers-reduced-motion:no-preference) {
-  :root:not([data-motion=off]) :is(.mobile-card, .mobile-hero, .resume-open, .account-row, .source-choices button, .player-island button) {
-    transition: scale 150ms var(--ease-out), background-color 150ms ease;
-  }
-  :root:not([data-motion=off]) :is(.mobile-card, .mobile-hero, .resume-open, .account-row, .source-choices button, .player-island button):active {
-    scale: .96;
-  }
   :root:not([data-motion=off]) :is(.player-heading, .player-island, .player-info, .detail-info, .mobile-bar h1, .hero-feature) {
     animation: mobile-rise 300ms var(--ease-out) backwards;
   }
@@ -441,12 +429,13 @@ main { max-width: 1100px; margin: 0 auto; padding: 10px max(16px, var(--safe-rig
 }
 @keyframes mobile-rise { from { opacity: 0; transform: translateY(12px); } }
 @media (max-width: 599px) and (prefers-reduced-motion: no-preference) {
-  :root:not([data-motion=off]) .mobile-nav { transition: max-width 300ms var(--ease-out); }
+  @property --search-size { syntax: "<length>"; inherits: true; initial-value: 62px; }
+  :root:not([data-motion=off]) .mobile-nav { transition: max-width 260ms var(--ease-out), --search-size 260ms var(--ease-out); }
+  :root:not([data-motion=off]) .mobile-nav button[data-tab=search]::before { transition: opacity 140ms ease-out; }
   :root:not([data-motion=off]) .mobile-nav button {
     transition: color 150ms ease, min-height 260ms var(--ease-out), gap 260ms var(--ease-out);
   }
   :root:not([data-motion=off]) .mobile-nav button span { transition: opacity 150ms ease, line-height 260ms var(--ease-out); }
-  :root:not([data-motion=off]) .mobile-nav button:active > svg { scale: 1.08; }
 }
 .mobile-chrome:not([data-home=true], [data-search=true]) { display: contents; }
 .mobile-chrome:is([data-home=true], [data-search=true]) {
@@ -520,62 +509,58 @@ body:has(.home-library-sheet:modal) { overflow: hidden; }
   }
 }
 .mobile-nav {
-  --nav-glass-edge: color-mix(in srgb, currentColor 20%, transparent);
+  --search-size: 62px;
+  --dock-shadow: inset 0 1px 1px var(--glass-sheen), inset 0 -1px 1px #0002,
+    0 2px 4px #0001, 0 6px 16px var(--glass-shadow);
   background: none;
-  border-color: transparent;
+  border: 0;
   box-shadow: none;
-  -webkit-backdrop-filter: none;
   backdrop-filter: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.mobile-nav::after, .mobile-nav button[data-tab=search] {
+  border-radius: 999px;
+  background: var(--glass-solid);
+  box-shadow: var(--dock-shadow);
+  outline: 1px solid var(--glass-edge);
+  outline-offset: -1px;
 }
 .mobile-nav::after {
   content: '';
   position: absolute;
-  inset: 0;
+  inset: 0 calc(var(--search-size) + 10px) 0 0;
   z-index: -2;
-  border: 1px solid var(--nav-glass-edge);
-  border-radius: inherit;
-  background: var(--glass-solid);
-  box-shadow: inset 0 1px 0 var(--glass-sheen), 0 8px 26px #0003;
   pointer-events: none;
 }
+.mobile-nav button[data-tab=search] {
+  flex: 0 0 var(--search-size);
+  margin: -4px -4px -4px 14px;
+}
+.mobile-nav button[data-tab=search]:focus-visible { outline: 2px solid var(--focus); }
+.mobile-nav button[data-tab=search] svg { padding: 0; position: relative; }
 .mobile-nav::before {
-  background: var(--lens);
-  border: 1px solid var(--nav-glass-edge);
-  box-shadow: inset 0 1px 0 var(--glass-sheen), inset 0 -1px 2px #0002, 0 2px 6px #0002;
+  background: linear-gradient(160deg, var(--glass-sheen), transparent 58%), var(--lens);
+  box-shadow: inset 0 1px 1px var(--glass-sheen), inset 0 -1px 1px #fff1, 0 1px 4px #0002;
   border-radius: 999px;
 }
+.mobile-nav:not([data-tracking]):has([data-tab=search][aria-current])::before,
+.mobile-nav:has([data-tab=search][data-preview])::before { opacity: 0; }
+.mobile-nav button[data-tab=search]::before {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  background: var(--lens);
+  box-shadow: inset 0 1px var(--glass-sheen);
+  border-radius: inherit;
+  opacity: 0;
+}
+.mobile-nav:not([data-tracking]) button[data-tab=search][aria-current]::before,
+.mobile-nav button[data-tab=search][data-preview]::before { opacity: 1; }
 .mobile-nav[data-tracking] button[aria-current=page],
 .mobile-nav[data-tracking] button[aria-current=page] svg { color: inherit; }
-.mobile-nav:is([data-preview='0']) button:nth-child(1),
-.mobile-nav:is([data-preview='1']) button:nth-child(2),
-.mobile-nav:is([data-preview='2']) button:nth-child(3) { color: var(--nav-ink); }
+.mobile-nav[data-tracking] button[data-preview],
+.mobile-nav[data-tracking] button[data-preview] svg { color: var(--nav-ink); }
 
-@media (prefers-reduced-transparency: no-preference) and (forced-colors: none) {
-  @supports (backdrop-filter: blur(1px)) {
-    .mobile-nav::after {
-      background: linear-gradient(155deg,var(--glass-sheen),transparent 40%),var(--glass-tint);
-      backdrop-filter: blur(23px) saturate(155%);
-    }
-    .mobile-nav::before {
-      background: linear-gradient(154deg,var(--glass-sheen),transparent 64%),var(--lens);
-    }
-    .mobile-nav[data-tracking]::before {
-      background:
-        radial-gradient(ellipse at 38% 0%, color-mix(in srgb, currentColor 24%, transparent), transparent 54%),
-        radial-gradient(ellipse at 64% 116%, #93b7ff54, transparent 53%),
-        color-mix(in srgb, var(--glass-solid) 57%, transparent);
-      border-color: color-mix(in srgb, currentColor 32%, transparent);
-      box-shadow: inset 0 1px 1px var(--glass-sheen), inset 0 -1px 3px #8daaff42,
-        inset 3px 0 5px -4px #b69bfe8c, inset -3px 0 5px -4px #87d9ff8c, 0 6px 15px #0004;
-      backdrop-filter: blur(10px) saturate(160%);
-    }
-  }
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  :root:not([data-motion=off]) .mobile-nav::before {
-    transition: translate 260ms cubic-bezier(.22,.85,.25,1.08), scale 220ms cubic-bezier(.2,.8,.25,1.12);
-  }
-  :root:not([data-motion=off]) .mobile-nav[data-tracking]::before { scale: 1.045 1.18; }
-  :root:not([data-motion=off]) .mobile-nav[data-tracking=drag]::before { transition-property: scale; }
+@media (forced-colors: active) {
+  .mobile-nav::after, .mobile-nav button[data-tab=search] { background: Canvas; backdrop-filter: none; }
 }

@@ -7,7 +7,7 @@ function createPosterStatus(fetchBytes) {
  return async (input,size='small')=>{
   const id=movieId(input);if(!['small','large'].includes(size))throw Error('Некорректный размер афиши');
   const key=id+size,stored=cache.get(key);if(stored&&Date.now()-stored.at<6*3600000)return stored.value;if(pending.has(key))return pending.get(key);
-  const request=(async()=>{const url=size==='large'?`https://st.kp.yandex.net/images/film_big/${id}.jpg`:`https://st.kp.yandex.net/images/film_iphone/iphone360_${id}.jpg`;const bytes=await fetchBytes(url);const value={missing:!bytes||MISSING.has(createHash('sha256').update(bytes).digest('hex'))};cache.set(key,{value,at:Date.now()});if(cache.size>500)cache.delete(cache.keys().next().value);return value})().finally(()=>pending.delete(key));pending.set(key,request);return request;
+  const request=(async()=>{const url=size==='large'?`https://st.kp.yandex.net/images/film_big/${id}.jpg`:`https://st.kp.yandex.net/images/film_iphone/iphone360_${id}.jpg`;const bytes=await fetchBytes(url);const value={missing:!bytes||MISSING.has(createHash('sha256').update(bytes).digest('hex'))};if(bytes)cache.set(key,{value,at:Date.now()});if(cache.size>500)cache.delete(cache.keys().next().value);return value})().finally(()=>pending.delete(key));pending.set(key,request);return request;
  };
 }
 module.exports={createPosterStatus};

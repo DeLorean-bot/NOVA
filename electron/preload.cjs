@@ -5,6 +5,15 @@ const invoke = async (channel, ...args) => {
   return result.data;
 };
 contextBridge.exposeInMainWorld('kadr', {
+  onConfirmation: listener => {
+    const read = async () => {
+      const code = await invoke('take-confirmation');
+      if (code !== null) listener(code);
+    };
+    ipcRenderer.on('kadr:confirmation', read);
+    void read();
+    return () => ipcRenderer.removeListener('kadr:confirmation', read);
+  },
   onMenuAction: listener => {
     const action = (_, id, value) => listener(id, value);
     ipcRenderer.on('kadr:menu-action', action);
@@ -40,6 +49,7 @@ contextBridge.exposeInMainWorld('kadr', {
     return () => ipcRenderer.removeListener('kadr:show-updates', show);
   },
   catalog: (type, page) => invoke('catalog', type, page),
+  recognizeVoice: (samples, language) => invoke('recognize-voice', samples, language),
   search: (query, page = 1, requestId) => invoke('search', query, page, requestId),
   onSearchPhase: listener => {
     const progress = (_, requestId, phase) => listener(requestId, phase);
@@ -58,6 +68,7 @@ contextBridge.exposeInMainWorld('kadr', {
   recommendations: (refresh = false) => invoke('recommendations', refresh),
   rateMovie: (movie, action) => invoke('rate-movie', movie, action),
   undoFeedback: token => invoke('undo-feedback', token),
+  posterTitle: title => invoke('poster-title',title),
   posterStatus: (id,size) => invoke('poster-status',id,size),
   onFeedback: listener => {const fn=(_,notice)=>listener(notice);ipcRenderer.on('kadr:feedback',fn);return()=>ipcRenderer.removeListener('kadr:feedback',fn)},
   tasteGenres: (genres, blocked) => invoke('taste-genres', genres, blocked),

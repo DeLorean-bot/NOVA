@@ -1,4 +1,7 @@
-import { Audience } from './Audience'
+import { GenreRail, useGenreIcons } from './GenreDisplay'
+import { Welcome } from './Welcome'
+import { Presence, byTrend, communityPicks, useLive } from './LiveCommunity'
+import { Audience, goal } from './Audience'
 import { AmbientArtwork } from './AmbientArtwork'
 import { appendCatalogPage } from './appendCatalogPage'
 import { HomeGenres, HomeLibrary, HomeResumeShelf, ALL_GENRES } from './HomeBrowse'
@@ -64,7 +67,7 @@ function manualMovie(id: number, type: 'film' | 'series' = 'film', title = t("К
 }
 export default function App() {
   useInputModality()
-  useLanguage()
+  const uiLanguage = useLanguage()
   const [snapshot, setState] = useState(EMPTY)
   const [captionCollapsed, setCaptionCollapsed] = useState(false)
   const [profileReady, setProfileReady] = useState(!api)
@@ -212,10 +215,11 @@ export default function App() {
       if (document.querySelector('dialog.support-dialog[open]')) return
       const address = document.querySelector<HTMLInputElement>('.browser-address')
       if (address) { address.focus(); address.select() }
-      else { setSearchDraft(queryRef.current); setSearchOpen(true) }
+      else { setVoiceOnOpen(false); setSearchDraft(queryRef.current); setSearchOpen(true) }
     })
     const stopReleases = api.onShowReleases(() => { api.home(); setPanelHistory([]); setDetail(null); setCompanion(null); setSection('releases') })
     const stopFinished = api.onWatchFinished(movie => {
+      goal('watch_complete')
       setSearchOpen(false); setDetail(null); setPanelHistory([]); setCompanion({ movie, episodeEnded: false, finished: true })
     })
     return () => { active = false; window.removeEventListener('online', reconnect); stop(); stopUpdate(); stopShowUpdates(); stopSharingNotice(); stopSearchPhase(); stopFeedback(); stopFocus(); stopReleases(); stopFinished() }
@@ -269,7 +273,7 @@ export default function App() {
   const remote = state.tabs.find(t => t.id === state.active)
   const community = useCommunity(Boolean(startupDone && state.community?.configured && section === 'home' && !remote && !panel && !detail), Boolean(state.community?.pending))
   const parkedPlayer = state.active === null ? state.tabs.find(tab => tab.kind === 'player') : undefined
-  const picks = useRecommendations(state.history, state.favorites, profileReady && !remote && section === 'home' && !query.trim(),state.taste)
+  const picks = useRecommendations(state.history, state.favorites, profileReady && !remote && section === 'home' && !query.trim(),state.taste, state.scores)
   const pageActive = Boolean(detail || companion || settingsOpen || tasteOpen || profileOpen)
   const overlay = pageActive || searchOpen || supportOpen
   useEffect(() => { let current = true; api?.conceal(overlay || unsafeMenu).then(image => { if (current) setRemoteStill(image) }).catch(() => {}); return () => { current = false } }, [overlay, unsafeMenu])
@@ -296,7 +300,7 @@ export default function App() {
   useEffect(() => {
     const keys = (e: KeyboardEvent) => {
       if (supportOpen) return
-      if (e.ctrlKey && e.key.toLowerCase() === 'l') { e.preventDefault(); const address = document.querySelector<HTMLInputElement>('.browser-address'); if (address) { address.focus(); address.select() } else { setSearchDraft(query); setSearchOpen(true) } }
+      if (e.ctrlKey && e.key.toLowerCase() === 'l') { e.preventDefault(); const address = document.querySelector<HTMLInputElement>('.browser-address'); if (address) { address.focus(); address.select() } else { setVoiceOnOpen(false); setSearchDraft(query); setSearchOpen(true) } }
       if (e.key === 'Escape' && !e.defaultPrevented && !selectOpen && !document.querySelector('dialog[open]')) { e.preventDefault(); closePage() }
       if (e.altKey && ['ArrowLeft','ArrowRight'].includes(e.key) && !document.querySelector('dialog[open]')) { e.preventDefault(); if (e.key === 'ArrowLeft' && pageActive) closePage(); else { (e.key === 'ArrowLeft' ? back : forward)(); if (state.active) void api?.home() } }
       if(remote?.kind==='player'&&!overlay&&!selectOpen&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&(e.code==='KeyF'||e.key.toLowerCase()==='f')&&!(e.target instanceof HTMLElement&&e.target.closest('input,textarea,[contenteditable="true"]'))) { e.preventDefault(); if(!e.repeat)api?.window('fullscreen') }
@@ -353,31 +357,40 @@ export default function App() {
     ? filter === 'all' ? ['films', 'series'] : [filter]
     : [section === 'series' ? 'series' : 'films']
   const browseFeeds = selectedFeeds.map(type => ({ type, ...(browse[browseKey(type, browseOptions)] ?? BROWSE_EMPTY) }))
-  const feedMovies = browseFeeds.length === 2 ? mixFeeds(browseFeeds[0].movies, browseFeeds[1].movies) : browseFeeds[0].movies
+  const firstFeed = browseFeeds[0].movies, secondFeed = browseFeeds[1]?.movies
+  const feedMovies = useMemo(() => secondFeed ? mixFeeds(firstFeed, secondFeed) : firstFeed, [firstFeed, secondFeed])
   const queryResults = useMemo(() => query.trim()
     ? mergeSearchResults(all, remoteResults.query === query.trim() ? remoteResults.movies : [], query) : [],
   [all, query, remoteResults])
-  let visible = query.trim()
+  const sourceMovies = query.trim()
     ? queryResults
     : section === 'search' ? [] : section === 'favorites' ? state.favorites : section === 'history' ? state.history : section === 'home' || section === 'trending' ? overview : feedMovies
-  const unfilteredCount = visible.length
+  const unfilteredCount = sourceMovies.length
   const viewing = useViewingHistory(state.history)
-  if (viewing.hidden && !query.trim() && ['home','trending','new','films','series'].includes(section)) {
-    visible = visible.filter(movie => !viewing.excluded.has(movie.id))
-  }
-  if (regions.length || excludedCountries.length) {
-    const countries = new Map(all.filter(movie => movie.country).map(movie => [movie.id, movie.country]))
-    visible = visible.filter(movie => {
-      const country = movie.country || countries.get(movie.id)
-      return matchesRegions(country, regions) && !excludesCountry(country, excludedCountries)
-    })
-  }
-  if (minimumYear !== undefined) visible = visible.filter(movie => (movie.year ?? 0) >= minimumYear)
-  if (filter !== 'all') visible = visible.filter(m => m.type === (filter === 'films' ? 'film' : 'series'))
-  const genres = [...new Set(visible.flatMap(m => m.genres))].sort((a, b) => t(a.toLowerCase()).localeCompare(t(b.toLowerCase()), getLanguage()))
-  if (genre !== 'Все жанры') visible = visible.filter(m => m.genres.includes(genre))
-  if (sort === 'rating') visible = [...visible].sort((a, b) => (b.rating || 0) - (a.rating || 0))
-  if (sort === 'year' && !['films', 'series'].includes(section)) visible = [...visible].sort((a, b) => (b.year || 0) - (a.year || 0))
+  const { filtered, genres } = useMemo(() => {
+    let visible = sourceMovies
+    if (viewing.hidden && !query.trim() && ['home','trending','new','films','series'].includes(section)) {
+      visible = visible.filter(movie => !viewing.excluded.has(movie.id))
+    }
+    if (regions.length || excludedCountries.length) {
+      const countries = new Map(all.filter(movie => movie.country).map(movie => [movie.id, movie.country]))
+      visible = visible.filter(movie => {
+        const country = movie.country || countries.get(movie.id)
+        return matchesRegions(country, regions) && !excludesCountry(country, excludedCountries)
+      })
+    }
+    if (minimumYear !== undefined) visible = visible.filter(movie => (movie.year ?? 0) >= minimumYear)
+    if (filter !== 'all') visible = visible.filter(m => m.type === (filter === 'films' ? 'film' : 'series'))
+    const genres = [...new Set(visible.flatMap(m => m.genres))].sort((a, b) => t(a.toLowerCase()).localeCompare(t(b.toLowerCase()), getLanguage()))
+    if (genre !== 'Все жанры') visible = visible.filter(m => m.genres.includes(genre))
+    if (sort === 'rating') visible = [...visible].sort((a, b) => (b.rating || 0) - (a.rating || 0))
+    if (sort === 'year' && !['films', 'series'].includes(section)) visible = [...visible].sort((a, b) => (b.year || 0) - (a.year || 0))
+    return { filtered: visible, genres }
+  }, [sourceMovies, all, viewing.hidden, viewing.excluded, section, query, regions, excludedCountries, minimumYear, filter, genre, sort, uiLanguage])
+  const {data: audience} = useLive()
+  const trending = audience?.trending ?? []
+  let visible = !query.trim() && (section === 'home' || section === 'trending') && sort !== 'rating' && sort !== 'year'
+    ? byTrend(filtered,trending) : filtered
   const recommended = useMemo(() => {
     const pool = [...picks.movies, ...movies.films.slice(0, 30), ...movies.series.slice(0, 30)]
     return recommendations(pool.filter(movie => !viewing.excluded.has(movie.id) && movie.poster && !excludesCountry(movie.country, excludedCountries)), state.history, state.favorites, picks.seed, picks.seen, state.taste, state.scores)
@@ -397,8 +410,8 @@ export default function App() {
       : visible.length ? visible.slice(0, 12) : recommended.slice(0, 8)
   const heroIds = new Set(heroMovies.map(movie => movie.id))
   const shelfMovies = recommended.filter(movie => !heroIds.has(movie.id)).slice(0, 12)
-  const communityMovies = community.titles.map(({ movie }) => movie).filter(movie =>
-    !viewing.excluded.has(movie.id) && allowedSuggestion(movie, state.taste, false) && !excludesCountry(movie.country, excludedCountries))
+  const communityMovies = communityPicks(all, community.titles.map(item => item.movie), trending).filter(movie =>
+    !viewing.excluded.has(movie.id) && allowedSuggestion(movie, state.taste, false) && !excludesCountry(movie.country, excludedCountries)).slice(0,12)
   const hasPersonalScores = Boolean(Object.keys(state.scores).length || state.taste.liked.length || state.taste.disliked.length)
   const exposure=JSON.stringify([...(hero?[hero.id]:[]),...shelfMovies.map(m=>m.id)])
   useEffect(()=>{
@@ -455,7 +468,7 @@ export default function App() {
     })
   const homeLibraryId = 'home-library'
   const showHero = homeBrowse && forYou && genre === ALL_GENRES && filter === 'all'
-  const startupReady = !api || (profileReady && picks.ready && Boolean(pages.films || errors.films) && Boolean(pages.series || errors.series))
+  const startupReady = !api || (profileReady && Boolean(pages.films || pages.series || (errors.films && errors.series)))
   if (showHero) {
     const displayed = new Set([...heroIds, ...shelfMovies.map(movie => movie.id), ...communityMovies.map(movie => movie.id)])
     visible = visible.filter(movie => !displayed.has(movie.id) && allowedSuggestion(movie, state.taste))
@@ -499,7 +512,7 @@ export default function App() {
     ?? recommended.find(movie => movie.id !== companion.movie.id)) : undefined
   const pageView = companion?.finished ? <WatchFinale key={companion.movie.id} movie={companion.movie} next={next} still={remoteStill}
     score={state.scores?.[companion.movie.id]?.value} saved={Boolean(next && favoriteIds.has(next.id))} busy={watching !== null} suspended={searchOpen || unsafeMenu}
-    rate={value => perform(() => api!.scoreTitle(companion.movie.id, value))} favorite={toggleFavorite} watch={requestWatch} close={() => setCompanion(null)}/>
+    rate={value => perform(() => api!.scoreTitle(companion.movie.id, value).then(() => goal('rate')))} favorite={toggleFavorite} watch={requestWatch} close={() => setCompanion(null)}/>
     : companion ? <PageFrame title={companion.movie.title} parent={t('Плеер')} back={()=>setCompanion(null)}>
     <h1 data-page-heading className="watch-extras-title" tabIndex={-1}>{companion.movie.title}</h1>
     <WatchExtras key={companion.movie.id} {...companion} pool={all}
@@ -521,6 +534,8 @@ export default function App() {
 
   return <div className={`app kadr-topnav${companion?.finished ? ' post-playback' : ''}${state.immersive && (!overlay || companion?.finished) && !unsafeMenu ? ' player-immersive' : ''}`} data-theme={state.theme} data-navigation-instant={navigationInstant}>
     <Audience platform="windows"/>
+    <Presence platform="windows" movie={remote?.kind === "player" && !companion?.finished ? state.history.find(m => m.id === remote.movie?.id) : undefined}/>
+    {startupDone && <Welcome/>}
     <StartupIntro ready={startupReady} onDone={completeStartup} />
     <div className="window-bar global-caption">
       {api && state.customCaption && !state.fullscreen && <div className="caption-actions" data-collapsed={captionCollapsed}
@@ -620,9 +635,9 @@ export default function App() {
           refresh={() => { picks.refresh(true, JSON.parse(exposure)); setHeroIndex(0) }}>
           {shelfMovies.length > 0 && <MovieGrid eager={!startupDone} movies={shelfMovies} favorites={favoriteIds} favorite={toggleFavorite} detail={showDetails}/>}
         </RecommendationShelf>}
-        {showHero && state.community?.configured && <RecommendationShelf community description={t('По оценкам сообщества NOVA')}
+        {showHero && (state.community?.configured || communityMovies.length > 0) && <RecommendationShelf community description={t('По оценкам и просмотрам зрителей NOVA')}
           loading={community.status === 'loading'}
-          error={community.status === 'error' ? t('Не удалось загрузить рейтинг сообщества. Можно повторить.') : ''}
+          error={!communityMovies.length && community.status === 'error' ? t('Не удалось загрузить рейтинг сообщества. Можно повторить.') : ''}
           empty={t(community.titles.length ? 'Нет фильмов и сериалов по вашим фильтрам.' : 'Для попадания в подборку нужно три оценки от разных зрителей.')}
           refresh={community.refresh}>
           {communityMovies.length > 0 && <MovieGrid movies={communityMovies} ratings={new Map(community.titles.map(item => [item.movie.id, item.rating]))}
@@ -780,6 +795,7 @@ const MovieCard = memo(function MovieCard({ movie, saved, showType, favorite, de
 }) {
   useLanguage()
   const contextMenu = () => { void api?.filmMenu(movie).catch(() => {}) }
+  const icons = useGenreIcons()
   const rating = community ? <span className="poster-rating" aria-description={t('Оценок NOVA · {0}', community.count)}>NOVA {community.average.toFixed(1)}</span>
     : movie.rating ? <span className={`poster-rating ${movie.rating < 7 ? 'neutral-rating' : ''}`}>{movie.rating.toFixed(1)}</span> : null
   const save = <button className={`poster-save ${saved ? 'is-saved' : ''}`}
@@ -802,11 +818,12 @@ const MovieCard = memo(function MovieCard({ movie, saved, showType, favorite, de
         {!list && showType && movie.type === 'series' && <span className="series-label" aria-hidden="true">{t("Сериал")}</span>}
         {!list && <PosterHover/>}
       </button>
-      {!list && <>{rating}{save}</>}
+      {!list && <>{rating}{save}{icons && <GenreRail genres={movie.genres} rated={!!rating}/>}</>}
     </div>
     <div className="movie-card-copy">
       <button className="movie-title title-4" onClick={() => detail(movie)}>{movie.title}</button>
-      <p className="movie-meta caption-5">{[movie.year, list && showType && movie.type === 'series' && t("Сериал"), movie.type === 'series' && movie.seasons ? formatSeasons(movie.seasons) : (movie.genres[0] && genreLabel(movie.genres[0]))].filter(Boolean).join(' · ')}</p>
+      <p className="movie-meta caption-5">{[movie.year, list && showType && movie.type === 'series' && t("Сериал"), movie.type === 'series' && movie.seasons ? formatSeasons(movie.seasons) : undefined, !icons && movie.genres.map(genreLabel).join(' · ')].filter(Boolean).join(' · ')}</p>
+      {list && icons && <GenreRail inline genres={movie.genres} rated={false}/>}
     </div>
     {list && <div className="movie-list-actions">{rating}{save}</div>}
   </article>

@@ -14,6 +14,11 @@ import './panel.css'
 import './search.css'
 import './polish.css'
 import './liquid-material.css'
+import './liquid-navigation.css'
+import './press-response.css'
+import { installPressResponse } from './press-response'
+
+installPressResponse()
 import '../electron/menu-icons.css'
 
 const params = new URLSearchParams(location.search)

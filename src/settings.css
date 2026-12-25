@@ -56,3 +56,20 @@
 .settings-release-notes { margin-top: 20px; border-top: 1px solid var(--edge); padding-top: 14px; }
 .settings-release-notes h3 { margin: 0 0 10px; }
 .settings-release-text { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--muted); line-height: 1.65; margin-bottom: 12px; }
+
+.settings-page .settings-sections {
+  padding:6px; background:color-mix(in srgb,currentColor 4%,transparent);
+  border:1px solid var(--edge); border-radius:20px;
+}
+.app .settings-page .settings-sections button { min-height:44px; border-radius:14px; }
+.settings-page .settings-sections button[aria-pressed=true] {
+  box-shadow:inset 0 1px #ffffff16,0 1px 4px #10142a0a;
+}
+.settings-panels { min-width:0; }
+.settings-panel[aria-labelledby=settings-interface-title] .setting-row { min-height:64px; }
+.settings-panel[aria-labelledby=settings-interface-title] .setting-row + .setting-row { border-top:1px solid var(--edge); }
+@media(max-width:720px) {
+  .settings-grid { grid-template-columns: minmax(0,1fr); gap:12px; }
+  .settings-page .settings-sections { display:flex; overflow-x:auto; scrollbar-width:none; }
+  .settings-page .settings-sections button { flex:none; white-space:nowrap; }
+}

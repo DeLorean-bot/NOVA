@@ -212,7 +212,6 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .hero-copy > h2:first-child { margin-top: 0; }
 .catalog-error { line-height: 1.7; padding: 24px; }
 .searchbox { width: min(680px,100%); }
-.app .primary-button:active, .app .save-button:active { transform: scale(.98); }
 .app .nav-item:active, .app .quiet-button:active, .app .icon-button:active { background: #ffffff12; }
 
 .demo-label { color: var(--text-muted); margin-top: 24px; }

@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { Movie, Taste } from './types'
+import type { Movie, Taste, TitleScore } from './types'
 import { useConnectionRetry } from './useConnectionRetry'
 
-export function useRecommendations(history: Movie[], favorites: Movie[], enabled: boolean, taste: Taste) {
+export function useRecommendations(history: Movie[], favorites: Movie[], enabled: boolean, taste: Taste, scores: Record<number, TitleScore>) {
   const [movies,setMovies] = useState<Movie[]>([])
   const [loading,setLoading] = useState(false)
   const [error,setError] = useState('')
@@ -12,7 +12,7 @@ export function useRecommendations(history: Movie[], favorites: Movie[], enabled
   const [settledKey,setSettledKey] = useState<string | null>(null)
   const busy = useRef(false), attempted = useRef<string | null>(null), alive = useRef(true)
   const initialized=useRef(false)
-  const profileKey = JSON.stringify([history.filter(m=>(m.watchedSeconds || 0)>=120).map(m=>[m.id,Math.floor(Math.min(m.watchedSeconds||0,7200)/900),Boolean(m.completed)]),favorites.map(m=>m.id),taste.blockedGenres,taste.liked.map(m=>m.id),taste.disliked.map(m=>m.id),taste.hidden.map(m=>m.id)])
+  const profileKey = JSON.stringify([Object.values(scores).map(({movie,value}) => [movie.id,value]),history.filter(m=>(m.watchedSeconds || 0)>=120).map(m=>[m.id,Math.floor(Math.min(m.watchedSeconds||0,7200)/900),Boolean(m.completed)]),favorites.map(m=>m.id),taste.blockedGenres,taste.liked.map(m=>m.id),taste.disliked.map(m=>m.id),taste.hidden.map(m=>m.id)])
   const latestKey = useRef(profileKey); latestKey.current = profileKey
   useEffect(()=>{ alive.current=true; return ()=>{alive.current=false} },[])
   const load = useCallback(async (refresh=false, shown: number[] = []) => {

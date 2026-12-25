@@ -17,8 +17,8 @@ android {
         applicationId 'app.nova.mobile'
         minSdk 26
         targetSdk 34
-        versionCode 23
-        versionName '0.1.22'
+        versionCode 24
+        versionName '0.1.23'
     }
 
     compileOptions {
@@ -55,6 +55,9 @@ def webBuild = tasks.register('buildMobileWeb', Exec) {
     workingDir desktopRoot
     def npm = System.getProperty('os.name').toLowerCase().contains('windows') ? 'npm.cmd' : 'npm'
     commandLine npm, 'exec', '--offline', '--', 'vite', 'build', '--config', 'android/web/vite.config.ts'
+    inputs.files fileTree(desktopRoot) { include '.env', '.env.local', '.env.production', '.env.production.local' }
+    inputs.property 'novaUrl', System.getenv('VITE_NOVA_SUPABASE_URL') ?: ''
+    inputs.property 'novaPublishableKey', System.getenv('VITE_NOVA_SUPABASE_PUBLISHABLE_KEY') ?: ''
     inputs.dir new File(rootProject.projectDir, 'web')
     inputs.dir new File(desktopRoot, 'src')
     inputs.file new File(desktopRoot, 'electron/menu-icons.css')

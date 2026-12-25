@@ -28,7 +28,7 @@ export function SelectionHighlight({ container, value, axis = 'vertical', instan
     }
     const target = (event: Event) => usable((event.target as Element).closest<HTMLElement>('[data-selection-key]'))
     const move = (event: PointerEvent) => {
-      if (event.pointerType === 'touch') return
+      if (event.pointerType === 'touch' && event.type !== 'pointerdown') return
       const next = target(event)
       // Padding and separators belong to the same track. Only leaving the
       // entire container should return to the selected item.
@@ -37,6 +37,7 @@ export function SelectionHighlight({ container, value, axis = 'vertical', instan
       measure()
     }
     const leave = () => { hovered.current = null; measure() }
+    const release = (event: PointerEvent) => { if (event.pointerType === 'touch') leave() }
     const focus = (event: FocusEvent) => {
       if (document.documentElement.dataset.input === 'keyboard') hovered.current = null
       focused.current = target(event)
@@ -44,6 +45,7 @@ export function SelectionHighlight({ container, value, axis = 'vertical', instan
     }
     const blur = (event: FocusEvent) => { if (!root.contains(event.relatedTarget as Node | null)) { focused.current = null; measure() } }
     if (axis === 'horizontal') {
+      root.addEventListener('pointerdown', move); root.addEventListener('pointerup', release)
       root.addEventListener('pointermove', move); root.addEventListener('pointerleave', leave)
       root.addEventListener('pointercancel', leave)
       root.addEventListener('focusin', focus); root.addEventListener('focusout', blur)
@@ -56,6 +58,7 @@ export function SelectionHighlight({ container, value, axis = 'vertical', instan
     root.querySelectorAll<HTMLElement>('[data-selection-key]').forEach(item => observer.observe(item))
     return () => {
       cancelAnimationFrame(frame); observer.disconnect()
+      root.removeEventListener('pointerdown', move); root.removeEventListener('pointerup', release)
       root.removeEventListener('pointermove', move); root.removeEventListener('pointerleave', leave)
       root.removeEventListener('pointercancel', leave)
       root.removeEventListener('focusin', focus); root.removeEventListener('focusout', blur)

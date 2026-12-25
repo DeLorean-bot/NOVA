@@ -11,7 +11,7 @@
   const selected = el => /-active-(pl|menu)/.test(el.className);
   const options = els => els.map(el => ({label:label(el), active:selected(el)}));
   const qualityNodes = () => [...document.querySelectorAll('#player-container_settings pjsdiv')]
-    .filter(el => !el.childElementCount && /^(?:\d{3,4}p|[248]k|auto|авто)$/i.test(label(el)));
+    .filter(el => !el.childElementCount && /^(?:auto|авто|(?:\d{3,4}p(?:24|25|30|50|60|120)?|[248][kк]|uhd|qhd|(?:2560|3840|4096)[x×]?(?:1440|2160))(?:\s*(?:[248][kк]|hdr10?\+?|hdr|uhd|qhd|full\s*hd|hd|sd|60fps))*)$/i.test(label(el)));
   const captions = v => [...(v?.textTracks || [])].filter(t => ['subtitles','captions'].includes(t.kind));
   let last, requested = false, timer;
   function update() {
@@ -35,7 +35,11 @@
     const seasonNumber = Number(/^(?:сезон|season)\s*(\d+)/i.exec(state.seasons.find(item => item.active)?.label || '')?.[1]);
     const episode = episodeNumber > 0 && (seasonNumber > 0 || !state.seasons.length)
       ? { season: seasonNumber || 1, episode: episodeNumber } : undefined;
+    const lastNumber = items => Math.max(...items.map(item => Number(item.label.match(/\d+/)?.[0])));
+    state.finalEpisode = Boolean(episode && (!state.browsingSeason || state.browsingSeason === state.seasons.find(item => item.active)?.label) &&
+      episode.episode === lastNumber(state.episodes) && (!multi.length || episode.season === lastNumber(state.seasons)));
     window.__novaVibixPlayback = {
+      finalEpisode: state.finalEpisode,
       episode, voice: state.audio.find(item => item.active)?.label, quality: state.quality.find(item => item.active)?.label || (v?.videoHeight ? v.videoHeight + 'p' : undefined),
     };
     const next = JSON.stringify(state);

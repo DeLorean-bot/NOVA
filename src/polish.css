@@ -34,8 +34,7 @@
 .select-trigger > .material-symbol:last-child { transition: rotate 180ms cubic-bezier(.25,1,.5,1); }
 .select-trigger[aria-expanded=true] > .material-symbol:last-child { rotate: 180deg; }
 .remote-container .remote-toolbar { margin-bottom: 0; }
-.docs-search-panel[data-expanded=false] .docs-search-scroll { overflow: hidden; }
-.docs-search-scroll::-webkit-scrollbar-button,.control-menu::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+.control-menu::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
 .recommendation-strip { scrollbar-width: none; padding-bottom: 0; }
 .recommendation-strip::-webkit-scrollbar { display: none; }
 .poster-hover { background: #0003; transition-duration: 90ms; }

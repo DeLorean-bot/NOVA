@@ -1,3 +1,5 @@
+import { LiquidGlass } from './LiquidGlass'
+import { Channels } from './Channels'
 import { Star, Mic } from 'lucide-react'
 import { getLanguage, t } from './i18n'
 import { Select } from './Select'
@@ -132,7 +134,7 @@ export function AppNavigation({ state, group, instant, navigate, search, voiceSe
   return <header className="app-header" ref={header} data-scrolled="false"><div className="app-header-row">
     <div className="header-navigation">
     <button className="header-brand nav-round" aria-label={t("NOVA — главная")} onClick={e => navigate('home', e.detail === 0)}><img className="nova-mark" src={monogram} alt="" /></button>
-    <nav ref={nav} className="primary-navigation nav-pill" aria-label={t("Основная навигация")} onKeyDown={pillKeys}>
+    <LiquidGlass surface="toolbar" ref={nav} className="primary-navigation nav-pill" aria-label={t("Основная навигация")} onKeyDown={pillKeys}>
       <SelectionHighlight container={nav} axis="horizontal" value={group} instant={instant} />
       {(Object.entries(PRIMARY_SECTIONS) as [NavigationGroup, string][]).map(([key, label]) => {
         return <button key={key} aria-label={t(label)} data-selection-key={key} aria-current={group === key ? 'page' : undefined}
@@ -146,7 +148,7 @@ export function AppNavigation({ state, group, instant, navigate, search, voiceSe
           {t(label)}
         </button>
       })}
-    </nav>
+    </LiquidGlass>
     </div>
     <div className="header-find">
       <button ref={searchAnchor} className="header-search global-search-launch nav-round" aria-haspopup="dialog" aria-label={t("Открыть поиск")} aria-description={t("Поиск · Ctrl L")} onClick={search}>
@@ -229,7 +231,7 @@ export function SectionNavigation({ section, navigate, taste, instant }: { secti
   return <div className="section-navigation-row"><nav ref={root} className="section-navigation nav-pill" aria-label={section === 'favorites' || section === 'history' ? t("Разделы медиатеки") : t("Разделы каталога")} onKeyDown={pillKeys}>
     <SelectionHighlight container={root} axis="horizontal" value={section} instant={instant} />
     {items.map(([key,label]) => <button key={key} data-selection-key={key} aria-current={section === key ? 'page' : undefined} onClick={e => navigate(key, e.detail === 0)}>{t(label)}</button>)}
-  </nav>{section === 'favorites' || section === 'history' ? <button className="section-extra" data-icon="Star" onClick={taste}><Star size={16} />{t("Мои оценки")}</button> : null}</div>
+  </nav>{section === 'favorites' || section === 'history' ? <><Channels/><button className="section-extra" data-icon="Star" onClick={taste}><Star size={16} />{t("Мои оценки")}</button></> : null}</div>
 }
 
 function pillKeys(e: ReactKeyboardEvent<HTMLElement>) {

@@ -7,15 +7,17 @@ function createRecommendationSource({ catalog, browse, profile, blocked }) {
     if (typeof refresh !== 'boolean') throw new Error('Некорректный запрос рекомендаций');
     if (pending) return pending;
     const current = profile();
-    const interest = current.history.filter(m => (m.watchedSeconds || 0) >= 120).slice(0, 30);
+    const scores = current.scores || {};
+    const rated = Object.values(scores).filter(entry => entry.value >= 6).map(entry => entry.movie);
+    const interest = current.history.filter(m => !scores[m.id] && (m.watchedSeconds || 0) >= 120).slice(0, 30);
     const taste=current.taste||{liked:[],disliked:[],hidden:[],genres:[],blockedGenres:[]};
-    const key = JSON.stringify([interest.map(m => [m.id,Math.floor(Math.min(m.watchedSeconds||0,7200)/900),Boolean(m.completed)]), current.favorites.map(m => m.id),taste.blockedGenres,taste.liked.map(m=>m.id),taste.disliked.map(m=>m.id),taste.hidden.map(m=>m.id)]);
-    if (pool.size && Date.now() - at < 6 * 60 * 60 * 1000 && !Object.values(next).some(Boolean) && !Object.values(newest).some(Boolean)) return { movies: [...pool.values()], added: 0, hasMore: false };
+    const key = JSON.stringify([Object.values(scores).map(({movie,value}) => [movie.id,value]),interest.map(m => [m.id,Math.floor(Math.min(m.watchedSeconds||0,7200)/900),Boolean(m.completed)]), current.favorites.map(m => m.id),taste.blockedGenres,taste.liked.map(m=>m.id),taste.disliked.map(m=>m.id),taste.hidden.map(m=>m.id)]);
+    if (key === fingerprint && pool.size && Date.now() - at < 6 * 60 * 60 * 1000 && !Object.values(next).some(Boolean) && !Object.values(newest).some(Boolean)) return { movies: [...pool.values()], added: 0, hasMore: false };
     if (!refresh && pool.size && key === fingerprint && Date.now() - at < 6 * 60 * 60 * 1000) return { movies: [...pool.values()], added: 0, hasMore: Object.values(next).some(Boolean) || Object.values(newest).some(Boolean) };
     pending = (async () => {
       if (at && Date.now() - at > 6 * 60 * 60 * 1000) { pool = new Map(); next = { films: 3, series: 2 }; newest = { films: 1, series: 1 }; }
       const weights = { films: 0, series: 0 }, genres = new Set();
-      for (const m of [...interest, ...current.favorites,...taste.liked]) { weights[m.type === 'series' ? 'series' : 'films'] += interest.includes(m)||taste.liked.includes(m) ? 3 : 1; m.genres.forEach(g => genres.add(normalize(g))); }
+      for (const m of [...interest, ...rated, ...current.favorites.filter(m => !scores[m.id]), ...taste.liked.filter(m => !scores[m.id])]) { weights[m.type === 'series' ? 'series' : 'films'] += rated.includes(m)||interest.includes(m)||taste.liked.includes(m) ? 3 : 1; m.genres.forEach(g => genres.add(normalize(g))); }
       const preferred = weights.series > weights.films * 2 ? 'series' : weights.films > weights.series * 2 ? 'films' : null;
       const before = new Set(pool.keys()), excluded = await blocked();
       let successes = 0;

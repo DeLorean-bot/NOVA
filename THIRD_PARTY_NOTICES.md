@@ -25,3 +25,8 @@ Unmodified dependency licenses remain in the respective packages. The source arc
 ## Playback sources
 
 The [Alloha TV](https://allohatv.com/favicon.ico) and [Turbo](https://turbo.ms/favicon.png) site icons identify the corresponding playback sources. Each mark belongs to its respective owner.
+- **Whisper Tiny**, OpenAI, multilingual model converted to INT8 ONNX by the sherpa-onnx project. See `licenses/Whisper-MIT.txt` and `scripts/voice-model.cjs`.
+- **sherpa-onnx**, k2-fsa contributors. See `licenses/Sherpa-ONNX.txt`.
+- **ONNX Runtime**, Microsoft. See `licenses/ONNX-Runtime-MIT.txt`.
+- **Vosk Russian model**, Alpha Cephei. Source https://huggingface.co/alphacep/vosk-model-ru converted to ONNX INT8 by sherpa-onnx. Apache 2.0, see `licenses/Sherpa-ONNX.txt`.
+- **hls.js** by the hls.js authors (Apache 2.0), https://github.com/video-dev/hls.js, see `licenses/hls-js.txt`.

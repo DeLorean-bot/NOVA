@@ -11,19 +11,20 @@ const api = (endpoint, args = []) => JSON.parse(execFileSync('gh', ['api', endpo
   encoding: 'utf8', maxBuffer: 16 * 1024 * 1024,
 }));
 
-const snapshot = { date: new Date().toISOString().slice(0, 10), stars: 0, installer: 0, zip: 0 };
+const snapshot = { date: new Date().toISOString().slice(0, 10), stars: 0, installer: 0, zip: 0, apk: 0 };
 const repo = api(`repos/${repository}`);
 snapshot.stars = repo.stargazers_count;
 const pages = api(`repos/${repository}/releases?per_page=100`, ['--paginate', '--slurp']);
 for (const release of pages.flat()) {
   if (release.draft) continue;
-  const assets = api(`repos/${repository}/releases/${release.id}/assets?per_page=100`, ['--paginate', '--slurp']).flat();
+  const assets = release.assets?.length < 30 ? release.assets : api(`repos/${repository}/releases/${release.id}/assets?per_page=100`, ['--paginate', '--slurp']).flat();
   for (const asset of assets) {
     if (/^NOVA-Setup-.*\.exe$/i.test(asset.name)) snapshot.installer += asset.download_count;
     else if (/^NOVA-.*-win-x64\.zip$/i.test(asset.name)) snapshot.zip += asset.download_count;
+    else if (/\.apk$/i.test(asset.name)) snapshot.apk += asset.download_count;
   }
 }
-if (![snapshot.stars, snapshot.installer, snapshot.zip].every(value => Number.isSafeInteger(value) && value >= 0)) {
+if (![snapshot.stars, snapshot.installer, snapshot.zip, snapshot.apk].every(value => Number.isSafeInteger(value) && value >= 0)) {
   throw new Error('GitHub did not return valid metric counts');
 }
 
@@ -45,7 +46,7 @@ const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 264" role=
   ${stars}
   ${downloads}
   <text x="32" y="242" fill="#a9b1c3" font-family="Segoe UI, Arial, sans-serif" font-size="12">GitHub · ${snapshot.date} UTC · ${range}</text>
-  <text x="927" y="242" text-anchor="end" fill="#a9b1c3" font-family="Segoe UI, Arial, sans-serif" font-size="12">Installer ${snapshot.installer} · ZIP ${snapshot.zip}</text>
+  <text x="927" y="242" text-anchor="end" fill="#a9b1c3" font-family="Segoe UI, Arial, sans-serif" font-size="12">Installer ${snapshot.installer} · ZIP ${snapshot.zip} · Android APK ${snapshot.apk}</text>
 </svg>
 `;
 

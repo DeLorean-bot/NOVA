@@ -28,7 +28,6 @@ img { -webkit-user-drag: none; user-select: none; }
 .app h1,.app h2,.app h3 { text-wrap: balance; }
 .app p { text-wrap: pretty; }
 .app button { transition: transform var(--duration-move) var(--ease-out),opacity var(--duration-fade) var(--ease-out); }
-.app button:active:not(:disabled) { transform: translateY(1px); }
 .app button:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--muted); }
 .app input:focus-visible { outline: none; }
 .app .primary-button { border-radius: 12px; padding: 8px 12px; font-size: 14px; line-height: 20px; font-weight: 600; }

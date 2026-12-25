@@ -1,0 +1,57 @@
+.nova-report {
+  --report-wash: color-mix(in srgb,currentColor 5%,transparent);
+  --report-line: color-mix(in srgb,currentColor 11%,transparent);
+  --report-blue: #4485fa;
+  --report-mint: #24b697;
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  gap:14px;
+  margin-block:10px 24px;
+  container-type:inline-size;
+  font-variant-numeric:tabular-nums;
+}
+.nova-report header,.report-devices > div,.report-titles > div {
+  display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;
+}
+.nova-report :is(h2,h3,small,strong) { margin:0; line-height:1.3; }
+.nova-report h2 { font-size:22px; letter-spacing:-.035em; }
+.nova-report h3 { font-size:16px; font-weight:600; letter-spacing:-.02em; }
+.nova-report small { display:block; font-size:12px; color:color-mix(in srgb,currentColor 70%,transparent); }
+.app .nova-report button,.nova-report button { color:inherit; border:none; background:var(--report-wash); cursor:pointer; border-radius:24px; padding:8px 12px; font:inherit; font-size:13px; }
+.nova-report .report-refresh { display:grid; place-items:center; width:40px; height:40px; padding:0; }
+.report-totals { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
+.report-totals > div,.nova-report > section {
+  border:1px solid var(--report-line); border-radius:20px; padding:18px;
+  background:var(--report-wash); box-shadow:inset 0 1px #ffffff0f;
+}
+.report-totals small,.report-devices span { display:flex; gap:7px; align-items:center; }
+.report-totals svg { color:var(--report-blue); }
+.report-totals > div:first-child svg { color:var(--report-mint); }
+.report-totals strong { display:block; margin-top:6px; font-size:30px; letter-spacing:-.045em; font-weight:620; }
+.report-filter { display:flex; padding:3px; border-radius:22px; background:var(--report-wash); }
+.app .report-filter button,.report-filter button { background:transparent; font-weight:550; }
+.app .report-filter button[aria-pressed=true],.report-filter button[aria-pressed=true] { background:var(--report-blue); color:white; }
+.report-plot { display:grid; grid-template-columns:repeat(7,1fr); gap:4px; margin-block:22px 16px; }
+.report-plot > div { display:flex; flex-direction:column; align-items:center; justify-content:end; min-height:150px; gap:8px; font-size:13px; }
+.report-plot i { width:min(54%,38px); border-radius:7px; background:linear-gradient(#6ba6ff,var(--report-blue)); }
+.report-plot > div:last-child i { background:var(--report-mint); }
+.report-devices > div { margin-top:14px; font-size:14px; }
+.report-devices span:last-child svg { color:var(--report-mint); }
+.report-devices span:first-child svg { color:var(--report-blue); }
+.report-devices .report-share { height:8px; margin:10px 0 12px; background:var(--report-mint); border-radius:6px; overflow:hidden; }
+.report-share i { height:100%; background:var(--report-blue); }
+.report-share[data-empty=true] { background:var(--report-line); }
+.report-titles h3 { margin-bottom:12px; }
+.report-titles > div { padding-block:10px; border-top:1px solid var(--report-line); flex-wrap:nowrap; overflow-wrap:anywhere; }
+@container (max-width:450px) {
+  .report-totals > div,.nova-report > section { padding:12px; border-radius:16px; }
+  .report-totals { gap:6px; }
+  .report-totals small { align-items:flex-start; flex-direction:column; }
+  .report-plot small { font-size:10px; text-align:center; }
+  .report-totals strong { font-size:25px; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  :root:not([data-motion=off]) .report-plot i { transition:height .32s cubic-bezier(.2,.84,.3,1); }
+  :root:not([data-motion=off]) .report-refresh:disabled svg { animation:report-refresh .75s linear infinite; }
+}
+@keyframes report-refresh { to {transform:rotate(1turn)} }

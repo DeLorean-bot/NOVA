@@ -14,8 +14,15 @@
     const expectedOrigin = platform === 'android' ? 'https://appassets.androidplatform.net' : 'null';
     let identified = false;
     window.addEventListener('message', event => {
-      if (identified || event.origin !== expectedOrigin) return;
-      if (event.source !== parent || parent === window || event.data?.type !== 'nova:audience') return;
+      if (event.origin !== expectedOrigin || event.source !== parent || parent === window) return;
+      if (identified) {
+        const goal = event.data?.goal;
+        if (event.data?.type === 'nova:goal' && ['watch_start','watch_complete','rate','login','register'].includes(goal)) {
+          ym(id,'reachGoal',goal,{platform});
+        }
+        return;
+      }
+      if (event.data?.type !== 'nova:audience') return;
       const user = event.data.id;
       if (typeof user === 'string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(user)) {
         identified = true;

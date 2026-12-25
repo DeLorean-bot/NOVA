@@ -149,7 +149,6 @@ html, body { background: var(--canvas); color: var(--fg); }
   transition: font-variation-settings 220ms cubic-bezier(.22,1,.36,1),color 180ms cubic-bezier(.22,1,.36,1),transform 220ms cubic-bezier(.22,1,.36,1);
 }
 .app button:hover .material-symbol { --icon-weight: 500; }
-.app button:active .material-symbol { transform: scale(.9); }
 .app .nav-item:active, .app .quiet-button:active, .app .icon-button:active { background: var(--hover); }
 .app button:focus-visible, .app input:focus-visible { outline-color: var(--accent); }
 .player-immersive .sidebar, .player-immersive .window-bar, .player-immersive .tabbar, .player-immersive .topbar, .player-immersive .remote-toolbar, .player-immersive .remote-error { display: none; }

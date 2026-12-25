@@ -1,0 +1,457 @@
+#EXTM3U
+# https://iptv-org.github.io/iptv/languages/rus.m3u
+# https://github.com/Free-TV/IPTV/blob/master/playlists/playlist_russia.m3u8
+# https://ngrch.github.io/iptv/ru_full.m3u
+#EXTINF:-1 group-title="Спорт",Астрахань.RU Спорт
+https://streaming.astrakhan.ru/astrakhanrusporthd/playlist.m3u8
+#EXTINF:-1 group-title="Спорт",ТВ Спорт
+https://live-3.otcnet.ru/sportivny/index.m3u8
+#EXTINF:-1 group-title="Спорт",Волейбол
+https://fonbet.mediacdn.ru/live/volleyball/playlist.m3u8
+#EXTINF:-1 group-title="Спорт",FON TV
+https://fonstreams.mediacdn.ru/stream/fontvclear/playlist.m3u8
+#EXTINF:-1 group-title="Спорт",MMA-TV.com
+https://streams2.sofast.tv/vglive-sk-462904/playlist.m3u8
+#EXTINF:-1 group-title="Спорт",Мото Драйв
+https://stitch.teletarget.ru/vintera/motodrive/index.m3u8
+# https://iptv-org.github.io/iptv/categories/sports.m3u
+# https://github.com/loganettv/playlists/blob/main/mega.m3u
+#EXTINF:-1 group-title="Спорт · По региону",Матч ТВ
+https://zabava-htlive.cdn.ngenix.net/hls/CH_MATCHTV/variant.m3u8
+#EXTINF:-1 group-title="Спорт · По региону",Матч ТВ +7
+https://zabava-htlive.cdn.ngenix.net/hls/CH_MATCHTV_7/variant.m3u8
+#EXTINF:-1 group-title="Спорт · По региону",Qazsport
+https://qazsporttv-stream.qazcdn.com/qazsporttv/qazsporttv/playlist.m3u8
+#EXTINF:-1 group-title="Региональные",ОТВ Екатеринбург
+https://vd.obltv.ru/watch/air_hd.m3u8
+#EXTINF:-1 group-title="Детские",Радость моя
+https://radm.mediacdn.ru/cdn/radost/playlist_sdhigh.m3u8
+#NOVA-ANDROID
+#EXTINF:-1 group-title="Познавательные",Большая Азия
+https://live-bigasia.cdnvideo.ru/bigasia/bigasia.smil/tracks-v1a1/mono.m3u8
+#EXTINF:-1 group-title="Эфир",Конгресс ТВ
+https://live-4.otcnet.ru/504/135/1080p/index.m3u8
+#EXTINF:-1 group-title="Познавательные",Неизвестная планета
+https://stitch.teletarget.ru/peerstv/terra/index.m3u8
+#EXTINF:-1 group-title="Новости",Мир 24
+https://hls-mirtv.cdnvideo.ru/mirtv-parampublish/mir24_2500/playlist.m3u8
+#EXTINF:-1 group-title="Новости",Россия 24
+https://stream.smotrim.ru/hls2/russia_24/playlist_3.m3u8
+#EXTINF:-1 group-title="Новости",Соловьев Live
+https://stream.smotrim.ru/hls2/solovievlive/playlist_3.m3u8
+#EXTINF:-1 group-title="Кино",Смотрим Кино и сериалы
+https://live-vgtrksmotrim.cdnvideo.ru/vgtrksmotrim/smotrim-live-01.smil/tracks-v5a1/mono.m3u8
+#EXTINF:-1 group-title="Религиозные",ТБВ
+https://bv.mediacdn.ru/cdn/blagvest/playlist.m3u8
+#EXTINF:-1 group-title="Эфир",360°
+https://cdn-evacoder-tv.facecast.io/evacoder_hls_hi/CkxfR1xNUAJwTgtXTBZTAJli/index.m3u8
+#EXTINF:-1 group-title="Эфир",8 канал Новосибирск
+https://live-8knsk.cdnvideo.ru/8knsk/stream1/playlist.m3u8
+#EXTINF:-1 group-title="Эфир",86
+https://sitv.ru/hls/s86.m3u8
+#EXTINF:-1 group-title="Эфир",RTVi US
+https://amg17233-amg17233c1-wisptv-us-6409.playouts.now.amagi.tv/playlist.m3u8
+#EXTINF:-1 group-title="Эфир",Silk Way
+https://hlspackager.akamaized.net/live/DB/SILKWAY/SILKWAY/SILKWAY.m3u8
+#EXTINF:-1 group-title="Эфир",Univer TV
+https://cdn.universmotri.ru/live/smil:univer.smil/playlist.m3u8
+#EXTINF:-1 group-title="Эфир",Абаза ТВ
+https://public.apsny.camera/tv_abaza_tv_to_site/index.m3u8
+#EXTINF:-1 group-title="Эфир",Арктика 24
+https://live-gtrk.smotrim.ru/vgtrk/arhangelsk/arktika24-hd/index.m3u8
+#EXTINF:-1 group-title="Эфир",Архыз 24
+https://live.mediacdn.ru/sr1/arhis24/playlist.m3u8
+#EXTINF:-1 group-title="Эфир",Беларусь 4
+https://live.dc.beltelecom.by/trkgomel/trkgomel.stream/playlist.m3u8
+#EXTINF:-1 group-title="Эфир",Витебск
+https://live.dc.beltelecom.by/vtv/vitebsk.stream/playlist.m3u8
+#EXTINF:-1 group-title="Эфир",Грозный
+https://balancer.facecast.io/evacoder_hls_hi/UUMLQVAYVlZyH14GRENQVV0G/2/720-3.m3u8
+#EXTINF:-1 group-title="Эфир",Дождь
+https://wl.tvrain.tv/transcode/ngrp:ses_all/playlist.m3u8
+#EXTINF:-1 group-title="Эфир",Евразия
+https://infochh.trkeurasia.ru/hlsinfoch/infochhd.m3u8
+#EXTINF:-1 group-title="Эфир",Запад 24
+https://live-gtrk.smotrim.ru/vgtrk/kaliningrad/zapad24-hd/index.m3u8
+#EXTINF:-1 group-title="Эфир",Истоки
+https://istoki.tv/live/stream1/playlist.m3u8
+#EXTINF:-1 group-title="Эфир",Мир +2
+https://tvcdn01.oktv.kz/tv/mir/index.m3u8
+#EXTINF:-1 group-title="Эфир",Москва. Доверие
+https://stream.smotrim.ru/hls2/doverie/playlist_3.m3u8
+#EXTINF:-1 group-title="Эфир",НВК Саха
+https://live-saha.cdnvideo.ru/saha/saha/playlist.m3u8
+#NOVA-ANDROID
+#EXTINF:-1 group-title="Эфир",НТВ Право
+https://cdn.ntv.ru/th_pravo/playlist.m3u8
+#EXTINF:-1 group-title="Эфир",НТК 21
+https://s97982.cdn.ngenix.net/hls/CH_R79_OTT_DV_HVSK_NTK/variant.m3u8
+#EXTINF:-1 group-title="Эфир",Новгородское областное телевидение
+https://rt-nw-novg-htlive.cdn.ngenix.net/hls/CH_R02_NOVGORODTV/variant.m3u8
+#EXTINF:-1 group-title="Эфир",Осетия-Ирыстон
+https://osir.mediacdn.ru/cdn/osetia/playlist.m3u8
+#EXTINF:-1 group-title="Эфир",Пятый International
+https://cdn4.skygo.mn/live/disk1/Channel_5/HLSv3-FTA/Channel_5.m3u8
+#EXTINF:-1 group-title="Эфир",Радио Мир
+https://stream1.dc.beltelecom.by/radiomir/studio.stream/playlist.m3u8
+#EXTINF:-1 group-title="Эфир",Рика ТВ
+https://live-rikatv.cdnvideo.ru/rikatv/rikatv_tcode.sdp/playlist.m3u8
+#EXTINF:-1 group-title="Эфир",Россия-1
+https://stream.smotrim.ru/hls2/russia1_plus1/playlist_5.m3u8
+#EXTINF:-1 group-title="Эфир",СТБ
+https://ctv.dc.beltelecom.by/ctv/ctv.stream/playlist.m3u8
+#EXTINF:-1 group-title="Эфир",Самара-ГИС
+https://tv.samaragis.ru/new/new/tracks-v1a1/mono.m3u8
+#EXTINF:-1 group-title="Эфир",Санкт-Петербург
+https://stream.smotrim.ru/hls2/ext_spbtv/playlist_5.m3u8
+#EXTINF:-1 group-title="Эфир",Смотрим 100% Сериал
+https://stream.smotrim.ru/hls3/fasttv10/playlist_1.m3u8
+#EXTINF:-1 group-title="Эфир",Сургут 24
+https://sitv.ru/vgtrk/stv.m3u8
+#EXTINF:-1 group-title="Эфир",Телеканал Краснодар
+https://live-tvkrasnodar.cdnvideo.ru/tvkrasnodar/tvkrasnodar.sdp/playlist.m3u8
+#EXTINF:-1 group-title="Новости",360° Новости
+https://edge-tv-ll.facecast.io/evacoder_hls_hi/UBZfFgtKB1JwTwoDERNQVGGs/index.m3u8
+#EXTINF:-1 group-title="Новости",9 канал
+https://contact.gostreaming.tv/Con-11/index.m3u8
+#EXTINF:-1 group-title="Новости",CGTN Pусский
+https://russian-liveali.cgtn.com/hls/LSvexABhNipibK5KRuUkvHZ7220802LSTeze9o8tdFXMHsb1VosgoT220802cd/playlist.m3u8
+#EXTINF:-1 group-title="Новости",DW Russian
+https://dwamdstream110.akamaized.net/hls/live/2017971/dwstream110/master.m3u8
+#EXTINF:-1 group-title="Новости",Euronews по-русски
+https://cdn-euronews.akamaized.net/live/eds/euronews-ru/25071/index.m3u8
+#EXTINF:-1 group-title="Новости",FREEДOM
+https://dash4.antik.sk/live/test_uatv/playlist.m3u8
+#EXTINF:-1 group-title="Новости",Настоящее Время
+https://rfe-ingest.akamaized.net/hls/live/2033043/tvmc05/master.m3u8
+#EXTINF:-1 group-title="Новости",ТАСС
+https://tass-hls.servicecdn.ru/httpstreamer/tass-loop-main.stream/playlist.m3u8
+#EXTINF:-1 group-title="Анимация",ANTENNA Аниме
+https://live.antenna-tv.com/anime/index.m3u8
+#EXTINF:-1 group-title="Анимация",ANTENNA Мультфильмы
+https://live.antenna-tv.com/multfilmy/index.m3u8
+#EXTINF:-1 group-title="Детские",ANTENNA Детское кино
+https://live.antenna-tv.com/detskoe/index.m3u8
+#EXTINF:-1 group-title="Детские",BabyFirst
+https://cdn.fast.jwp.services/v1/channel/1_jB6940Ei_TvhvIHDL/manifest.m3u8
+#EXTINF:-1 group-title="Детские",Ducktv
+https://d6lk10bkdgfae.cloudfront.net/playlist.m3u8
+#EXTINF:-1 group-title="Детские",Мультимания
+https://venera.movify.tv/Multimania_16_9/index.m3u8
+#EXTINF:-1 group-title="Детские",Смайл ТВ
+https://5d23269b3ec0c.streamlock.net/WEB_Smilik/ngrp:Smilik.stream-adaptive/playlist.m3u8
+#EXTINF:-1 group-title="Детские",Смотрим 100% Детское
+https://stream.smotrim.ru/hls2/fasttv05/playlist_3.m3u8
+#EXTINF:-1 group-title="Кино",ANTENNA Аморал
+https://live.antenna-tv.com/amoral/index.m3u8
+#EXTINF:-1 group-title="Кино",ANTENNA Боевые искусства
+https://live.antenna-tv.com/boevye-iskusstva/index.m3u8
+#EXTINF:-1 group-title="Кино",ANTENNA Вестерны
+https://live.antenna-tv.com/vesterny/index.m3u8
+#EXTINF:-1 group-title="Кино",ANTENNA Военные
+https://live.antenna-tv.com/voennye/index.m3u8
+#EXTINF:-1 group-title="Кино",ANTENNA Детективы
+https://live.antenna-tv.com/detektivy/index.m3u8
+#EXTINF:-1 group-title="Кино",ANTENNA История
+https://live.antenna-tv.com/istoriya/index.m3u8
+#EXTINF:-1 group-title="Кино",ANTENNA Кино 2000-х
+https://live.antenna-tv.com/2000s/index.m3u8
+#EXTINF:-1 group-title="Кино",ANTENNA Китай и Гонконг
+https://live.antenna-tv.com/kitay/index.m3u8
+#EXTINF:-1 group-title="Кино",ANTENNA Корейское кино
+https://live.antenna-tv.com/koreyskoe/index.m3u8
+#EXTINF:-1 group-title="Кино",ANTENNA Криминал
+https://live.antenna-tv.com/kriminal-film/index.m3u8
+#EXTINF:-1 group-title="Кино",ANTENNA Мафия и гангстеры
+https://live.antenna-tv.com/mafiya/index.m3u8
+#EXTINF:-1 group-title="Кино",ANTENNA Монстры и зомби
+https://live.antenna-tv.com/monstry/index.m3u8
+#EXTINF:-1 group-title="Кино",ANTENNA Немецкое кино
+https://live.antenna-tv.com/nemeckoe/index.m3u8
+#EXTINF:-1 group-title="Кино",ANTENNA Новинки
+https://live.antenna-tv.com/novinki/index.m3u8
+#EXTINF:-1 group-title="Кино",ANTENNA Приключения
+https://live.antenna-tv.com/priklyucheniya/index.m3u8
+#EXTINF:-1 group-title="Кино",ANTENNA Ужасы
+https://live.antenna-tv.com/uzhasy/index.m3u8
+#EXTINF:-1 group-title="Кино",ANTENNA Фильмы-катастрофы
+https://live.antenna-tv.com/katastrofy/index.m3u8
+#EXTINF:-1 group-title="Кино",ANTENNA Фэнтези
+https://live.antenna-tv.com/fentezi/index.m3u8
+#EXTINF:-1 group-title="Кино",ANTENNA Эпосы и легенды
+https://live.antenna-tv.com/epos/index.m3u8
+#EXTINF:-1 group-title="Кино",Silk Way Cinema
+https://stream.qazcdn.net/ex6r514/silkwaycinema/index.m3u8
+#EXTINF:-1 group-title="Кино",Смотрим 100% Горького
+https://stream.smotrim.ru/hls2/fasttv07/playlist_3.m3u8
+#EXTINF:-1 group-title="Кино и сериалы",Классика Кино
+https://serv25.vintera.tv/dai/k_kino_dai_scte-35/playlist.m3u8
+#EXTINF:-1 group-title="Кинозалы",100% Горького
+https://stream.smotrim.ru/hls/fasttv07/playlist_1.m3u8
+#EXTINF:-1 group-title="Кинозалы",100% Детское
+https://stream.smotrim.ru/hls3/fasttv05/playlist_1.m3u8
+#EXTINF:-1 group-title="Кинозалы",100% К одному
+https://stream.smotrim.ru/hls3/fasttv08/playlist_1.m3u8
+#EXTINF:-1 group-title="Кинозалы",100% Классика
+https://stream.smotrim.ru/hls3/fasttv03/playlist_1.m3u8
+#EXTINF:-1 group-title="Кинозалы",100% Праздник
+https://stream.smotrim.ru/hls3/fasttv04/playlist_1.m3u8
+#EXTINF:-1 group-title="Кинозалы",100% Ток-шоу
+https://stream.smotrim.ru/hls3/fasttv09/playlist_1.m3u8
+#EXTINF:-1 group-title="Кинозалы Antenna",Азиатские боевики
+https://live.antenna-tv.com/aziatskie-boeviki/index.m3u8
+#EXTINF:-1 group-title="Кинозалы Antenna",Азиатские ужасы
+https://live.antenna-tv.com/aziatskie-uzhasy/index.m3u8
+#EXTINF:-1 group-title="Кинозалы Antenna",Боевики
+https://live.antenna-tv.com/boeviki/index.m3u8
+#EXTINF:-1 group-title="Кинозалы Antenna",Великая Отечественная
+https://live.antenna-tv.com/vov/index.m3u8
+#EXTINF:-1 group-title="Кинозалы Antenna",Восточная Европа
+https://live.antenna-tv.com/vostochnaya-evropa/index.m3u8
+#EXTINF:-1 group-title="Кинозалы Antenna",Выживание
+https://live.antenna-tv.com/vyzhivanie/index.m3u8
+#EXTINF:-1 group-title="Кинозалы Antenna",Высокий рейтинг
+https://live.antenna-tv.com/top-rating/index.m3u8
+#EXTINF:-1 group-title="Кинозалы Antenna",Женское
+https://live.antenna-tv.com/zhenskoe/index.m3u8
+#EXTINF:-1 group-title="Кинозалы Antenna",Индийское
+https://live.antenna-tv.com/indiyskoe/index.m3u8
+#EXTINF:-1 group-title="Кинозалы Antenna",КАДР Аниме
+https://live.antenna-tv.com/kadr-anime/index.m3u8
+#EXTINF:-1 group-title="Кинозалы Antenna",КАДР Артхаус
+https://live.antenna-tv.com/kadr-arthaus/index.m3u8
+#EXTINF:-1 group-title="Кинозалы Antenna",КАДР Боевик
+https://live.antenna-tv.com/kadr-boevik/index.m3u8
+#EXTINF:-1 group-title="Кинозалы Antenna",КАДР Болливуд
+https://live.antenna-tv.com/kadr-bollivud/index.m3u8
+#EXTINF:-1 group-title="Кинозалы Antenna",КАДР Военное
+https://live.antenna-tv.com/kadr-voennoe/index.m3u8
+#EXTINF:-1 group-title="Кинозалы Antenna",КАДР Детектив
+https://live.antenna-tv.com/kadr-detektiv/index.m3u8
+#EXTINF:-1 group-title="Кинозалы Antenna",КАДР Док
+https://live.antenna-tv.com/kadr-dok/index.m3u8
+#EXTINF:-1 group-title="Кинозалы Antenna",КАДР История
+https://live.antenna-tv.com/kadr-istoriya/index.m3u8
+#EXTINF:-1 group-title="Кинозалы Antenna",КАДР Кино
+https://live.antenna-tv.com/kadr-kino/index.m3u8
+#EXTINF:-1 group-title="Кинозалы Antenna",КАДР Комедия
+https://live.antenna-tv.com/kadr-komediya/index.m3u8
+#EXTINF:-1 group-title="Кинозалы Antenna",КАДР Культ
+https://live.antenna-tv.com/kadr-kult/index.m3u8
+#EXTINF:-1 group-title="Кинозалы Antenna",КАДР Малыши
+https://live.antenna-tv.com/kadr-malyshi/index.m3u8
+#EXTINF:-1 group-title="Кинозалы Antenna",КАДР Мелодрама
+https://live.antenna-tv.com/kadr-melodrama/index.m3u8
+#EXTINF:-1 group-title="Кинозалы Antenna",КАДР Мир
+https://live.antenna-tv.com/kadr-mir/index.m3u8
+#EXTINF:-1 group-title="Кинозалы Antenna",КАДР Мульт
+https://live.antenna-tv.com/kadr-mult/index.m3u8
+#EXTINF:-1 group-title="Кинозалы Antenna",КАДР Наука
+https://live.antenna-tv.com/kadr-nauka/index.m3u8
+#EXTINF:-1 group-title="Кинозалы Antenna",КАДР Новинки
+https://live.antenna-tv.com/kadr-novinki/index.m3u8
+#EXTINF:-1 group-title="Кинозалы Antenna",КАДР Приключения
+https://live.antenna-tv.com/kadr-priklyucheniya/index.m3u8
+#EXTINF:-1 group-title="Кинозалы Antenna",КАДР Природа
+https://live.antenna-tv.com/kadr-priroda/index.m3u8
+#EXTINF:-1 group-title="Кинозалы Antenna",КАДР Родное
+https://live.antenna-tv.com/kadr-rodnoe/index.m3u8
+#EXTINF:-1 group-title="Кинозалы Antenna",КАДР Семья
+https://live.antenna-tv.com/kadr-semya/index.m3u8
+#EXTINF:-1 group-title="Кинозалы Antenna",КАДР Советское
+https://live.antenna-tv.com/kadr-sovetskoe/index.m3u8
+#EXTINF:-1 group-title="Кинозалы Antenna",КАДР Триллер
+https://live.antenna-tv.com/kadr-triller/index.m3u8
+#EXTINF:-1 group-title="Кинозалы Antenna",КАДР Турция
+https://live.antenna-tv.com/kadr-turciya/index.m3u8
+#EXTINF:-1 group-title="Кинозалы Antenna",КАДР Ужасы
+https://live.antenna-tv.com/kadr-uzhasy/index.m3u8
+#EXTINF:-1 group-title="Кинозалы Antenna",КАДР Фантастика
+https://live.antenna-tv.com/kadr-fantastika/index.m3u8
+#EXTINF:-1 group-title="Кинозалы Antenna",КАДР Хиты
+https://live.antenna-tv.com/kadr-hity/index.m3u8
+#EXTINF:-1 group-title="Кинозалы Antenna",Канада и Австралия
+https://live.antenna-tv.com/kanada-avstraliya/index.m3u8
+#EXTINF:-1 group-title="Кинозалы Antenna",Космос и будущее
+https://live.antenna-tv.com/kosmos/index.m3u8
+#EXTINF:-1 group-title="Кинозалы Antenna",Криминальные комедии
+https://live.antenna-tv.com/krimkom/index.m3u8
+#EXTINF:-1 group-title="Кинозалы Antenna",Мелодрамы
+https://live.antenna-tv.com/melodramy/index.m3u8
+#EXTINF:-1 group-title="Кинозалы Antenna",Мистика
+https://live.antenna-tv.com/mistika/index.m3u8
+#EXTINF:-1 group-title="Кинозалы Antenna",Мюзиклы
+https://live.antenna-tv.com/myuzikly/index.m3u8
+#EXTINF:-1 group-title="Кинозалы Antenna",Новогоднее
+https://live.antenna-tv.com/novogodnee/index.m3u8
+#EXTINF:-1 group-title="Кинозалы Antenna",Ограбления
+https://live.antenna-tv.com/ogrableniya/index.m3u8
+#EXTINF:-1 group-title="Кинозалы Antenna",По реальным событиям
+https://live.antenna-tv.com/realnye-sobytiya/index.m3u8
+#EXTINF:-1 group-title="Кинозалы Antenna",Подростковое
+https://live.antenna-tv.com/podrostki/index.m3u8
+#EXTINF:-1 group-title="Кинозалы Antenna",Про животных
+https://live.antenna-tv.com/pro-zhivotnyh/index.m3u8
+#EXTINF:-1 group-title="Кинозалы Antenna",Психологические триллеры
+https://live.antenna-tv.com/psy-trillery/index.m3u8
+#EXTINF:-1 group-title="Кинозалы Antenna",Ретро
+https://live.antenna-tv.com/retro-kino/index.m3u8
+#EXTINF:-1 group-title="Кинозалы Antenna",Ретро-фантастика
+https://live.antenna-tv.com/retro-fantastika/index.m3u8
+#EXTINF:-1 group-title="Кинозалы Antenna",Романтические комедии
+https://live.antenna-tv.com/romkom/index.m3u8
+#EXTINF:-1 group-title="Кинозалы Antenna",Российские комедии
+https://live.antenna-tv.com/russkie-komedii/index.m3u8
+#EXTINF:-1 group-title="Кинозалы Antenna",Российское
+https://live.antenna-tv.com/rossiyskoe/index.m3u8
+#EXTINF:-1 group-title="Кинозалы Antenna",Сваты
+https://live.antenna-tv.com/eshe-svaty/index.m3u8
+#EXTINF:-1 group-title="Кинозалы Antenna",Семейные комедии
+https://live.antenna-tv.com/semeynye-komedii/index.m3u8
+#EXTINF:-1 group-title="Кинозалы Antenna",Сказки
+https://live.antenna-tv.com/skazki/index.m3u8
+#EXTINF:-1 group-title="Кинозалы Antenna",Скандинавское
+https://live.antenna-tv.com/skandinavskoe/index.m3u8
+#EXTINF:-1 group-title="Кинозалы Antenna",Советские детективы
+https://live.antenna-tv.com/sovetskie-detektivy/index.m3u8
+#EXTINF:-1 group-title="Кинозалы Antenna",Советские комедии
+https://live.antenna-tv.com/sovetskie-komedii/index.m3u8
+#EXTINF:-1 group-title="Кинозалы Antenna",Советское
+https://live.antenna-tv.com/sovetskoe/index.m3u8
+#EXTINF:-1 group-title="Кинозалы Antenna",Супергерои
+https://live.antenna-tv.com/supergeroi/index.m3u8
+#EXTINF:-1 group-title="Кинозалы Antenna",Турецкое
+https://live.antenna-tv.com/tureckoe/index.m3u8
+#EXTINF:-1 group-title="Кинозалы Antenna",Тюрьма и побег
+https://live.antenna-tv.com/tyurma/index.m3u8
+#EXTINF:-1 group-title="Кинозалы Antenna",Шпионское
+https://live.antenna-tv.com/shpionskoe/index.m3u8
+#EXTINF:-1 group-title="Кинозалы Antenna",Экранизации
+https://live.antenna-tv.com/ekranizacii/index.m3u8
+#EXTINF:-1 group-title="Кинозалы Antenna",Японское
+https://live.antenna-tv.com/yaponskoe/index.m3u8
+#EXTINF:-1 group-title="Кинозалы Catcast",Андийцы
+https://v2.catcast.tv/content/34114/index.m3u8
+#EXTINF:-1 group-title="Кинозалы Catcast",Детское кино
+https://kino-1.catcast.tv/content/40427/index.m3u8
+#EXTINF:-1 group-title="Кинозалы Catcast",Кино 1 International
+https://kino-1.catcast.tv/content/38617/index.m3u8
+#EXTINF:-1 group-title="Классика",ANTENNA Голливудская классика
+https://live.antenna-tv.com/gollivud-klassika/index.m3u8
+#EXTINF:-1 group-title="Классика",ANTENNA Кино 70-х
+https://live.antenna-tv.com/70s/index.m3u8
+#EXTINF:-1 group-title="Классика",ANTENNA Кино 80-х
+https://live.antenna-tv.com/80s/index.m3u8
+#EXTINF:-1 group-title="Классика",ANTENNA Нуар
+https://live.antenna-tv.com/noir/index.m3u8
+#EXTINF:-1 group-title="Классика",Patefona TV
+https://tv.patefona.com/tv/live.m3u8
+#EXTINF:-1 group-title="Классика",Смотрим 100% Классика
+https://stream.smotrim.ru/hls2/fasttv03/playlist_3.m3u8
+#EXTINF:-1 group-title="Комедии",ANTENNA Комедии
+https://live.antenna-tv.com/komedii/index.m3u8
+#EXTINF:-1 group-title="Комедии",ANTENNA Комедии ужасов
+https://live.antenna-tv.com/komedii-uzhasov/index.m3u8
+#EXTINF:-1 group-title="Комедии",ANTENNA Комедийные боевики
+https://live.antenna-tv.com/komedii-boeviki/index.m3u8
+#EXTINF:-1 group-title="Кулинария",Кулинар HD
+https://api.alpaca.t62a.com/hls/9110/stream0.m3u8
+#EXTINF:-1 group-title="Культура",Россия-К
+https://stream.smotrim.ru/hls2/russia_k_dubl1/playlist_5.m3u8
+#EXTINF:-1 group-title="Музыка",Hit FM
+https://hitfm.nfthost.net/hls/hitfm/live_all/playlist.m3u8
+#EXTINF:-1 group-title="Музыка",VIVA Russia
+https://183.giatvcdn.com/ssh101/ssh101/vivarussia/playlist.m3u8
+#EXTINF:-1 group-title="Музыка",Музыка 1
+https://kino-1.catcast.tv/content/37745/index.m3u8
+#EXTINF:-1 group-title="Музыка",Музыка Кино
+https://kino-1.catcast.tv/content/37739/index.m3u8
+#EXTINF:-1 group-title="Познавательные",BRICS
+https://origin5.mediacdn.ru/live/brics/index.m3u8
+#EXTINF:-1 group-title="Познавательные",Kulinar
+https://api.alpaca.t62a.com/hls/9110/index.m3u8
+#EXTINF:-1 group-title="Познавательные",RTД
+https://rt-doc.rttv.com/dvr/rtdru/playlist.m3u8
+#EXTINF:-1 group-title="Познавательные",The Explorers
+https://sofast-yupptv.vgcdn.net/v1/master/611d79b11b77e2f571934fd80ca1413453772ac7/4804aca3-dd54-43d1-8caa-0b836a76d9e9/manifest.m3u8
+#EXTINF:-1 group-title="Познавательные",ПРНК
+https://serv25.vintera.tv/1pnk/prnk/playlist.m3u8
+#EXTINF:-1 group-title="Познавательные",Просвещение
+https://cdn-01.bonus-tv.ru/prosveschenie_edge/index.m3u8
+#EXTINF:-1 group-title="Познавательные",Смотрим 100% Факты
+https://stream.smotrim.ru/hls2/fasttv06/playlist_3.m3u8
+#EXTINF:-1 group-title="Развлекательные",ETV+
+https://sb.err.ee/live/etvpluss.m3u8
+#EXTINF:-1 group-title="Развлекательные",Luxury
+https://s1.tv-nano.com/Luxury_rec/video.m3u8
+#EXTINF:-1 group-title="Развлекательные",World Fashion
+https://cdn.wfc.tv/cdn/stream-rus.m3u8
+#EXTINF:-1 group-title="Развлекательные",Смотрим 100% Праздник
+https://stream.smotrim.ru/hls2/fasttv04/playlist_3.m3u8
+#EXTINF:-1 group-title="Развлекательные",Смотрим 100% Ток-шоу
+https://stream.smotrim.ru/hls2/fasttv09/playlist_3.m3u8
+#EXTINF:-1 group-title="Развлекательные",Смотрим 100% к 1
+https://stream.smotrim.ru/hls2/fasttv08/playlist_2.m3u8
+#EXTINF:-1 group-title="Развлекательные",Твоё ТВ
+https://tvoetv.space/tvoetv/index.m3u8
+#EXTINF:-1 group-title="Региональные",GLN 24
+https://serv25.vintera.tv/gelendzhik/stream_1/playlist.m3u8
+#EXTINF:-1 group-title="Региональные",Алмазный край
+https://stream.almaz-media.tv/hls/playlist.m3u8
+#EXTINF:-1 group-title="Региональные",Арис 24
+https://serv25.vintera.tv/test/aris/playlist.m3u8
+#EXTINF:-1 group-title="Региональные",Ветта 24
+https://serv24.vintera.tv/vetta/vetta_office/playlist.m3u8
+#EXTINF:-1 group-title="Региональные",Девятка
+https://devyatka.iptv2022.com/index.m3u8
+#EXTINF:-1 group-title="Региональные",Жизнь Глазова
+https://yellow.garant.tv/glazov24/stream.m3u8
+#EXTINF:-1 group-title="Региональные",ЗРТК
+https://stream.zrtk.ru/zrtk.m3u8
+#EXTINF:-1 group-title="Региональные",К16 Саров
+https://serv25.vintera.tv/test/k16/playlist.m3u8
+#EXTINF:-1 group-title="Региональные",МТРК
+https://tvcdn01.oktv.kz/tv/mtrk/index.m3u8
+#EXTINF:-1 group-title="Региональные",Мегаполис
+https://megapolis.iptv2022.com/index.m3u8
+#EXTINF:-1 group-title="Региональные",Новое
+https://serv25.vintera.tv/novoetv/nov_tv/playlist.m3u8
+#EXTINF:-1 group-title="Региональные",Обком
+https://www.omsk-kprf.ru/hls/stream.m3u8
+#EXTINF:-1 group-title="Региональные",Про жизнь
+https://27trk.iptv2022.com/tracks-v1a1/mono.m3u8
+#EXTINF:-1 group-title="Региональные",РТВ
+https://e10-ll.facecast.net/rtv/index.m3u8
+#EXTINF:-1 group-title="Региональные",Саров 24
+https://serv30.vintera.tv/sarov/sarov_stream/playlist.m3u8
+#EXTINF:-1 group-title="Региональные",Сочи 24
+https://serv30.vintera.tv/sochi/sochi24_tv/playlist.m3u8
+#EXTINF:-1 group-title="Региональные",Экспресс
+https://fhtrc6b9861.a.trbcdn.net/livemaster/zolwjjzp0b_testtrk/playlist.m3u8
+#EXTINF:-1 group-title="Региональные",ЮТВ
+https://utv.iptv2022.com/index.m3u8
+#EXTINF:-1 group-title="Религиозные",Angel TV Russian
+https://janya-digimix.akamaized.net/vglive-sk-955415/russia/ngrp:angelrussia_all/playlist.m3u8
+#EXTINF:-1 group-title="Религиозные",Бог Благ
+https://glorystarplus.tv/BogBlagTV/index.m3u8
+#EXTINF:-1 group-title="Религиозные",Мана Церковь Онлайн
+https://w2.manasat.com/tserkov-online/smil:tserkov-online.smil/playlist.m3u8
+#EXTINF:-1 group-title="Религиозные",ТБН
+https://5d23269b3ec0c.streamlock.net/WEB_TBN/TBN.stream/playlist.m3u8
+#EXTINF:-1 group-title="Религиозные",ТВ МАНА Русский
+https://w1.manasat.com/tvmana-leste/smil:tvmana-leste.smil/playlist.m3u8
+#EXTINF:-1 group-title="Семейные",ANTENNA Для всей семьи
+https://live.antenna-tv.com/dlya-semi/index.m3u8
+#NOVA-ANDROID
+#EXTINF:-1 group-title="Сериалы",НТВ Сериал
+https://cdn.ntv.ru/th_serial/playlist.m3u8
+#EXTINF:-1 group-title="Сериалы",Смотрим 100% Любовь
+https://stream.smotrim.ru/hls2/fasttv01/playlist_2.m3u8
+#EXTINF:-1 group-title="Сериалы",Смотрим 100% Мужское
+https://stream.smotrim.ru/hls2/fasttv02/playlist_3.m3u8
+#EXTINF:-1 group-title="Телемагазины",Leomax 24
+https://tvshops.bonus-tv.ru/cdn/shop24/playlist.m3u8
+#EXTINF:-1 group-title="Телемагазины",Magnat
+https://s1.tv-nano.com/Magnat_HD_5119705/video.m3u8
+#EXTINF:-1 group-title="Телемагазины",Мой мир
+https://moymir.ru/hls/onair.m3u8

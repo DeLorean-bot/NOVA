@@ -207,6 +207,15 @@ class MainActivity : Activity() {
                         startVoiceSearch(if (data.endsWith("-en")) "en-US" else "ru-RU")
                         return
                     }
+                    "tv-import" -> {
+                        runCatching {
+                            startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                                addCategory(Intent.CATEGORY_OPENABLE)
+                                type = "*/*"
+                            }, 65)
+                        }.onFailure { sendUpdateMessage("tv-error") }
+                        return
+                    }
                     "profile-pick-avatar" -> { pickAvatar(); return }
                     "theme-light", "theme-dark", "theme-system" -> {
                         themeMode = data.removePrefix("theme-")
@@ -238,9 +247,21 @@ class MainActivity : Activity() {
         sendUpdateMessage("open-updates")
     }
 
+    private fun deliverConfirmation() {
+        val uri = intent.data ?: return
+        if (intent.action != Intent.ACTION_VIEW || uri.scheme != "nova-kadr" ||
+            uri.authority != "auth" || uri.path != "/confirmed") return
+        if (browser.url?.substringBefore('#') != "https://$appHost$appPage") return
+        val code = uri.getQueryParameter("code").orEmpty()
+        if (code.isNotEmpty() && !code.matches(Regex("[a-zA-Z0-9_-]{20,160}"))) return
+        intent.data = null
+        browser.evaluateJavascript("window.dispatchEvent(new CustomEvent('nova:confirmation',{detail:'$code'}))", null)
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        if (syncPort != null) deliverConfirmation()
         if (intent.action == AndroidUpdates.openAction) {
             openUpdatesPending = true
             showUpdatesIfRequested()
@@ -288,6 +309,31 @@ class MainActivity : Activity() {
     @Deprecated("Compatibility with installed application settings")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == 65 && resultCode == RESULT_OK) {
+            val uri = data?.data
+            if (uri == null || uri.scheme != "content") { sendUpdateMessage("tv-error"); return }
+            avatarThread.execute {
+                val text = runCatching {
+                    val bytes = ByteArray(1024 * 1024 + 1)
+                    val length = requireNotNull(contentResolver.openInputStream(uri)).use { input ->
+                        var n = 0
+                        while (n < bytes.size) {
+                            val count = input.read(bytes, n, bytes.size - n)
+                            if (count <= 0) break
+                            n += count
+                        }
+                        n
+                    }
+                    require(length < bytes.size)
+                    String(bytes, 0, length, Charsets.UTF_8)
+                }.getOrNull()
+                runOnUiThread {
+                    if (text == null) sendUpdateMessage("tv-error")
+                    else sendUpdateMessage("tv-imported", JSONObject().put("text", text))
+                }
+            }
+            return
+        }
         if (requestCode == 62 && packageManager.canRequestPackageInstalls()) installUpdate()
         if (requestCode == 63 && resultCode == RESULT_OK) data?.data?.let(::readAvatar)
         if (requestCode == voiceSearchRequest) {
@@ -536,7 +582,10 @@ class MainActivity : Activity() {
     private inner class MobileClient : WebViewClient() {
         override fun onPageFinished(view: WebView, url: String) {
             publishSafeArea()
-            if (url == "https://$appHost$appPage") openSyncPort(view)
+            if (url == "https://$appHost$appPage") {
+                openSyncPort(view)
+                deliverConfirmation()
+            }
         }
 
         override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) {

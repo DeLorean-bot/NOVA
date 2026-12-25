@@ -1,3 +1,4 @@
+import { matchPoster } from '../../src/poster-sources'
 import { externalTitle, metadataPage } from '../../electron/library-source.cjs'
 import { findPlotMovies, plotWords } from '../../electron/plot-lookup.cjs'
 import { getContent, searchMovies } from '../../src/search'
@@ -25,9 +26,11 @@ export async function movieDetails(id: number, signal: AbortSignal) {
 }
 
 export async function lookupPosterMetadata(movie: Movie, identity: string) {
-  const imdb = identity.startsWith('tt')
-  const result = await getMetadata(imdb ? { imdb: identity } : { kp: identity }, 1, AbortSignal.timeout(7000))
-  return result.movies.find(item => item.type === movie.type && (imdb ? item.imdbId === identity : item.id === movie.id))
+  const signal = AbortSignal.timeout(7000)
+  const result = identity.startsWith('name:')
+    ? await getMetadata({ name: identity.slice(5) }, 1, signal)
+    : await lookupId(identity.startsWith('tt') ? { imdb: identity } : { kp: identity }, signal)
+  return matchPoster(movie, identity, result.movies)
 }
 
 const titleKey = (text?: string) => (text || '').toLocaleLowerCase('ru').replace(/ё/g, 'е').replace(/[^\p{L}\p{N}]+/gu, '')

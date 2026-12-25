@@ -1,3 +1,6 @@
+import { GenreSetting } from './GenreDisplay'
+import { AudiencePanel } from './AudiencePanel'
+import { NovaAccount, useAccount } from './LiveCommunity'
 import { AudienceSetting } from './Audience'
 import { t, type LanguageMode } from './i18n'
 import { Select } from './Select'
@@ -8,11 +11,11 @@ import { Keyboard, Palette, RotateCw, TrendingUp } from './icons'
 import type { AppState, UpdateStatus } from './types'
 import { CommunitySettings } from './CommunitySettings'
 import { LanSyncSettings } from './LanSyncSettings'
-import { Link2 } from 'lucide-react'
+import { Link2, UserRound, ChartNoAxesCombined } from 'lucide-react'
 import brand from './assets/nova-mark.png'
 import './settings.css'
 
-type SettingsSection = 'interface' | 'community' | 'updates' | 'shortcuts' | 'sync'
+type SettingsSection = 'account' | 'admin' | 'interface' | 'community' | 'updates' | 'shortcuts' | 'sync'
 
 export default function SettingsDialog({ state, changeMotion, changeBackground, languageMode, changeLanguage, update, updateFocus, communityFocus, changeCommunity }: {
   state: AppState
@@ -25,6 +28,8 @@ export default function SettingsDialog({ state, changeMotion, changeBackground, 
   communityFocus: number
   changeCommunity: (value: boolean) => Promise<void>
 }) {
+  const user = useAccount()
+  const admin = user?.app_metadata.nova_admin === true
   const heading = useRef<HTMLHeadingElement>(null)
   const updatesHeading = useRef<HTMLHeadingElement>(null)
   const suggested = communityFocus ? 'community' : updateFocus ? 'updates' : 'interface'
@@ -37,7 +42,10 @@ export default function SettingsDialog({ state, changeMotion, changeBackground, 
     if (updateFocus && section === 'updates') updatesHeading.current?.focus({ preventScroll: true })
   }, [section, updateFocus])
 
+  useEffect(() => { if (!admin && section === 'admin') selectSection('account') }, [admin,section])
   const sections = [
+    { id: 'account' as const, label: t('Аккаунт'), icon: UserRound },
+    ...(admin ? [{ id: 'admin' as const, label: t('Аудитория'), icon: ChartNoAxesCombined }] : []),
     { id: 'interface' as const, label: t('Интерфейс'), icon: Palette },
     ...(state.community?.configured ? [{ id: 'community' as const, label: t('Оценки сообщества'), icon: TrendingUp }] : []),
     ...(window.kadr ? [{ id: 'sync' as const, label: t('Синхронизация'), icon: Link2 }, { id: 'updates' as const, label: t('Обновления'), icon: RotateCw }] : []),
@@ -51,9 +59,16 @@ export default function SettingsDialog({ state, changeMotion, changeBackground, 
         {sections.map(({ id, label, icon: Icon }) => <button key={id} type="button" data-section={id} aria-pressed={section === id} onClick={() => selectSection(id)}><Icon size={18}/><span>{label}</span></button>)}
       </nav>
       <div className="settings-panels">
+        {section === 'account' && <section className="settings-panel">
+          <h2>{t('Аккаунт')}</h2>
+          <NovaAccount/>
+          <h2 className="privacy-title">{t('Конфиденциальность')}</h2>
+          <AudienceSetting/>
+        </section>}
+        {section === 'admin' && admin && <AudiencePanel/>}
         {section === 'interface' && <section className="settings-panel" aria-labelledby="settings-interface-title">
           <h2 id="settings-interface-title">{t('Интерфейс')}</h2>
-          <div className="setting-row"><AudienceSetting/></div>
+          <GenreSetting/>
           <div className="setting-row"><div className="setting-copy"><h3>{t('Язык интерфейса')}</h3></div>
             <Select label={t('Язык интерфейса')} value={languageMode} options={[{ value: 'system', label: t('Язык системы') }, { value: 'ru', label: 'Русский' }, { value: 'en', label: 'English' }]} onChange={value => void changeLanguage(value === 'ru' || value === 'en' ? value : 'system')}/>
           </div>

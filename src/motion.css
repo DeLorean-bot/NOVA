@@ -42,7 +42,6 @@
 .settings-dialog::backdrop,.search-dialog::backdrop,.taste-dialog::backdrop,.movie-detail::backdrop { background: #06080c66; backdrop-filter: blur(4px); }
 :root[data-theme='light'] :is(.settings-dialog,.search-dialog,.taste-dialog,.movie-detail)::backdrop { background: #181c2029; backdrop-filter: blur(3px); }
 .app button:not([data-glass-interactive]),.select-menu button,.feedback-toast button { transition: transform var(--duration-fast) var(--ease-out),background-color var(--duration-fade) ease,color var(--duration-fade) ease,opacity var(--duration-fade) ease,box-shadow var(--duration-fade) ease; }
-.app button:not([data-glass-interactive]):active:not(:disabled),.select-menu button:active:not(:disabled),.feedback-toast button:active:not(:disabled) { transform: scale(.97); }
 .app .material-symbol { transition: transform 180ms var(--ease-out),color 180ms ease,opacity 180ms ease; }
 .app button:hover > .material-symbol { transform: translateY(-1px); }
 .app .settings-toggle[aria-expanded='true'] > .material-symbol { transform: rotate(45deg); }

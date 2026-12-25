@@ -1,0 +1,48 @@
+/* Geometry stays with each bar. The material only paints its background. */
+@media not (prefers-reduced-transparency: reduce) {
+  @supports (backdrop-filter: blur(1px)) {
+    nav[data-liquid] {
+      isolation: isolate;
+      --glass-diffusion: 18px;
+      --glass-surface: var(--nova-toolbar-glass, var(--glass-tint));
+      --glass-edge-light: var(--nova-glass-rim, var(--glass-edge));
+      --glass-light: transparent;
+    }
+    nav[data-liquid=dock] {
+      --glass-surface: var(--nova-dock-fill, var(--glass-tint));
+      --glass-diffusion: 16px;
+    }
+    .app .app-header .header-navigation [data-liquid=toolbar]::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      border-radius: inherit;
+      pointer-events: none;
+    }
+    .app .app-header .header-navigation [data-liquid=toolbar]::before,
+    .mobile-shell [data-liquid=dock]::after,
+    .mobile-shell [data-liquid=dock] button[data-tab=search] {
+      background: radial-gradient(ellipse 90px 36px at var(--light-x,50%) 0, var(--glass-light), transparent), var(--glass-surface);
+      backdrop-filter: blur(var(--glass-diffusion)) saturate(148%);
+      box-shadow: inset 0 1px 1px var(--glass-edge-light), inset 0 -1px 1px #0002,
+        inset 1px 0 1px #ffffff0c, inset -1px 0 1px #ffffff0c, 0 4px 14px #0002;
+    }
+    @media (hover:hover) and (prefers-reduced-motion:no-preference) {
+      :root:not([data-motion=off]) nav[data-liquid]:hover { --glass-light: var(--glass-edge-light); }
+    }
+    [data-liquid=dock][data-tracking]::before {
+      background: radial-gradient(ellipse 52% 85% at var(--glint,50%) -22%, #fff8, transparent),
+        linear-gradient(165deg, var(--glass-sheen),transparent 62%), var(--lens);
+      box-shadow: inset 0 1px 1px #fff7, inset 0 -1px 1px #fff3, 0 4px 9px #0003;
+    }
+  }
+}
+@media (forced-colors:active) {
+  nav[data-liquid]::before, nav[data-liquid]::after, nav[data-liquid] button[data-tab=search] {
+    backdrop-filter: none !important;
+    box-shadow: none !important;
+    background: Canvas !important;
+  }
+}
+

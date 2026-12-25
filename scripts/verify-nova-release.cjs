@@ -42,6 +42,7 @@ async function verify() {
     assert.ok(report.startup.logo < report.startup.reveal && report.startup.reveal < report.startup.done);
     assert.equal(await page.locator('.intro-burst,.header-help,.settings-help').count(), 0);
 
+    await page.locator('.welcome-guest').click();
     const nav = page.locator('.primary-navigation');
     const tabs = nav.locator('button');
     await checkHighlight(page, nav, tabs.nth(2), async () => {

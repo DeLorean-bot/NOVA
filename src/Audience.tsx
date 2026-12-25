@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react'
+import { useEffect, useRef, useSyncExternalStore } from 'react'
 import { t } from './i18n'
 const key = 'nova.audience.users.enabled'
 const audienceIdKey = 'nova.audience.id'
@@ -23,15 +23,29 @@ function enabled() {
 }
 export function AudienceSetting() {
   const checked = useSyncExternalStore(subscribe,enabled)
-  return <label><input type="checkbox" checked={checked} onChange={event => {
+  return <label className="nova-option"><input role="switch" type="checkbox" checked={checked} onChange={event => {
     localStorage.setItem(key,event.target.checked ? '1' : '0')
     if (!event.target.checked) localStorage.removeItem(audienceIdKey)
     window.dispatchEvent(new Event(change))
   }}/> {t('Статистика аудитории в Яндекс Метрике (случайный ID установки)')}</label>
 }
+export function goal(detail: 'watch_start' | 'watch_complete' | 'rate' | 'login' | 'register') {
+  window.dispatchEvent(new CustomEvent('nova:goal', {detail}))
+}
 export function Audience({platform}: {platform:'windows'|'android'}) {
   const checked = useSyncExternalStore(subscribe,enabled)
-  return checked ? <iframe hidden aria-hidden="true" tabIndex={-1} title="NOVA"
+  const frame = useRef<HTMLIFrameElement>(null)
+  useEffect(() => {
+    if (!checked) return
+    const send = (event: Event) => {
+      if (enabled()) frame.current?.contentWindow?.postMessage({
+        type:'nova:goal', goal:(event as CustomEvent).detail
+      }, metricsOrigin)
+    }
+    window.addEventListener('nova:goal',send)
+    return () => window.removeEventListener('nova:goal',send)
+  },[checked])
+  return checked ? <iframe ref={frame} hidden aria-hidden="true" tabIndex={-1} title="NOVA"
     onLoad={event=>identify(event.currentTarget)}
     sandbox="allow-scripts allow-same-origin" referrerPolicy="no-referrer"
     src={'https://delorean-bot.github.io/NOVA/audience.html?'+platform}/> : null

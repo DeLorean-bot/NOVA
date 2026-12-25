@@ -38,7 +38,7 @@ async function videoFacts(wc) {
     /^https:\/\/[a-z0-9-]+\.kinescopecdn\.net\/680661398\//.test(frame.url || '');
   const displayLabel = value => typeof value === 'string' ? value.trim().slice(0, 100) : '';
   const facts = { ...data, episode: episodeCoordinates(episode) || (fromVibix && episodeCoordinates(vibix?.episode)) || episodeCue(cues),
-    finalEpisode: finalEpisodeCue(cues) };
+    finalEpisode: finalEpisodeCue(cues) || (fromVibix && vibix?.finalEpisode === true) };
   if (fromVibix) {
     facts.voice = displayLabel(vibix?.voice);
     facts.quality = displayLabel(vibix?.quality);
@@ -125,8 +125,15 @@ function watchProgress(item, previous, current, elapsed, now = Date.now()) {
   return { ...item, ...progress, resumePosition: current.time, watchedRanges: merged.slice(-300),
     watchedDuration: duration, completed: item.completed === true || coverage >= duration * .85 };
 }
+function reachedFinale(item, facts, delta) {
+  if (!item || !facts || facts.duration <= 600 || facts.seeking) return false;
+  const nearEnd = delta > 0 && facts.time >= facts.duration - 5;
+  if (!facts.ended && !nearEnd) return false;
+  if (item.type === 'film') return item.completed === true;
+  return facts.finalEpisode === true && item.watchedSeconds >= 120;
+}
 function seriesEpisodeEnded(item, facts) {
   return item?.type === 'series' && facts?.ended === true && facts.duration > 600 && item.watchedSeconds >= 120;
 }
 
-module.exports = { seekIntro, VIDEO_PROBE, videoFacts, restorePosition, playedDelta, watchProgress, finalEpisodeCue, seriesEpisodeEnded };
+module.exports = { reachedFinale, seekIntro, VIDEO_PROBE, videoFacts, restorePosition, playedDelta, watchProgress, finalEpisodeCue, seriesEpisodeEnded };

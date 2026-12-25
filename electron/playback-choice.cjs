@@ -14,7 +14,8 @@ function remember(choices, id, provider, translation) {
 
 function quality(track) {
   const label = normalize(track.quality);
-  if (/4k|uhd/.test(label)) return 2160;
+  if (/4[kк]|uhd|2160/.test(label)) return 2160;
+  if (/2[kк]|qhd/.test(label)) return 1440;
   return Number(label.match(/2160|1440|1080|720|576|480|360/)?.[0] || 0);
 }
 

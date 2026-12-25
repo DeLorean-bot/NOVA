@@ -14,7 +14,7 @@ export function WatchFinale({ movie, next, still, score, saved, busy, suspended,
   const ratingHeading = useRef<HTMLHeadingElement>(null)
   const rateButton = useRef<HTMLButtonElement>(null)
   const [hover, setHover] = useState(0)
-  const [ratingOpen, setRatingOpen] = useState(false)
+  const [ratingOpen, setRatingOpen] = useState(!score)
   const [submitted, setSubmitted] = useState<number | null>(null)
   const [preview, setPreview] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
@@ -32,7 +32,7 @@ export function WatchFinale({ movie, next, still, score, saved, busy, suspended,
   }, [ratingOpen, submitted, score])
 
   useEffect(() => {
-    heading.current?.focus()
+    if (!ratingHeading.current) heading.current?.focus()
     return () => {
       if (!request.current) return
       request.current++

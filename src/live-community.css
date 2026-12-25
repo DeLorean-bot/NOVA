@@ -1,0 +1,61 @@
+.nova-account,.nova-rate {
+  color: inherit;
+  padding: 18px;
+  border-radius: 24px;
+  background: color-mix(in srgb,currentColor 5%,transparent);
+  border: 1px solid color-mix(in srgb,currentColor 12%,transparent);
+  backdrop-filter: blur(22px) saturate(140%);
+  margin-block: 14px;
+  overflow-wrap: anywhere;
+}
+.nova-rate div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.nova-account button,.nova-rate div button {
+  padding: 10px 15px;
+  min-height: 44px;
+  font: inherit;
+  border: 1px solid color-mix(in srgb,currentColor 10%,transparent);
+  border-radius: 22px;
+  color: inherit;
+  background: color-mix(in srgb,currentColor 8%,transparent);
+}
+.nova-rate div button:focus-visible { background:#3365db; color:white; }
+.nova-account label { display:flex; gap:10px; align-items:center; }
+.nova-account p { opacity:.78; font-size:14px; margin-block:8px 14px; }
+.nova-rate { width:min(380px,96%); background:rgba(24,25,32,.88); color:white; max-height:100%; overflow:auto; }
+.nova-rate div { display:grid; grid-template-columns:repeat(5,1fr); margin-block:16px; }
+.nova-rate div button { padding:4px; }
+@media (prefers-reduced-motion:no-preference) {
+  :is(.nova-rate,.nova-account) button { transition:transform .18s ease-out; }
+  :is(.nova-rate,.nova-account) button:active { transform:scale(.96); }
+}
+
+.nova-account .account-identity { display:grid; gap:4px; margin-bottom:16px; padding-bottom:16px; border-bottom:1px solid color-mix(in srgb,currentColor 10%,transparent); }
+.account-identity strong { font-size:18px; letter-spacing:-.02em; }
+.account-identity small { opacity:.72; font-size:13px; }
+.nova-account button.nova-logout { color:inherit; font-size:14px; padding:7px 16px; min-height:38px; }
+.settings-panel .privacy-title { margin-top:28px; }
+.nova-account label.nova-option,.settings-panel .nova-option,.mobile-account-page .nova-option {
+  display:flex; align-items:center; flex-direction:row-reverse; justify-content:space-between;
+  gap:16px; cursor:pointer; font-size:14px; font-weight:530; line-height:1.4;
+}
+.settings-panel > .nova-option,.mobile-account-page > .nova-option {
+  border-radius:18px; padding:16px; background:color-mix(in srgb,currentColor 5%,transparent);
+}
+.nova-option input[type=checkbox] {
+  appearance:none; display:block; position:relative; flex:0 0 46px; width:46px; height:28px;
+  border:0; padding:0; margin:0; border-radius:28px; background:#80828c66; cursor:pointer;
+}
+.nova-option input[type=checkbox]::before {
+  content:""; position:absolute; inset:3px auto auto 3px; width:22px; height:22px; background:white;
+  border-radius:100%; box-shadow:0 1px 5px #0003;
+}
+.nova-option input[type=checkbox]:checked { background:#25ae69; }
+.nova-option input[type=checkbox]:checked::before { transform:translateX(18px); }
+@media (prefers-reduced-motion:no-preference) {
+  :root:not([data-motion=off]) .nova-option input[type=checkbox]::before { transition:transform .26s cubic-bezier(.2,1.15,.4,1); }
+  :root:not([data-motion=off]) .nova-option input[type=checkbox] { transition:background .16s; }
+}

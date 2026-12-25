@@ -33,7 +33,6 @@
 @media(hover:hover) { .resume-entry button:hover { background:var(--selection,var(--selected)); } }
 @media(prefers-reduced-motion:no-preference) {
   :root:not([data-motion=off]) .resume-entry button { transition:background-color .15s,transform .15s; }
-  :root:not([data-motion=off]) .resume-entry button:active { transform:scale(.97); }
 }
 
 .detail-progress { font-size: 13px; font-weight: 550; line-height: 1.4; font-variant-numeric: tabular-nums; }

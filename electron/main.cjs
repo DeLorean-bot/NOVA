@@ -24,7 +24,7 @@ const adblock = require('./adblock.cjs');
 const { metadataEndpoint, metadataPage, catalogParams, filterCatalogPage, externalTitle } = require('./library-source.cjs');
 const { plotWords, findPlotMovies } = require('./plot-search.cjs');
 const { chromiumFetch } = require('./network.cjs');
-const { seekIntro, videoFacts, restorePosition, playedDelta, watchProgress, seriesEpisodeEnded } = require('./playback.cjs');
+const { seekIntro, videoFacts, restorePosition, playedDelta, watchProgress, reachedFinale, seriesEpisodeEnded } = require('./playback.cjs');
 const { createPlaybackWarning } = require('./playback-warning.cjs');
 const { castQuery, castCredits } = require('./cast-credits.cjs');
 const { createUpcoming } = require('./upcoming.cjs');
@@ -514,8 +514,7 @@ async function pollPlayback() {
       }
       if (item && now - lastProgressSave > 15000) { lastProgressSave = now; await save(); emit(); }
     }
-    const finished = item && facts?.ended && !tab.finishOffered && (item.type === 'film'
-      ? item.completed : facts.finalEpisode && seriesEpisodeEnded(item, facts));
+    const finished = !tab.finishOffered && reachedFinale(item, facts, delta);
     if (finished && active === tab.id) {
       tab.finishOffered = true;
       item.completed = true;
@@ -571,8 +570,19 @@ async function catalog(type, page) {
   const key = `${type}-${page}`;
   const cached = catalogCache.get(key);
   if (cached && Date.now() - cached.at < 15 * 60 * 1000) return cached.result;
-  const blocked = await restrictions();
-  const body = JSON.parse(await fetchText(`${API}/api/popular?type=${type}&page=${page}`));
+  if (pendingCatalog.has(key)) return pendingCatalog.get(key);
+  const pending = loadCatalogPage(type, page, key).finally(() => pendingCatalog.delete(key));
+  pendingCatalog.set(key, pending);
+  return pending;
+}
+
+const pendingCatalog = new Map();
+async function loadCatalogPage(type, page, key) {
+  const [blocked, raw] = await Promise.all([
+    restrictions(),
+    fetchText(`${API}/api/popular?type=${type}&page=${page}`),
+  ]);
+  const body = JSON.parse(raw);
   if (!Array.isArray(body.data?.items)) throw new Error('Источник вернул неизвестный формат каталога');
   const movies = body.data.items.filter(item => !blocked.has(Number(item.id))).flatMap(item => {
     try { const movie = normalizeMovie(item); knownMovies.set(movie.id, movie); return [movie]; } catch { return []; }
@@ -895,7 +905,21 @@ function handle(name, fn) {
   });
 }
 
+function confirmationCode(args) {
+  for (const value of args) {
+    const match = /^nova-kadr:\/\/auth\/confirmed(?:\?code=([a-zA-Z0-9_-]{20,160}))?$/.exec(value);
+    if (match) return match[1] || '';
+  }
+  return null;
+}
+let pendingConfirmation = confirmationCode(process.argv);
+
 function registerHandlers() {
+  handle('take-confirmation', () => {
+    const code = pendingConfirmation;
+    pendingConfirmation = null;
+    return code;
+  });
   handle('lan-sync-status', () => lanSync.status());
   handle('lan-sync-invite', host => lanSync.invite(host));
   handle('lan-sync-disconnect', () => lanSync.disconnect());
@@ -906,8 +930,12 @@ function registerHandlers() {
   handle('menu-update', model => nativeMenus.update(model));
   handle('menu-close', id => {if(typeof id==='string')nativeMenus.close(id,false)});
   handle('menu-focus', (id,edge) => {if(typeof id==='string'&&['first','last'].includes(edge))nativeMenus.focus(id,edge)});
-  const posterStatus=createPosterStatus(async url=>{const response=await chromiumFetch(url,{signal:AbortSignal.timeout(6000)});return response.ok?Buffer.from(await response.arrayBuffer()):null});
+  const posterStatus=createPosterStatus(async url=>{const response=await chromiumFetch(url,{signal:AbortSignal.timeout(6000)});if(!response.ok) throw Error("Poster check unavailable");return Buffer.from(await response.arrayBuffer())});
   handle('poster-status',posterStatus);
+  handle('poster-title', async title => {
+    if (typeof title !== 'string' || !title.trim() || title.length > 250) return [];
+    return (await metadataRequest({ name:title, list:'1', page:'1' }, 1)).movies;
+  });
   const upcoming = createUpcoming(async url => {
     const response = await chromiumFetch(url, { signal: AbortSignal.timeout(25000), headers: { Accept: 'application/sparql-results+json', 'User-Agent': 'KadrDesktop/0.6.0 (film release calendar)' } });
     if (!response.ok) throw new Error(`Календарь премьер временно недоступен (${response.status})`);
@@ -958,6 +986,7 @@ function registerHandlers() {
     const original = primary.status === 'fulfilled' ? primary.value : null;
     return { movies, total: original?.total ?? movies.length, hasMore: Boolean(original?.hasMore || other?.nextPage) };
   });
+  handle('recognize-voice', require('./voice-service.cjs'));
   handle('search', searchCatalog);
   handle('episode-ended', async () => {
     const tab = tabs.get(active);
@@ -1548,12 +1577,20 @@ function announceUpdate(status) {
 
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
-  app.on('second-instance', () => {
+  app.on('second-instance', (_, args) => {
+    const code = confirmationCode(args);
+    if (code !== null) pendingConfirmation = code;
     if (!win || win.isDestroyed()) return;
     if (win.isMinimized()) win.restore();
     win.show();
+    win.focus();
+    if (code !== null) win.webContents.send('kadr:confirmation');
   });
-  app.whenReady().then(async () => { registerHandlers(); await createWindow(); });
+  app.whenReady().then(async () => {
+    if (app.isPackaged && !testProfile) app.setAsDefaultProtocolClient('nova-kadr');
+    registerHandlers();
+    await createWindow();
+  });
   app.on('window-all-closed', () => app.quit());
   app.on('before-quit', event => { clearInterval(playbackTimer); clearInterval(releasesTimer); clearInterval(communityTimer); appUpdates?.dispose(); lanSync?.stop(); community?.close(); gistCommunity?.cancel(); if (writeQueue) { event.preventDefault(); const pending = save(); writeQueue = null; Promise.allSettled([pending, languageWrite, appearanceStore?.flush()]).then(() => app.quit()); } });
 }

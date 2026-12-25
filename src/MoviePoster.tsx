@@ -4,27 +4,29 @@ import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { Film } from './icons'
 import type { Movie } from './types'
 
-type Artwork = Pick<Movie, 'poster' | 'posterAlternates' | 'cover'>
-type Lookup = (movie: Movie, identity: string) => Promise<Artwork | undefined>
-const KP_SYNTHETIC_BOUNDARY = 900_000_000_000
-const imdbPattern = /^tt\d{7,10}$/
+import { matchPoster, posterQueries, posterSources } from './poster-sources'
 
+type Lookup = (movie: Movie, identity: string) => Promise<Movie | undefined>
 export const PosterLookup = createContext<Lookup>(async (movie, identity) => {
-  const result = await window.kadr?.search(identity, 1)
-  return result?.movies.find(item => item.type === movie.type &&
-    (imdbPattern.test(identity) ? item.imdbId === identity : item.id === movie.id))
+  const movies = identity.startsWith('name:')
+    ? await window.kadr?.posterTitle(identity.slice(5))
+    : (await window.kadr?.search(identity, 1))?.movies
+  return matchPoster(movie, identity, movies ?? [])
 })
 
-const lookups = new Map<string, { expires: number; request: Promise<Artwork | undefined> }>()
+const lookups = new Map<string, { expires: number; request: Promise<Movie | undefined> }>()
 
 function lookupArtwork(movie: Movie, identity: string, lookup: Lookup) {
-  const key = movie.type + ':' + identity
+  const key = JSON.stringify([movie.type,movie.id,movie.imdbId,movie.year,identity])
   const cached = lookups.get(key)
   if (cached && cached.expires > Date.now()) return cached.request
   const entry = {
     expires: Date.now() + 10 * 60_000,
     request: lookup(movie, identity).catch(() => undefined),
   }
+  entry.request.then(value => {
+    if (!value) entry.expires = Date.now() + 15_000
+  })
   lookups.set(key, entry)
   if (lookups.size > 200) lookups.delete(lookups.keys().next().value!)
   return entry.request
@@ -43,28 +45,25 @@ function kinopoiskPoster(source: string) {
 
 type Props = { movie: Movie; lazy?: boolean; className?: string; decorative?: boolean }
 
-function uniqueSources(urls: (string | undefined)[]) {
-  return [...new Set(urls.filter((url): url is string => Boolean(url)))]
-}
-
-function PosterImage({ movie, lazy = true, className, decorative = false, initial, identity }: Props & { initial: string[]; identity: string }) {
+function PosterImage({ movie, lazy = true, className, decorative = false, initial, queries }: Props & { initial: string[]; queries: string[] }) {
   const [index, setIndex] = useState(0)
   const [readySource, setReadySource] = useState('')
-  const [resolved, setResolved] = useState<Artwork | null | undefined>(undefined)
+  const [resolved, setResolved] = useState<(Movie | undefined)[]>([])
+  const identity = queries[resolved.length]
   const placeholder = useRef<HTMLSpanElement>(null)
   const lookup = useContext(PosterLookup)
-  const sources = uniqueSources([...initial, resolved?.poster, ...(resolved?.posterAlternates ?? []), resolved?.cover])
+  const sources = Array.from(new Set([...initial, ...resolved.flatMap(item => item ? posterSources(item) : [])]))
   const source = sources[index]
   const active = useRef(source)
   active.current = source
-  const pending = !source && Boolean(identity) && resolved === undefined
+  const pending = !source && Boolean(identity)
 
   useEffect(() => {
     if (!pending) return
     let cancelled = false
     const request = () => {
       void lookupArtwork(movie, identity, lookup).then(art => {
-        if (!cancelled) setResolved(art ?? null)
+        if (!cancelled) setResolved(list => [...list, art])
       })
     }
     const node = placeholder.current
@@ -80,11 +79,11 @@ function PosterImage({ movie, lazy = true, className, decorative = false, initia
   }, [identity, lazy, lookup, pending, movie])
 
   if (!source) return <span ref={placeholder} className="poster-unavailable" aria-hidden={decorative || pending || undefined}>
-    <Film size={28}/>{!pending && <span>{t("Афиша недоступна")}</span>}
+    <Film size={28}/>{!pending && <span className="poster-caption">{movie.title}</span>}
   </span>
 
   const next = () => { if (active.current === source) setIndex(current => current === index ? current + 1 : current) }
-  const backdrop = source === movie.cover || source === resolved?.cover
+  const backdrop = source === movie.cover || resolved.some(item => item?.cover === source)
   return <img key={source} className={className} src={source} data-poster-ready={readySource === source}
     alt={decorative ? '' : t(backdrop ? "Кадр из «{0}»" : "Постер «{0}»", movie.title)}
     loading={lazy ? 'lazy' : 'eager'} decoding="async" onError={next} onLoad={event => {
@@ -103,12 +102,7 @@ function PosterImage({ movie, lazy = true, className, decorative = false, initia
 
 export function MoviePoster(props: Props) {
   const { movie } = props
-  const hasKinopoisk = Number.isSafeInteger(movie.id) && movie.id > 0 && movie.id < KP_SYNTHETIC_BOUNDARY
-  const small = hasKinopoisk ? `https://st.kp.yandex.net/images/film_iphone/iphone360_${movie.id}.jpg` : undefined
-  const large = hasKinopoisk ? `https://st.kp.yandex.net/images/film_big/${movie.id}.jpg` : undefined
-  const main = movie.poster?.includes('upload.wikimedia.org/') ? [small, movie.poster] : [movie.poster]
-  const initial = uniqueSources([...main, ...(movie.posterAlternates ?? []), small, large, movie.cover])
-  const hasVibix = Boolean(movie.vibixId) || movie.id >= KP_SYNTHETIC_BOUNDARY
-  const identity = hasVibix ? (movie.imdbId && imdbPattern.test(movie.imdbId) ? movie.imdbId : hasKinopoisk ? String(movie.id) : '') : ''
-  return <PosterImage key={JSON.stringify([movie.id, identity, initial])} {...props} initial={initial} identity={identity}/>
+  const initial = posterSources(movie)
+  const queries = posterQueries(movie)
+  return <PosterImage key={JSON.stringify([movie.id, movie.year, movie.type, queries, initial])} {...props} initial={initial} queries={queries}/>
 }

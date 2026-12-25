@@ -1,0 +1,18 @@
+<!doctype html><html lang="ru"><meta charset="utf-8">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src https:; media-src blob: https:">
+<style>
+body{margin:0;background:black;color:white;font:14px system-ui;color-scheme:dark}
+video{display:block;width:100vw;height:100vh}
+section{position:absolute;inset:0;text-align:center;background:#090a0dba;align-content:center}
+select,button{color:white;background:#15171cba;backdrop-filter:blur(16px);border:1px solid #ffffff30;border-radius:20px;padding:8px 12px;font:inherit;cursor:pointer}
+select{position:absolute;right:12px;top:12px;max-width:90vw;font-size:13px;font-variant-numeric:tabular-nums}
+select:disabled{opacity:1;appearance:none;cursor:default}
+body.idle select:not(:focus){opacity:0;pointer-events:none}
+option{background:#202127}
+@media(prefers-reduced-motion:no-preference){select{transition:opacity .2s}}
+</style>
+<video controls autoplay playsinline></video>
+<select hidden aria-label="Качество"></select>
+<section hidden><p>Поток недоступен</p><button>Повторить</button></section>
+<script src="tv-hls.js"></script><script src="tv.js"></script></html>

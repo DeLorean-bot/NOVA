@@ -10,3 +10,8 @@
 @keyframes poster-arrive {
   from { opacity: .3; transform: translateY(10px); }
 }
+
+.poster-unavailable .poster-caption {
+  max-width: 100%; max-height: 3lh; overflow: hidden;
+  overflow-wrap: anywhere; font-weight: 600; text-wrap: balance;
+}

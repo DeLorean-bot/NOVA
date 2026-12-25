@@ -54,6 +54,25 @@
   const headings = {settings:'Настройки',audio:'Озвучка',captions:'Субтитры',quality:'Качество',rate:'Скорость',size:'Размер субтитров',seasons:'Сезоны',episodes:'Серии'};
   const list = name => Array.isArray(state[name]) ? state[name] : [];
   const active = name => list(name).find(x => x.active)?.label;
+  // Keep the original label for control messages, including its provider-specific spelling.
+  function qualityLabel(raw) {
+    const value = String(raw || '').trim();
+    const match = /^(?:\d{4}[x×])?(\d{3,4})(?:p\s*(24|25|30|50|60|120)?|(?=\s|$))/i.exec(value);
+    const height = match ? Number(match[1]) : /^(4[kк]|uhd)/i.test(value) ? 2160 : /^(2[kк]|qhd)/i.test(value) ? 1440 : 0;
+    if (!height) return { text: value, badge: '' };
+    const fps = match?.[2] || value.match(/(24|25|30|50|60|120)\s*fps/i)?.[1] || '';
+    const badge = height >= 4320 ? '8K' : height >= 2160 ? '4K' : height >= 1080 ? 'HD' : '';
+    return { text: height + 'p' + fps, badge: [badge, value.match(/HDR(?:10\+?)?/i)?.[0]].filter(Boolean).join(' ') };
+  }
+  function markQuality(target, raw) {
+    const { text, badge } = qualityLabel(raw);
+    target.textContent = text;
+    if (badge) {
+      const sup = document.createElement('sup');
+      sup.textContent = badge;
+      target.append(sup);
+    }
+  }
   const speed = rate => rate === 1 ? 'Обычная' : rate + '×';
   const sizes = {80:'Маленький',100:'Стандартный',125:'Крупный',150:'Очень крупный'};
   const volume = $('volume');
@@ -227,6 +246,7 @@
     $('all').hidden = !episodes || !list('seasons').length;
     $('up').hidden = (panel === 'seasons' && !list('episodes').length) || !['seasons','rate','quality','size','audio','captions'].includes(panel);
     options.classList.toggle('wide',episodes);
+    options.classList.toggle('quality-list',panel === 'quality');
     choices.replaceChildren();
     function select(name, i, item) {
       if (name === 'audio') return switchVoice(i,item.label);
@@ -249,7 +269,10 @@
         setting('size',sizes[captionSize]);
       }
       if (window.novaIntro && list('episodes').length) row('Автопропуск заставок',window.novaIntro.enabled() ? 'Вкл.' : 'Выкл.',()=>{window.novaIntro.toggle(); render()});
-      setting('quality',active('quality') || quality);
+      const current = active('quality') || quality;
+      setting('quality',current);
+      const note = choices.lastElementChild?.querySelector('small');
+      if (current && note) markQuality(note, current);
       if (state.rate) setting('rate',speed(state.rate));
     } else if (panel === 'rate' || panel === 'size') {
       const rates = panel === 'rate';
@@ -267,7 +290,12 @@
         choices.append(hint);
       }
       if (panel === 'captions') row('Выкл.', '', ()=>select('captions',-1,{}), !active('captions'));
-      list(panel).forEach((item,i) => {
+      const entries = Array.from(list(panel).entries());
+      if (panel === 'quality') {
+        const height = item => parseInt(qualityLabel(item.label).text, 10) || 0;
+        entries.sort((a,b) => height(b[1]) - height(a[1]));
+      }
+      entries.forEach(([i,item]) => {
         if (panel === 'audio' && !active('audio')) item = {...item, active:list('audio').length === 1 || item.label === track};
         if (panel === 'audio' && item.active) {
           row(item.label,'',()=>menu(false),true);
@@ -276,6 +304,7 @@
         if (panel === 'seasons') item = {...item, active:item.label === season};
         if (episodes && season && active('seasons') !== season) item = {...item,active:false};
         const b = row(item.label,'',()=>select(panel,i,item),!!item.active);
+        if (panel === 'quality') markQuality(b.firstElementChild, item.label);
         if (!episodes) return;
         const number = item.label.match(/(?:серия|episode)\s*(\d+)/i)?.[1];
         const ep = meta?.episodes.get(season.match(/\d+/)?.[0] + '-' + number);
@@ -317,7 +346,7 @@
     }
     if (reset) {
       choices.scrollTop = 0;
-      choices.querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest'});
+      if (panel !== 'quality') choices.querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest'});
     } else {
       choices.scrollTop = old;
       if (focus>=0) choices.children[focus]?.focus({preventScroll:true});
@@ -479,15 +508,15 @@
       window.novaIntro?.update(state.browsingSeason && state.browsingSeason !== active('seasons') ? 0 : season,episode,time,duration,playing,jump);
     }
     if (!dragging) paintTime(time);
-    if (event === 'timeupdate' && playing && !dragging && parent !== window &&
-        location.ancestorOrigins?.[0] === mobileOrigin && performance.now() - lastProgressAt >= 900) {
+    if (((event === 'timeupdate' && playing) || event === 'end') && !dragging && parent !== window &&
+        location.ancestorOrigins?.[0] === mobileOrigin && (event === 'end' || performance.now() - lastProgressAt >= 900)) {
       lastProgressAt = performance.now();
       const episode = Number(/^(?:серия|episode)\s*(\d+)/i.exec(active('episodes') || '')?.[1]);
       const season = Number(/^(?:сезон|season)\s*(\d+)/i.exec(active('seasons') || '')?.[1]);
       const viewingEpisode = episode > 0 && (season > 0 || !list('seasons').length)
         ? { season: season || 1, episode } : undefined;
       parent.postMessage({
-        type: 'nova:vibix-progress', time, duration, episode: viewingEpisode,
+        type: 'nova:vibix-progress', time, duration, episode: viewingEpisode, finalEpisode: state.finalEpisode === true, ended: event === 'end',
         voice: active('audio') || track,
         quality: active('quality') || quality,
       }, mobileOrigin);

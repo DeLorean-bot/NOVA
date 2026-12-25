@@ -1,0 +1,38 @@
+.tv-open { display:inline-flex; gap:7px; align-items:center; min-height:40px; background:transparent; color:inherit; border:0 }
+.mobile-shell .tv-open { padding:0 12px; background:var(--lens); border-radius:22px; min-height:46px }
+.tv-dialog { color:var(--fg,var(--glass-label)); background:var(--panel,var(--glass-solid)); width:min(600px,94vw); max-height:80dvh; padding:16px; border:0; border-radius:22px; margin:auto; box-shadow:0 16px 70px #0005 }
+.tv-dialog::backdrop { background:#04050b66; backdrop-filter:blur(12px) }
+.tv-dialog[open] { display:flex; flex-direction:column; gap:12px }
+.tv-dialog header,.tv-actions,.tv-dialog button { display:flex; align-items:center;gap:8px }
+.tv-dialog header { justify-content:space-between;font-size:18px;overflow-wrap:anywhere }
+.tv-dialog button,.tv-dialog input[type=search] { min-height:44px; padding:0 13px; font:inherit; border:0; color:inherit; background:color-mix(in srgb,currentColor 8%,transparent); border-radius:18px; cursor:pointer }
+.tv-dialog button[aria-pressed=true] { background:var(--accent,#315ddd);color:white }
+.tv-dialog p { margin:0;line-height:1.55 }
+.tv-list { overflow:auto; overscroll-behavior:contain }
+.tv-list button { width:100%;text-align:left;background:none;overflow-wrap:anywhere }
+.tv-list button:hover { background:color-mix(in srgb,currentColor 10%,transparent) }
+.tv-list small { margin-left:auto;opacity:.8 }
+.tv-dialog video,.tv-dialog iframe { width:100%;aspect-ratio:16/9; border:0;background:#000;min-height:120px }
+.tv-dialog:has(video,iframe) { width:min(970px,96vw) }
+
+.tv-count { font-size:14px; opacity:.72; margin-left:6px; font-weight:500 }
+.tv-actions { flex-wrap:wrap }
+.tv-dialog > :not(.tv-list) { flex-shrink:0 }
+.tv-list button { content-visibility:auto; contain-intrinsic-size:auto 44px }
+.tv-list button svg { flex:none }
+.tv-list button small { text-align:right }
+@media (max-width:480px) {
+  .tv-actions { gap:5px }
+  .tv-actions button { padding:0 10px; font-size:13px }
+}
+@media (max-height:460px) {
+  .tv-dialog[open] { gap:5px; max-height:94dvh; padding:8px }
+  .tv-dialog:not(:has(video,iframe)) { display:grid; grid-template-columns:1fr auto; grid-template-rows:auto auto minmax(0,1fr) }
+  .tv-dialog > :is(input,.tv-list,p,button) { grid-column:1/-1 }
+}
+
+.tv-list h3 { margin:12px 12px 4px; font-size:14px; font-weight:650 }
+.tv-list .tv-note { margin:0 12px 8px; font-size:13px; opacity:.8 }
+.tv-list a { display:flex; align-items:center; gap:8px; min-height:44px; padding:0 13px; border-radius:18px; color:inherit; text-decoration:none }
+.tv-list a:hover,.tv-list a:focus-visible { background:color-mix(in srgb,currentColor 10%,transparent) }
+.tv-list a svg { flex:none; opacity:.75 }

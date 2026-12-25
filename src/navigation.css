@@ -53,7 +53,7 @@
 .header-find .header-voice { width: 42px; height: 42px; }
 .app .header-search:is(:hover,:focus-visible) { color: var(--fg); }
 .header-search kbd { flex: none; font: inherit; font-size: 11px; }
-body:has(.docs-search[data-anchored][open]) .header-search { opacity: 0; }
+body:has(.docs-search[open]) .header-find { opacity: 0; }
 @media (max-width: 1199px) { .header-search kbd { display: none; } }
 @media (max-width: 720px) {
   .app .app-header { padding-inline: 8px; }
