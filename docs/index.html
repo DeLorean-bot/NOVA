@@ -3,55 +3,88 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="NOVA — каталог фильмов и сериалов для Windows с открытым исходным кодом.">
+  <meta name="description" content="Скачать NOVA для Windows и Android. Каталог фильмов и сериалов, личная медиатека и рекомендации.">
+  <meta name="theme-color" content="#08090b">
+  <title>NOVA — фильмы и сериалы для Windows и Android</title>
   <link rel="icon" href="nova-mark-light.png">
-  <link rel="stylesheet" href="pages.css">
-  <script src="pages.js" defer></script>
-  <script src="metrika.js" defer></script>
-  <title>NOVA — каталог фильмов и сериалов</title>
+  <link rel="preload" as="image" href="horizon.webp">
+  <link rel="stylesheet" href="pages.css?v=3">
+  <script defer src="pages.js?v=3"></script>
+  <script defer src="metrika.js"></script>
 </head>
 <body>
-  <header class="site-header">
-    <a class="brand" href="./" aria-label="NOVA">
-      <picture>
-        <source media="(prefers-color-scheme: light)" srcset="nova-wordmark-light.png">
-        <img src="nova-wordmark-dark.png" alt="NOVA" width="116" height="31">
-      </picture>
-    </a>
-    <nav aria-label="Навигация" data-copy="nav">
-      <a href="#community" data-copy="community">Рейтинг сообщества</a>
-      <a href="https://github.com/DeLorean-bot/NOVA">GitHub</a>
-      <a id="language" href="?lang=en" hreflang="en" lang="en">English</a>
+  <header class="wrap">
+    <a class="brand" href="#start"><img src="nova-wordmark-dark.png" width="116" height="31" alt="NOVA"></a>
+    <nav class="glass">
+      <a href="#start" data-en="Download">Скачать</a>
+      <a href="#tour" data-en="App tour">Интерфейс</a>
+      <a href="#faq" data-en="FAQ">Вопросы</a>
     </nav>
-  </header>
-
-  <main>
-    <section class="hero">
-      <h1 data-copy="heading">Фильмы и сериалы<br>в одном окне</h1>
-      <p data-copy="intro">Каталог для Windows с открытым исходным кодом.</p>
-      <a class="download" href="https://github.com/DeLorean-bot/NOVA/releases/latest" data-copy="download">Скачать для Windows</a>
-      <p><a href="https://github.com/hxqvxntau/nova-for-tv/releases/latest">NOVA for TV</a> <span data-copy="tvPort">для Android TV и Google TV от</span> <a href="https://github.com/hxqvxntau">@hxqvxntau</a></p>
-      <a class="preview" href="screenshots/overview-dark.png">
-        <img src="screenshots/overview-dark.png" alt="Главная NOVA с подборкой фильмов и сериалов" data-copy="screenshot">
+    <div class="tools">
+      <a id="language" href="?lang=en" lang="en" hreflang="en" aria-label="English">EN</a>
+      <a class="github glass" href="https://github.com/DeLorean-bot/NOVA" aria-label="GitHub">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .5a12 12 0 0 0-3.8 23.4c.6.1.82-.26.82-.58v-2.1c-3.34.72-4.04-1.41-4.04-1.41-.55-1.39-1.34-1.76-1.34-1.76-1.09-.75.08-.73.08-.73 1.21.08 1.84 1.23 1.84 1.23 1.07 1.84 2.81 1.31 3.5 1 .11-.78.42-1.31.76-1.61-2.66-.3-5.46-1.34-5.46-5.94 0-1.31.47-2.38 1.24-3.22-.12-.3-.54-1.53.12-3.18 0 0 1.01-.32 3.3 1.23a11.5 11.5 0 0 1 6 0c2.29-1.55 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18a4.64 4.64 0 0 1 1.24 3.22c0 4.61-2.81 5.63-5.48 5.93.43.37.81 1.1.81 2.23v3.16c0 .32.22.69.83.57A12 12 0 0 0 12 .5Z"/></svg><span>GitHub</span>
       </a>
-    </section>
-
-    <section class="community" id="community" aria-labelledby="community-title">
-      <div>
-        <h2 id="community-title" data-copy="community">Рейтинг сообщества</h2>
-        <p data-copy="sharing">Делиться оценками можно в настройках NOVA. Там же можно отозвать свои голоса.</p>
+    </div>
+  </header>
+  <main>
+    <section id="start">
+      <div class="wrap">
+        <h1><span data-en="All your movies">Всё твоё кино</span><br><span data-en="in one place">в одном месте</span><i>.</i></h1>
+        <p data-en="Find movies and shows, save your favourites and pick up where you left off.">Находи фильмы и сериалы, собирай свою медиатеку и продолжай с того места, где остановился.</p>
+        <div class="downloads">
+          <div id="windows">
+            <a class="cta" href="https://github.com/DeLorean-bot/NOVA/releases/download/v0.8.46/NOVA-Setup-0.8.46.exe">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1 2h10v10H1zm11 0h10v10H12zM1 13h10v10H1zm11 0h10v10H12z"/></svg>
+              <span data-en="Get for Windows">Скачать для Windows</span>
+            </a>
+            <small>v0.8.46 · EXE · 384 MB</small>
+          </div>
+          <div id="android">
+            <a class="cta glass" href="https://github.com/DeLorean-bot/NOVA/releases/download/android-v0.1.23/NOVA-Android-0.1.23-24.apk">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M.5 19a11.5 11.5 0 0 1 5.7-9.4L4 5.8a.65.65 0 0 1 1.13-.65L7.4 9a12.2 12.2 0 0 1 9.2 0l2.27-3.85a.65.65 0 0 1 1.13.65l-2.2 3.8a11.5 11.5 0 0 1 5.7 9.4Zm6.3-3.2a1.1 1.1 0 1 0 0-2.2 1.1 1.1 0 1 0 0 2.2Zm10.4 0a1.1 1.1 0 1 0 0-2.2 1.1 1.1 0 1 0 0 2.2Z"/></svg>
+              <span data-en="Get for Android">Скачать для Android</span>
+            </a>
+            <small>v0.1.23 · APK · 6.3 MB</small>
+          </div>
+        </div>
+        <a class="versions" href="https://github.com/DeLorean-bot/NOVA/releases"><span data-en="All releases">Все версии</span> ↗</a>
       </div>
-      <p id="community-status" role="status" data-status="waiting" data-copy="waiting">Проверяем подключение рейтинга…</p>
+    </section>
+    <section id="tour" class="wrap">
+      <div class="row">
+        <h2 data-en="Inside NOVA">Внутри NOVA</h2>
+        <div class="switch glass">
+          <button aria-pressed="true" data-screen="overview-dark" data-en="Home">Главная</button>
+          <button aria-pressed="false" data-screen="search-dark" data-en="Search">Поиск</button>
+          <button aria-pressed="false" data-screen="details-light" data-en="Details">Карточка</button>
+          <button aria-pressed="false" data-screen="settings-light" data-en="Settings">Настройки</button>
+        </div>
+      </div>
+      <a class="preview" href="screenshots/overview-dark.png"><img src="screenshots/overview-dark.png" loading="lazy" width="1440" height="1024" alt="NOVA — Главная" data-en-alt="NOVA — Home"></a>
+    </section>
+    <section class="wrap" id="faq">
+      <h2 data-en="Questions">Вопросы</h2>
+      <div>
+        <details><summary data-en="Which file do I need?">Какую версию выбрать?</summary>
+          <p data-en="Use the EXE installer for 64-bit Windows or the APK preview for Android. The Windows ZIP is available under All releases.">Для 64-битной Windows подойдёт установщик EXE, для Android — предварительная версия в формате APK. Архив ZIP для Windows доступен в разделе «Все версии».</p>
+          <a href="https://github.com/hxqvxntau/nova-for-tv/releases/latest" data-en="NOVA for TV · community port by @hxqvxntau ↗">NOVA для Android TV и Google TV от @hxqvxntau ↗</a>
+        </details>
+        <details><summary data-en="How can I verify a download?">Как проверить скачанный файл?</summary>
+          <p data-en="Downloads come from GitHub Releases. Compare the SHA-256 hash of your file with the matching entry in SHA256SUMS.txt. If they differ, do not run the file.">Файлы загружаются с GitHub Releases. Сравни SHA-256 скачанного файла со строкой для его имени в SHA256SUMS.txt. Если значения отличаются, не запускай файл.</p>
+          <a id="windows-hash" href="https://github.com/DeLorean-bot/NOVA/releases/download/v0.8.46/SHA256SUMS.txt">Windows ↗</a> · <a id="android-hash" href="https://github.com/DeLorean-bot/NOVA/releases/download/android-v0.1.23/SHA256SUMS.txt">Android ↗</a>
+        </details>
+        <details id="community"><summary data-en="How do community ratings work?">Как работает рейтинг сообщества?</summary>
+          <p data-en="Share your ratings or withdraw your votes in NOVA Settings.">Делиться оценками можно в настройках NOVA. Там же можно отозвать свои голоса.</p>
+          <p id="community-status" role="status"></p>
+        </details>
+      </div>
     </section>
   </main>
-
-  <footer>
-    <a href="https://github.com/DeLorean-bot/NOVA/releases" data-copy="releases">Все версии</a>
-    <a href="https://github.com/DeLorean-bot/NOVA/issues" data-copy="issues">Сообщить о проблеме</a>
-    <a href="https://github.com/DeLorean-bot/NOVA/blob/main/docs/support.md" data-copy="support">Поддержать NOVA</a>
-    <a href="https://metrika.yandex.ru/stat/?id=115221735&amp;from=informer" target="_blank" rel="nofollow noopener">
-      <img src="https://metrika-informer.com/informer/115221735/3_1_FFFFFFFF_EFEFEFFF_0_pageviews" width="88" height="31" alt="Яндекс.Метрика" title="Просмотры, визиты и уникальные посетители за сегодня">
-    </a>
+  <footer class="wrap">
+    <a class="brand" href="#start"><img src="nova-wordmark-dark.png" width="116" height="31" alt="NOVA"></a>
+    <a href="https://github.com/DeLorean-bot/NOVA/issues" data-en="Report an issue">Сообщить о проблеме</a>
+    <a href="https://github.com/DeLorean-bot/NOVA/blob/main/docs/support.md" data-en="Support NOVA">Поддержать NOVA</a>
   </footer>
 </body>
 </html>
