@@ -28,7 +28,9 @@ export function SearchDialog({ anchor, voiceOnOpen, query, change, movies, busy,
   const voiceActive = voice.status === 'preparing' || voice.status === 'listening' || voice.status === 'processing'
   const voiceMessage = {
     idle: '',
-    preparing: t('Готовим голосовой ввод…'),
+    downloadFailed: getLanguage() === 'en' ? 'Voice model unavailable. Check your connection and try again.' : 'Не удалось загрузить модель речи. Проверьте подключение и повторите попытку.',
+    preparing: voice.download === null ? t('Готовим голосовой ввод…') :
+      (getLanguage() === 'en' ? 'Downloading English speech model · ' : 'Загружаем русскую модель речи · ') + voice.download + '%',
     listening: t('Слушаю…'),
     processing: t('Распознаём речь…'),
     denied: t('Разрешите доступ к микрофону в настройках конфиденциальности Windows.'),

@@ -1077,6 +1077,8 @@ function registerHandlers() {
     const original = primary.status === 'fulfilled' ? primary.value : null;
     return { movies, total: original?.total ?? movies.length, hasMore: Boolean(original?.hasMore || other?.nextPage) };
   });
+  handle('prepare-voice', language => require('./voice-download.cjs').prepare(language,
+    bytes => { if (win && !win.isDestroyed()) win.webContents.send('kadr:voice-download', bytes); }));
   handle('recognize-voice', require('./voice-service.cjs'));
   handle('search', searchCatalog);
   handle('episode-ended', async () => {

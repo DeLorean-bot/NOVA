@@ -50,6 +50,12 @@ contextBridge.exposeInMainWorld('kadr', {
     return () => ipcRenderer.removeListener('kadr:show-updates', show);
   },
   catalog: (type, page) => invoke('catalog', type, page),
+  prepareVoice: language => invoke('prepare-voice',language),
+  onVoiceDownload: callback => {
+    const notify = (_, bytes) => callback(bytes);
+    ipcRenderer.on('kadr:voice-download', notify);
+    return () => ipcRenderer.removeListener('kadr:voice-download', notify);
+  },
   recognizeVoice: (samples, language) => invoke('recognize-voice', samples, language),
   search: (query, page = 1, requestId) => invoke('search', query, page, requestId),
   onSearchPhase: listener => {

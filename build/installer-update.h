@@ -29,23 +29,3 @@ private:
     std::thread worker;
     HANDLE verifiedFile{INVALID_HANDLE_VALUE};
 };
-
-struct ReleaseNote {
-    std::wstring title, date, summary;
-};
-
-enum class FeedState { Loading, Ready, Unavailable };
-
-struct ReleaseFeed {
-    std::atomic<FeedState> state{FeedState::Loading};
-    std::vector<ReleaseNote> notes;
-
-    void start(bool russian);
-    ~ReleaseFeed();
-
-private:
-    void load(bool russian);
-
-    std::atomic_bool cancelled{false};
-    std::thread worker;
-};

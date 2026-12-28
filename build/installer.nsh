@@ -1,7 +1,30 @@
 !ifndef BUILD_UNINSTALLER
   Var NovaSetupModule
 
+  ; Only the interactive parent's own child can advance its status.
+  !macro novaStage number
+    Push $0
+    Push $1
+    FindWindow $0 "NOVA.Setup.Window" "NOVA Setup"
+    ${If} $0 != 0
+      System::Call 'kernel32::GetCurrentProcessId() i.r1'
+      SendMessage $0 0x8029 ${number} $1 /TIMEOUT=200
+    ${EndIf}
+    Pop $1
+    Pop $0
+    ClearErrors
+  !macroend
+
+  !macro customInit
+    !insertmacro novaStage 2
+  !macroend
+
+  !macro customFiles_x64
+    !insertmacro novaStage 3
+  !macroend
+
   !macro customInstall
+    !insertmacro novaStage 4
     ; Report completion to our setup window. Automatic updates keep their normal exit code.
     ${GetParameters} $R6
     ${GetOptions} $R6 "/nova-setup-ui" $R7
@@ -32,6 +55,9 @@
 
       InitPluginsDir
       File /oname=$PLUGINSDIR\nova-installer-ui.dll "${BUILD_RESOURCES_DIR}\nova-installer-ui.dll"
+      File /oname=$PLUGINSDIR\Text.ttf "${BUILD_RESOURCES_DIR}\fonts\Text.ttf"
+      File /oname=$PLUGINSDIR\Strong.ttf "${BUILD_RESOURCES_DIR}\fonts\Strong.ttf"
+      File /oname=$PLUGINSDIR\OFL.txt "${BUILD_RESOURCES_DIR}\fonts\OFL.txt"
       File /oname=$PLUGINSDIR\nova-wordmark.png "${PROJECT_DIR}\docs\nova-wordmark-dark.png"
       System::Call 'kernel32::LoadLibraryW(w "$PLUGINSDIR\nova-installer-ui.dll") p.s'
       Pop $NovaSetupModule

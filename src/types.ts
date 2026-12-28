@@ -83,6 +83,8 @@ export type API = {
   applyUpdate(): Promise<void>;
   onUpdateStatus(listener: (status: UpdateStatus) => void): () => void;
   onShowUpdates(listener: () => void): () => void;
+  prepareVoice(language: string): Promise<void>;
+  onVoiceDownload(callback: (bytes: number) => void): () => void;
   recognizeVoice(samples: Float32Array, language: string): Promise<string>;
   search(query: string, page?: number, requestId?: number): Promise<{ movies: Movie[]; nextPage: number | null }>;
   onSearchPhase(listener: (requestId: number, phase: SearchPhase) => void): () => void;

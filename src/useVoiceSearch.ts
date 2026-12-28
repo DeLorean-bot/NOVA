@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-type Status = 'idle' | 'preparing' | 'listening' | 'processing' | 'denied' | 'missing' | 'empty' | 'failed'
+type Status = 'downloadFailed' | 'idle' | 'preparing' | 'listening' | 'processing' | 'denied' | 'missing' | 'empty' | 'failed'
 type Session = { stop: () => void }
 
 export function useVoiceSearch(language: string, receive: (query: string) => void) {
@@ -8,6 +8,7 @@ export function useVoiceSearch(language: string, receive: (query: string) => voi
   const onResult = useRef(receive)
   onResult.current = receive
   const [status, setStatus] = useState<Status>('idle')
+  const [download, setDownload] = useState<number | null>(null)
   const cancel = useCallback(() => {
     active.current?.stop()
     active.current = null
@@ -37,7 +38,16 @@ export function useVoiceSearch(language: string, receive: (query: string) => voi
       session.stop()
       setStatus(state)
     }
+    setDownload(null)
     setStatus('preparing')
+    const stopProgress = window.kadr!.onVoiceDownload(bytes => {
+      if (active.current === session) setDownload(bytes)
+    })
+    try { await window.kadr!.prepareVoice(language) }
+    catch { finish('downloadFailed'); return }
+    finally { stopProgress() }
+    if (active.current !== session) return
+    setDownload(null)
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: {
         channelCount: 1, noiseSuppression: true, echoCancellation: true, autoGainControl: true
@@ -83,5 +93,5 @@ export function useVoiceSearch(language: string, receive: (query: string) => voi
         name === 'NotFoundError' || name === 'NotReadableError' ? 'missing' : 'failed')
     }
   }, [cancel, language])
-  return { status, toggle, cancel }
+  return { status, toggle, cancel, download }
 }

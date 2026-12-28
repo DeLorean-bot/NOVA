@@ -5,8 +5,6 @@
 #include <shlobj.h>
 #include <wincrypt.h>
 #include <winhttp.h>
-#include <winrt/Windows.Data.Json.h>
-#include <winrt/Windows.Foundation.Collections.h>
 #include <array>
 #include <charconv>
 #include <string_view>
@@ -144,48 +142,6 @@ std::wstring cacheDirectory() {
     return directory;
 }
 
-std::wstring releaseSummary(std::wstring_view body, bool russian) {
-    auto localized = body.find(russian ? L"\n## Русский" : L"\n## English");
-    if (localized != std::wstring_view::npos) {
-        body.remove_prefix(localized + 1);
-        const auto end = body.find(L"\n## ");
-        body = body.substr(0, end);
-    }
-    std::wstring summary;
-    while (!body.empty()) {
-        const auto end = body.find(L'\n');
-        auto line = body.substr(0, end);
-        if (line.substr(0, 2) == L"- " || line.substr(0, 2) == L"* ") line.remove_prefix(2);
-        if (line.find_first_not_of(L" \r\t") != std::wstring_view::npos &&
-            line.find_first_of(L"#|![<") != 0) {
-            for (const wchar_t c : line) if (c != L'\r' && c != L'`' && c != L'*') summary += c;
-            if (!summary.empty()) {
-                constexpr size_t limit = 136;
-                const auto sentence = summary.find(L". ", 24);
-                if (sentence < limit) return summary.substr(0, sentence + 1);
-                if (summary.size() <= limit) return summary;
-                const auto space = summary.rfind(L' ', limit);
-                return summary.substr(0, space > 48 && space != std::wstring::npos ? space : limit) + L"…";
-            }
-        }
-        if (end == std::wstring_view::npos) break;
-        body.remove_prefix(end + 1);
-    }
-    return {};
-}
-
-std::wstring releaseDate(std::wstring_view stamp, bool russian) {
-    if (stamp.size() < 10) return {};
-    SYSTEMTIME time{};
-    unsigned short year{}, month{}, day{};
-    if (swscanf_s(std::wstring(stamp.substr(0, 10)).c_str(), L"%hu-%hu-%hu", &year, &month, &day) != 3) return {};
-    time.wYear = year;
-    time.wMonth = month;
-    time.wDay = day;
-    wchar_t formatted[64];
-    return GetDateFormatEx(russian ? L"ru-RU" : L"en-US", 0, &time, L"d MMM yyyy", formatted,
-                           ARRAYSIZE(formatted), nullptr) ? formatted : L"";
-}
 } // namespace
 
 void SetupUpdate::start(const std::wstring &version) {
@@ -304,49 +260,4 @@ void SetupUpdate::check(const std::wstring &currentVersion) {
     if (cancelled || !MoveFileExW(partial, installer.c_str(), MOVEFILE_REPLACE_EXISTING)) return;
     verifiedFile = openVerified(installer, expected, size, cancelled);
     if (verifiedFile != INVALID_HANDLE_VALUE) stage = UpdateStage::Ready;
-}
-
-void ReleaseFeed::start(bool russian) {
-    try {
-        worker = std::thread([this, russian] {
-            try { load(russian); } catch (...) {}
-            state = notes.empty() ? FeedState::Unavailable : FeedState::Ready;
-        });
-    } catch (...) {
-        state = FeedState::Unavailable;
-    }
-}
-
-ReleaseFeed::~ReleaseFeed() {
-    cancelled = true;
-    if (worker.joinable()) worker.join();
-}
-
-void ReleaseFeed::load(bool russian) {
-    const HttpHandle session{openSession()};
-    if (!session.value) return;
-    const HttpHandle server{WinHttpConnect(session.value, L"api.github.com", INTERNET_DEFAULT_HTTPS_PORT, 0)};
-    if (!server.value) return;
-    std::string data;
-    if (!fetch(server.value, L"/repos/DeLorean-bot/NOVA/releases?per_page=6", GetTickCount64() + 7000, cancelled,
-               [&data](const BYTE *part, DWORD count) {
-                   if (data.size() + count > 256 * 1024) return false;
-                   data.append(reinterpret_cast<const char *>(part), count);
-                   return true;
-               }, L"Accept: application/vnd.github+json\r\nX-GitHub-Api-Version: 2022-11-28\r\n")) return;
-
-    winrt::init_apartment(winrt::apartment_type::multi_threaded);
-    struct Apartment { ~Apartment() { winrt::uninit_apartment(); } } apartment;
-    const auto releases = winrt::Windows::Data::Json::JsonArray::Parse(winrt::to_hstring(data));
-    for (const auto &item : releases) {
-        const auto release = item.GetObject();
-        if (release.GetNamedBoolean(L"draft", true) || release.GetNamedBoolean(L"prerelease", true)) continue;
-        const auto tag = winrt::to_string(release.GetNamedString(L"tag_name", L""));
-        Version version{};
-        if (tag.size() < 2 || tag[0] != 'v' || !parseVersion(std::string_view(tag).substr(1), version)) continue;
-        const auto stamp = release.GetNamedString(L"published_at", L"");
-        const auto body = release.GetNamedString(L"body", L"");
-        notes.push_back({L"NOVA " + std::wstring(tag.begin() + 1, tag.end()), releaseDate(stamp, russian), releaseSummary(body, russian)});
-        if (notes.size() == 3) break;
-    }
 }

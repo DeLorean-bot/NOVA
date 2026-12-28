@@ -1,11 +1,11 @@
 const path = require('node:path');
-const { app, utilityProcess } = require('electron');
+const { utilityProcess } = require('electron');
 let pending = false;
 
 module.exports = async function recognize(samples, language) {
   if (pending || !(samples instanceof Float32Array) || samples.length > 16000 * 12 ||
       !samples.length || !samples.every(Number.isFinite)) throw Error('Invalid recording');
-  const root = app.isPackaged ? path.join(process.resourcesPath, 'voice') : path.join(__dirname, '../build/voice');
+  const root = require('./voice-download.cjs').rootFor(language);
   pending = true;
   try {
     return await new Promise((resolve, reject) => {
