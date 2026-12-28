@@ -41,6 +41,8 @@ const ratingsFor = createRatings(async url => {
   return response.text();
 });
 
+const discord = require('./discord-presence.cjs').createPresence();
+const discordId = '1587215789457678478';
 const testProfile = process.argv.find(a => a.startsWith('--test-profile='));
 const previewWindow = Boolean(testProfile) && process.argv.includes('--preview-window');
 // The public name changed. Keep the existing profile and Chromium sessions in place.
@@ -183,13 +185,14 @@ async function searchCatalog(query, page = 1, requestId) {
   const text = query.trim();
   const external = externalTitle(text);
   if (external) return externalTitleSearch(external);
+  const singleCharacter = /^[\p{L}-]{4,40}$/u.test(text);
   const words = plotWords(text);
-  if (page !== 1 || words.length < 2 || /^https?:\/\//i.test(text)) return sourceSearch(text, page);
+  if (page !== 1 || (words.length < 2 && !singleCharacter) || /^https?:\/\//i.test(text)) return sourceSearch(text, page);
   const titleResult = text.length <= 250 ? await sourceSearch(text).catch(error => ({ error })) : { movies: [], nextPage: null };
   const exactTitle = titleResult.movies?.some(movie => [movie.title, movie.original].some(title => titleKey(title) === titleKey(text)));
   const description = (text.match(/\p{L}+/gu)?.length ?? 0) >= 5;
   if (exactTitle || (titleResult.movies?.length && !description && words.length < 4)) return titleResult;
-  const movies = await findPlotMovies(text, async url => {
+  const movies = await findPlotMovies(singleCharacter ? text+' персонаж' : text, async url => {
     const response = await chromiumFetch(url, {
       headers: { 'User-Agent': 'NOVA (https://github.com/DeLorean-bot/NOVA)', Accept: 'application/json' },
       signal: AbortSignal.timeout(6500),
@@ -208,8 +211,9 @@ async function searchCatalog(query, page = 1, requestId) {
   });
   if (!movies.length && titleResult.error) throw titleResult.error;
   const titles = titleResult.movies ?? [];
+  const episodes = movies.filter(movie=>movie.episodeMatch);
   return {
-    movies: [...new Map((description ? [...movies, ...titles] : [...titles, ...movies]).map(movie => [movie.id, movie])).values()],
+    movies: [...episodes,...(description ? [...movies,...titles] : [...titles,...movies])].filter((m,i,list)=>list.findIndex(n=>n.id===m.id)===i),
     nextPage: titleResult.nextPage ?? null,
   };
 }
@@ -309,6 +313,7 @@ async function activateLibrary(id, consent) {
     state.profile = readProfile(saved.profile, nativeImage.createFromDataURL);
     state.theme = saved.theme === 'dark' ? 'dark' : 'light';
     state.motion = saved.motion !== false;
+    state.discordEnabled = saved.discordEnabled === true;
     state.glassBackground = saved.glassBackground !== false;
     state.taste = cleanTaste(saved.taste,cleanMovie);
     state.scores = Object.fromEntries(Object.values(saved.scores || {}).flatMap(score => {
@@ -324,11 +329,16 @@ async function activateLibrary(id, consent) {
     for (const item of state.history) {
       const savedItem = saved.history.find(movie => Number(movie.id) === item.id);
       const position = savedItem?.resumePosition;
+      if (typeof savedItem?.resumeSource === 'string') item.resumeSource = savedItem.resumeSource.slice(0,60);
       if (typeof savedItem?.resumeVoice === 'string') item.resumeVoice = savedItem.resumeVoice.trim().slice(0, 100);
       if (typeof savedItem?.resumeQuality === 'string') item.resumeQuality = savedItem.resumeQuality.trim().slice(0, 100);
       if (item.type === 'series') item.resumeEpisode = librarySync.episodeCoordinates(savedItem?.resumeEpisode);
       if ((item.type === 'film' || item.resumeEpisode) && Number.isFinite(position) && position >= 0 && position <= 200000) item.resumePosition = position;
     }
+    state.lastPlayer = Number.isSafeInteger(saved.lastPlayer) ? saved.lastPlayer : null;
+    state.activity = Array.isArray(saved.activity) ? saved.activity.slice(0,50) : [];
+    state.following = saved.following || {};
+    state.lists = Array.isArray(saved.lists) ? saved.lists : [];
     state.releases = (saved.releases || []).flatMap(m => { try { return [{ ...cleanMovie(m), addedAt: String(m.addedAt || ''), available: typeof m.available === 'boolean' ? m.available : null, checkedAt: String(m.checkedAt || ''), availableAt: String(m.availableAt || ''), unread: m.unread === true, noticeDismissed: m.noticeDismissed === true }]; } catch { return []; } }).slice(0, 50);
     state.sites = (saved.sites || []).flatMap(s => { try { return [{ id: String(s.id), name: String(s.name).slice(0, 50), url: webUrl(s.url) }]; } catch { return []; } }).slice(0, 20);
   } catch (error) { if (error.code !== 'ENOENT') throw error; }
@@ -565,7 +575,7 @@ async function pollPlayback() {
     const facts = await videoFacts(view.webContents);
     if (tabs.get(tab.id) !== tab || tab.view !== view || active !== tab.id || tab.targetUrl !== targetUrl) return;
     if (tab.resume && (now > tab.resume.expires || facts?.played || facts?.time > 2)) tab.resume = undefined;
-    if (tab.resume && facts?.duration > 600 && facts.ready >= 2 && facts.width) {
+    if (tab.resume && (!tab.resume.episode || facts?.episode) && facts?.duration > 600 && facts.ready >= 2 && facts.width) {
       const resume = tab.resume;
       tab.resume = undefined;
       if (await restorePosition(facts, resume)) return;
@@ -581,7 +591,9 @@ async function pollPlayback() {
     if (inside && segment.auto && !facts.paused && !tab.skippedIntro) tab.skippedIntro = await seekIntro(facts,segment.end);
     const elapsed = Math.min(10, (now - (tab.probedAt || now)) / 1000);
     const delta = playedDelta(previous, facts, elapsed);
+    if (tabs.get(active) !== tab || tab.view !== view || tab.targetUrl !== targetUrl) return;
     tab.probedAt = now; tab.playback = facts;
+    if (!testProfile && state.discordEnabled) discord.sample({id: discordId, enabled:true},tab,facts,delta);
     const item = state.history.find(m => m.id === tab.movie?.id);
     if (delta > 0 && tab.movie) {
       if (item) {
@@ -602,8 +614,59 @@ async function pollPlayback() {
   } catch {} finally { pollingPlayback = false; }
 }
 
+const following = require('./following.cjs');
+const checkingLibrary=new WeakSet();
+async function checkLibrary(account) {
+  const profile = state;
+  const current = () => profile === state && account === currentAccount;
+  const json = async url => {
+    const response = await chromiumFetch(url,{signal:AbortSignal.timeout(7500)});
+    if (!response.ok) throw new Error('Episode lookup failed');
+    return response.json();
+  };
+  for (const movie of following.candidates(profile, Date.now()).slice(0,24)) {
+    if (!current()) return;
+    try {
+      let next;
+      if (movie.type === 'series') {
+        const imdb = movie.imdbId || (await sourceSearch(String(movie.id))).movies.find(m => m.id === movie.id)?.imdbId;
+        if (current() && imdb) next = await following.latestEpisode(imdb, json);
+      } else next = {available:Boolean(movie.vibixId || knownMovies.get(movie.id)?.vibixId) ||
+        (movie.id < VIBIX_ID_BASE && (await playersFor(movie.id,true)).length > 0)};
+      if (!current()) return;
+      if (!following.candidates(state,Date.now()).some(m => m.id === movie.id)) continue;
+      if (next) {
+        const notice = following.update(state,movie,next,Date.now());
+        if (notice) {
+          emit();
+          if (!testProfile && Notification.isSupported()) {
+            const alert = new Notification({title:movie.title,body:notice.noticeText,icon:iconFile()});
+            alert.on('click',()=>{ if(current() && win && !win.isDestroyed()){win.show();win.focus();win.webContents.send('kadr:show-notice',movie);} });
+            alert.show();
+          }
+        }
+      } else {
+        state.following ??= {};
+        state.following[movie.id] = {...state.following[movie.id],at:Date.now()};
+      }
+    } catch {
+      if (!current()) return;
+      state.following ??= {};
+      state.following[movie.id] = {...state.following[movie.id],at:Date.now()};
+    }
+    await new Promise(resolve=>setTimeout(resolve,1300));
+  }
+  if (current() && state.following) await save();
+}
+
 async function checkReleases(force = false) {
-  if (checkingReleases || !currentAccount) return;
+  if (!currentAccount) return;
+  if (!force && !checkingLibrary.has(state)) {
+    const profile=state;
+    checkingLibrary.add(profile);
+    checkLibrary(currentAccount).catch(()=>{}).finally(()=>checkingLibrary.delete(profile));
+  }
+  if (checkingReleases) return;
   const account = currentAccount;
   checkingReleases = true;
   try {
@@ -625,6 +688,7 @@ async function checkReleases(force = false) {
       await save(); emit();
       await new Promise(resolve => setTimeout(resolve, 1200));
     }
+
   } finally { checkingReleases = false; }
 }
 
@@ -703,8 +767,16 @@ function layout() {
 }
 
 function activate(id) {
+  if (active !== id) discord.clear();
   if (immersive() && tabs.get(id)?.kind !== 'player') exitFullscreen();
   if (active !== id) closeTrailerPreview();
+  if (active !== id && tabs.get(active)?.kind === 'player') {
+    const wc = tabs.get(active).view.webContents;
+    if (!wc.isDestroyed()) for (const frame of wc.mainFrame.framesInSubtree) {
+      frame.executeJavaScript("document.querySelectorAll('video').forEach(video=>video.pause())").catch(()=>{});
+    }
+    void save().catch(()=>{});
+  }
   clearWarningProbe(tabs.get(active));
   active = id; layout(); emit();
   syncPlayerFullscreenControl();
@@ -728,16 +800,18 @@ function remoteTab({ title, url, kind = 'site', movie = null, providers = [], tr
 }
 
 function switchPlayback(t, provider, translation, manual) {
+  if (active === t.id) discord.clear();
   const p = t.providers[provider];
   clearWarningProbe(t);
   clearTimeout(t.recoveryTimer); t.recoveryAttempts = 0;
   const old = state.history.find(item => item.id === t.movie?.id);
   const episode = t.playback?.episode || old?.resumeEpisode;
   const time = t.playback?.time ?? old?.resumePosition;
+  if (old) old.resumeSource = p.name;
   t.provider = provider; t.translation = translation; t.error = ''; t.playback = null; t.probedAt = 0; t.resume = undefined;
   const url = translation === -1 ? p.url : p.translations[translation].url;
   t.targetUrl = t.movie?.type === 'series' && episode ? librarySync.collapsEpisodeUrl(url, episode, time) || url : url;
-  if (t.movie?.type === 'film' && time > 5 && !old?.completed) t.resume = { time, expires: Date.now() + 12000 };
+  if ((t.movie?.type === 'film' || episode) && time > 5 && !old?.completed) t.resume = { episode, time, expires: Date.now() + 45000 };
   t.hostUrl = providerHost(p);
   if (manual) {
     t.failedProviders = new Set();
@@ -835,7 +909,17 @@ function attachRemoteView(t) {
   // Embedded CDN requests failed with the original app UA and succeeded
   // with a browser-compatible UA in the playback integration check.
   wc.setUserAgent(session.fromPartition('persist:kadr-sites').getUserAgent());
-  const notify = () => { if (tabs.has(id)) emit(); };
+  // Navigation bursts affect one tab. Avoid cloning the whole library on each event.
+  let pendingNotice = false;
+  const notify = () => {
+    if (pendingNotice || t.preview) return;
+    pendingNotice = true;
+    setImmediate(() => {
+      pendingNotice = false;
+      if (tabs.get(id) !== t || t.view !== view || wc.isDestroyed() || !win || win.isDestroyed()) return;
+      win.webContents.send('kadr:tab', tabState(t));
+    });
+  };
   wc.on('did-start-loading', () => { t.error = ''; notify(); });
   wc.on('did-stop-loading', notify);
   wc.on('did-navigate', notify);
@@ -950,8 +1034,10 @@ function attachRemoteView(t) {
 }
 
 function closeTab(id) {
+  if (active === id) discord.clear();
   const t = tabs.get(id);
   if (!t) return;
+  if (t.kind === 'player') void save().catch(()=>{});
   clearWarningProbe(t);
   clearTimeout(t.warningTimer);
   if (active === id) closeTrailerPreview();
@@ -995,6 +1081,14 @@ function confirmationCode(args) {
 let pendingConfirmation = confirmationCode(process.argv);
 
 function registerHandlers() {
+  handle('discord-status', () => ({enabled: !!state.discordEnabled, status: discord.status()}));
+  handle('discord-config', async enabled => {
+    if (!currentAccount || typeof enabled !== 'boolean') throw new Error('Account required');
+    state.discordEnabled = enabled;
+    if (!enabled) discord.clear();
+    await save();
+    return {enabled, status: discord.status()};
+  });
   handle('take-confirmation', () => {
     const code = pendingConfirmation;
     pendingConfirmation = null;
@@ -1258,7 +1352,16 @@ function registerHandlers() {
   });
   handle('home', () => { activate(null); });
   handle('tab', id => { if (!tabs.has(id)) throw new Error('Вкладка закрыта'); activate(id); });
-  handle('close-tab', closeTab);
+  handle('close-tab', id => {
+    const tab=tabs.get(id);
+    if (tab?.kind==='player' && tab.movie?.id===state.lastPlayer) state.lastPlayer=null;
+    closeTab(id);
+  });
+  handle('dismiss-preview',async id=>{
+    if (id!==state.lastPlayer) return;
+    state.lastPlayer=null;
+    await save();emit();
+  });
   handle('bounds', rect => {
     if (!rect || !['x', 'y', 'width', 'height'].every(k => Number.isFinite(rect[k]) && rect[k] >= 0 && rect[k] < 20000)) return;
     if (immersive()) { layout(); return; }
@@ -1325,6 +1428,8 @@ function registerHandlers() {
     const episode = !old?.completed && movie.type === 'series' && old?.resumeEpisode;
     const ordered = playbackChoice.orderSources(providers, choice, state.preferredProvider || 'Collaps',
       p => episode && librarySync.collapsEpisodeUrl(p.url, episode));
+    const remembered = ordered.find(p => p.name === old?.resumeSource);
+    if (remembered && !old.completed) ordered.unshift(...ordered.splice(ordered.indexOf(remembered),1));
     const first = ordered[0];
     let track = playbackChoice.preferredTrack(first, choice);
     let url = first.translations[track]?.url || first.url;
@@ -1335,12 +1440,14 @@ function registerHandlers() {
       url = resumed || base || url;
     }
     const id = remoteTab({ title: movie.title, url, kind: 'player', movie, providers: ordered, translation: track });
-    if (movie.type === 'film' && !old?.completed && old?.resumePosition > 5) {
-      tabs.get(id).resume = { time: old.resumePosition, expires: Date.now() + 12000 };
+    if ((movie.type === 'film' || episode) && !old?.completed && old?.resumePosition > 5) {
+      tabs.get(id).resume = { episode:episode || undefined, time: old.resumePosition, expires: Date.now() + 45000 };
     }
-    state.history = [{ ...old, ...movie, watchedSeconds: old?.watchedSeconds || 0, openedAt: new Date().toISOString() }, ...state.history.filter(m => m.id !== movie.id)].slice(0, 80);
+    state.lastPlayer = movie.id;
+    state.history = [{ ...old, ...movie, resumeSource:first.name, watchedSeconds: old?.watchedSeconds || 0, openedAt: new Date().toISOString() }, ...state.history.filter(m => m.id !== movie.id)].slice(0, 80);
     emit();
     void save().catch(error => console.error('Could not save viewing history:', error.message));
+    if (!testProfile && movie.type === 'series') checkReleases().catch(()=>{});
     return id;
   });
   handle('intro',async (id,action) => {
@@ -1378,11 +1485,23 @@ function registerHandlers() {
     }
     switchPlayback(t, provider, translation, true);
   });
+  handle('lists', async lists => {
+    if (!Array.isArray(lists) || lists.length > 30) throw new Error('Можно создать до 30 списков');
+    const favorites = new Set(state.favorites.map(m=>m.id));
+    const names = new Set();
+    state.lists = lists.map(({name,ids})=>{
+      if (typeof name !== 'string' || !name.trim() || name.length > 40 || names.has(name.trim().toLowerCase()) || !Array.isArray(ids) || ids.length > 500) throw new Error('Укажите уникальное название списка');
+      names.add(name.trim().toLowerCase());
+      return {name:name.trim(),ids:[...new Set(ids.filter(id=>favorites.has(id)))]};
+    });
+    await save(); emit();
+  });
   handle('favorite', async input => {
     const movie = cleanMovie(input);
     if (state.favorites.some(m => m.id === movie.id)) state.favorites = state.favorites.filter(m => m.id !== movie.id);
     else { if (state.favorites.length >= 500) throw new Error('В коллекции уже 500 фильмов'); state.favorites.unshift(movie); }
-    await save(); emit();feedback(movie,state.favorites.some(m=>m.id===movie.id)?'Добавлено в коллекцию':'Убрано из коллекции');
+    if (!state.favorites.some(m=>m.id===movie.id)) for (const list of state.lists || []) list.ids = list.ids.filter(id=>id!==movie.id);
+    await save(); emit(); if (!testProfile) checkReleases().catch(()=>{}); feedback(movie,state.favorites.some(m=>m.id===movie.id)?'Добавлено в коллекцию':'Убрано из коллекции');
   });
   handle('add-site', async (name, value) => {
     const url = webUrl(value);
@@ -1403,11 +1522,11 @@ function registerHandlers() {
   });
   handle('unfollow-release', async id => { const key=movieId(id),movie=state.releases.find(m=>m.id===key);state.releases = state.releases.filter(m => m.id !== key); await save(); emit();if(movie)feedback(movie,'Больше не отслеживаем'); });
   handle('check-releases', async () => { await checkReleases(true); return snapshot(); });
-  handle('dismiss-release-notices', async ids => { state.releases = dismissReleaseNotices(state.releases, ids); await save(); emit(); });
+  handle('dismiss-release-notices', async ids => { state.activity = dismissReleaseNotices(state.activity || [], ids); state.releases = dismissReleaseNotices(state.releases, ids); await save(); emit(); });
   handle('read-releases', async id => {
     const key = id === undefined ? undefined : movieId(id);
     let changed = false;
-    for (const item of state.releases) {
+    for (const item of [...state.releases,...(state.activity || [])]) {
       if (item.unread && (key === undefined || key === item.id)) {
         item.unread = false;
         changed = true;
@@ -1639,5 +1758,5 @@ else {
     await createWindow();
   });
   app.on('window-all-closed', () => app.quit());
-  app.on('before-quit', event => { clearInterval(playbackTimer); clearInterval(releasesTimer); clearInterval(communityTimer); appUpdates?.dispose(); lanSync?.stop(); community?.close(); gistCommunity?.cancel(); if (writeQueue) { event.preventDefault(); const pending = save(); writeQueue = null; Promise.allSettled([pending, languageWrite, appearanceStore?.flush()]).then(() => app.quit()); } });
+  app.on('before-quit', event => { discord.clear(); clearInterval(playbackTimer); clearInterval(releasesTimer); clearInterval(communityTimer); appUpdates?.dispose(); lanSync?.stop(); community?.close(); gistCommunity?.cancel(); if (writeQueue) { event.preventDefault(); const pending = save(); writeQueue = null; Promise.allSettled([pending, languageWrite, appearanceStore?.flush()]).then(() => app.quit()); } });
 }

@@ -205,13 +205,13 @@ export function HomeLibrary({ id, compact = false, expand, favorites, details, h
     <LibraryGroup hasItems={watching.length > 0 || !expand} label={resumeHeading} icon={Play} compact={compact} expand={expand}>
       {watching.length ? <LibraryList movies={watching} render={movie => {
         const { quality, progress, episodeLabel, episodeShort } = resumeInfo(movie, tracks.get(movie.id))
-        return <button className="home-library-item home-library-resume" key={movie.id}
+        return <button data-resume-id={movie.id} className="home-library-item home-library-resume" key={movie.id}
           type="button" disabled={busy != null} aria-busy={busy === movie.id} onClick={() => watch(movie)}>
           <span className="home-library-art"><MoviePoster movie={movie} decorative/></span>
           <span className="home-library-copy">
             <strong>{title(movie)}</strong>
             <small aria-label={[episodeLabel || t('Фильм'), progress].filter(Boolean).join(' · ')}>
-              {[episodeShort || t('Фильм'), progress].filter(Boolean).join(' · ')}
+              {[episodeShort || t(movie.type === 'series' ? 'Сериал' : 'Фильм'), progress].filter(Boolean).join(' · ')}
             </small>
             {quality && <small>{quality}</small>}
             <ResumeLine movie={movie}/>

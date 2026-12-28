@@ -2,11 +2,24 @@
 // Read only time and structured media cues, without fetching the stream.
 const { episodeCoordinates } = require('./library-sync.cjs');
 
+function episodeLabel(value) {
+  if (typeof value !== 'string' || value.length > 180) return;
+  const patterns = [
+    /(?:^|[^a-z0-9])s(\d{1,3})\s*e(\d{1,4})(?!\d)/i,
+    /(?:сезон|season)\s*(\d{1,3})[\s.,:·—-]+(?:серия|episode)\s*(\d{1,4})(?!\d)/i,
+    /(\d{1,3})\s*сезон[\s.,:·—-]+(\d{1,4})\s*серия/i
+  ];
+  for (const pattern of patterns) {
+    const match = value.match(pattern);
+    if (match) return episodeCoordinates({season:Number(match[1]),episode:Number(match[2])});
+  }
+}
 const targets = new WeakMap();
 const VIDEO_PROBE = `(() => {
 const probe = window.__novaVideoProbe ??= { ids: new WeakMap(), next: 0, document: performance.timeOrigin };
 return [...document.querySelectorAll('video')].map(v => ({
   id: probe.ids.get(v) ?? (probe.ids.set(v, ++probe.next), probe.next), document: probe.document, source: v.currentSrc,
+  label: (v.getAttribute('aria-label') || v.title || navigator.mediaSession?.metadata?.title || '').slice(0,181),
   episode: window.__novaPlaylistEpisode, vibix: window.__novaVibixPlayback,
   width: v.videoWidth, height: v.videoHeight, time: v.currentTime,
   duration: Number.isFinite(v.duration) ? v.duration : null,
@@ -33,11 +46,11 @@ async function videoFacts(wc) {
   // observable, but must not count as a watched film for recommendations.
   const video = videos.sort((a, b) => Number(b.duration > 600) - Number(a.duration > 600) || b.width * b.height - a.width * a.height)[0];
   if (!video) return null;
-  const { cues, frame, id, document, episode, source, vibix, ...data } = video;
+  const { cues, frame, id, document, episode, source, vibix, label, ...data } = video;
   const fromVibix = wc.mainFrame.url?.startsWith('https://delorean-bot.github.io/NOVA/vibix.html?') &&
     /^https:\/\/[a-z0-9-]+\.kinescopecdn\.net\/680661398\//.test(frame.url || '');
   const displayLabel = value => typeof value === 'string' ? value.trim().slice(0, 100) : '';
-  const facts = { ...data, episode: episodeCoordinates(episode) || (fromVibix && episodeCoordinates(vibix?.episode)) || episodeCue(cues),
+  const facts = { ...data, episode: episodeCoordinates(episode) || (fromVibix && episodeCoordinates(vibix?.episode)) || episodeCue(cues) || episodeLabel(label),
     finalEpisode: finalEpisodeCue(cues) || (fromVibix && vibix?.finalEpisode === true) };
   if (fromVibix) {
     facts.voice = displayLabel(vibix?.voice);
@@ -136,4 +149,4 @@ function seriesEpisodeEnded(item, facts) {
   return item?.type === 'series' && facts?.ended === true && facts.duration > 600 && item.watchedSeconds >= 120;
 }
 
-module.exports = { reachedFinale, seekIntro, VIDEO_PROBE, videoFacts, restorePosition, playedDelta, watchProgress, finalEpisodeCue, seriesEpisodeEnded };
+module.exports = { episodeLabel, reachedFinale, seekIntro, VIDEO_PROBE, videoFacts, restorePosition, playedDelta, watchProgress, finalEpisodeCue, seriesEpisodeEnded };

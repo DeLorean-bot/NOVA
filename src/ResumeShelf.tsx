@@ -7,13 +7,14 @@ import './resume-shelf.css'
 export function resumeCaption(movie?: Movie) {
   if (!movie || movie.completed) return ''
   const episode = movie.type === 'series' ? movie.resumeEpisode : undefined
-  if (movie.type === 'series' && !episode) return ''
+  const fallback = movie.openedAt ? movie.resumeSource || t('Открыть плеер') : ''
+  if (movie.type === 'series' && !episode) return fallback
   const seconds = Math.floor(movie.resumePosition || 0)
   const time = seconds > 5 && seconds <= 200000
     ? [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
         .slice(seconds >= 3600 ? 0 : 1).map(n => String(n).padStart(2, '0')).join(':')
     : ''
-  return [episode && t('Сезон {0} · Серия {1}', episode.season, episode.episode), time].filter(Boolean).join(' · ')
+  return [episode && t('Сезон {0} · Серия {1}', episode.season, episode.episode), time].filter(Boolean).join(' · ') || fallback
 }
 
 function timeline(movie: Movie) {
@@ -51,7 +52,7 @@ export function DetailProgress({ movie }: { movie?: Movie }) {
 }
 
 const hiddenKey = 'nova.hiddenResume'
-const stamp = (movie: Movie) => [movie.id, movie.lastWatchedAt, movie.resumeEpisode?.season, movie.resumeEpisode?.episode, movie.resumePosition].join('/')
+const stamp = (movie: Movie) => [movie.id, movie.lastWatchedAt || movie.openedAt, movie.resumeEpisode?.season, movie.resumeEpisode?.episode, movie.resumePosition].join('/')
 function readHidden(): string[] {
   try {
     const ids = JSON.parse(localStorage.getItem(hiddenKey) || '[]')

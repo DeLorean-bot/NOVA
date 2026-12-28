@@ -1,4 +1,4 @@
-import { Glass, Button as GlassButton } from 'glisse'
+import { Button as GlassButton } from 'glisse'
 import { GenreSetting } from './GenreDisplay'
 import { AudiencePanel } from './AudiencePanel'
 import { NovaAccount, useAccount } from './LiveCommunity'
@@ -60,9 +60,9 @@ export default function SettingsDialog({ navStyle, changeNavStyle, state, change
   return <section className="settings-page" aria-labelledby="settings-title">
     <header className="settings-heading"><h1 ref={heading} id="settings-title" tabIndex={-1}>{t('Настройки')}</h1></header>
     <div className="settings-grid">
-      <Glass role="navigation" className="settings-sections" aria-label={t('Разделы настроек')}>
+      <nav className="settings-sections" aria-label={t('Разделы настроек')}>
         {sections.map(({ id, label, icon: Icon }) => <button key={id} type="button" data-section={id} aria-pressed={section === id} onClick={() => selectSection(id)}><Icon size={18}/><span>{label}</span></button>)}
-      </Glass>
+      </nav>
       <div className="settings-panels">
         {section === 'account' && <section className="settings-panel">
           <h2>{t('Аккаунт')}</h2>
@@ -91,6 +91,7 @@ export default function SettingsDialog({ navStyle, changeNavStyle, state, change
           </div>
           <div className="setting-row"><div className="setting-copy"><h3>{t('Анимации интерфейса')}</h3></div><GlassToggle label={t('Анимации интерфейса')} checked={state.motion} change={changeMotion}/></div>
           <div className="setting-row"><div className="setting-copy"><h3>{t('Фон профиля')}</h3><p>{t('Размытая аватарка в баннере')}</p></div><GlassToggle label={t('Фон профиля')} checked={state.glassBackground} change={changeBackground}/></div>
+          {window.kadr?.discordStatus && <DiscordSetting/>}
         </section>}
         {section === 'community' && state.community?.configured && <CommunitySettings preferences={state.community} focus={communityFocus} onChange={changeCommunity}/>}
         {section === 'sync' && window.kadr && <LanSyncSettings/>}
@@ -171,5 +172,34 @@ function ReleaseNotes({ text }: { text: string }) {
     {blocks.map((block, i) => block.list
       ? <ul key={i}>{block.lines.map((line, j) => <li key={j}>{format(line)}</li>)}</ul>
       : <p key={i}>{format(block.lines[0])}</p>)}
+  </div>
+}
+
+function DiscordSetting() {
+  const [prefs,setPrefs] = useState<{enabled:boolean;status:string}>()
+  const [error,setError] = useState(false)
+  const pending = useRef(false)
+  const en = getLanguage() === 'en'
+  useEffect(()=>{
+    window.kadr!.discordStatus().then(setPrefs).catch(()=>setError(true))
+  },[])
+  async function change(enabled:boolean) {
+    if (pending.current || !prefs) return
+    pending.current=true
+    try {
+      setPrefs(await window.kadr!.discordConfig(enabled))
+      setError(false)
+    } catch { setError(true) }
+    finally { pending.current=false }
+  }
+  const label = en ? 'Share viewing activity on Discord' : 'Показывать просмотр в Discord'
+  return <div className="setting-row">
+    <div className="setting-copy"><h3>{label}</h3>
+      <p>{en ? 'Shares the title, poster, episode and elapsed time with your Discord audience during playback.' : 'Во время просмотра в профиле Discord будут видны название, постер, серия и время просмотра.'}</p>
+      {error && <p role="alert">{en ? 'Check your account settings.' : 'Не удалось обновить настройку Discord.'}</p>}
+      {prefs?.enabled && prefs.status === 'error' && <p role="alert">{en ? 'Discord rejected the activity.' : 'Discord отклонил статус просмотра.'}</p>}
+      {prefs?.enabled && <p>{en ? 'Open the desktop Discord app and allow activity sharing.' : 'Откройте Discord на ПК и разрешите показ активности.'}</p>}
+    </div>
+    {prefs && <GlassToggle label={label} checked={prefs.enabled} change={change}/>}
   </div>
 }

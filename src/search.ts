@@ -21,7 +21,7 @@ function plotTerms(text: string) {
 
 type SearchMovie = {
   title: string; original?: string; year?: number | null; description?: string
-  actors?: string; directors?: string; country?: string; genres?: string[]
+  episodeMatch?: string; actors?: string; directors?: string; country?: string; genres?: string[]
 }
 
 export function isExternalTitleQuery(query: string) {
@@ -48,6 +48,9 @@ export function searchMovies<T extends SearchMovie>(items: T[], query: string): 
   const story = plotTerms(text)
   return items.flatMap(movie => {
     if (normalize(movie.title) === text || normalize(movie.original || '') === text) return [{ movie, score: -2 }]
+    if (movie.episodeMatch) return [{movie,score:-1}]
+    const requestedYear=text.match(/\b(?:19|20)\d{2}\b/)?.[0]
+    if(requestedYear && movie.year && movie.year!==Number(requestedYear) && !normalize(movie.title).includes(requestedYear))return []
     const title = normalize(`${movie.title} ${movie.original || ''} ${movie.year || ''}`)
     if (title.includes(text)) return [{ movie, score: 0 }]
     const words = title.split(' ')
@@ -61,7 +64,7 @@ export function searchMovies<T extends SearchMovie>(items: T[], query: string): 
       score += closest + 1
     }
     if (titleMatches) return [{ movie, score }]
-    if (story.length < 2) return []
+    if (story.length < 2) return text.length>=4 && normalize(movie.description || '').split(' ').includes(text) ? [{movie,score:24}] : []
     const description = normalize(movie.description || '')
     if (description.includes(text)) return [{ movie, score: 18 }]
     const facts = normalize([title, description, movie.actors, movie.directors, movie.country, ...(movie.genres ?? [])].filter(Boolean).join(' '))

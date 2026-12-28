@@ -4,7 +4,7 @@ import { mergeMovieDetails, movieUnavailable } from './movie-availability'
 import { OpinionButtons } from './OpinionButtons'
 import { MoviePoster } from './MoviePoster'
 import { useEffect, useRef, useState } from 'react'
-import { Bell, Bookmark, Check, ExternalLink, Clapperboard, Info, RotateCw } from './icons'
+import { Bell, Bookmark, Check, ExternalLink, Clapperboard, Info } from './icons'
 import type { CommunityRating, Movie, TomatoRating } from './types'
 import './movie-details.css'
 import freshTomato from './assets/rotten-tomatoes.svg'
@@ -57,7 +57,7 @@ export default function MovieDetails({ initial, progress, saved, followed, busy,
   const upcoming=Boolean(movie.premiereDate&&movie.premiereDate>new Date().toISOString().slice(0,10))
   const unavailable=movieUnavailable(movie)
   const premiere=movie.premiereDate?new Date(`${movie.premiereDate}T12:00:00`).toLocaleDateString(getLanguage(),{day:'numeric',month:'long',year:'numeric'}):''
-  const actionLabel = busy ? t("Ищем доступные плееры") : unavailable ? followed ? t("Отслеживается") : upcoming ? t("Буду ждать") : t("Сообщить о появлении") : t(watchLabel)
+  const actionLabel = unavailable ? followed ? t("Отслеживается") : upcoming ? t("Буду ждать") : t("Сообщить о появлении") : t(watchLabel)
   return <section ref={dialog} className="movie-detail movie-detail-page" aria-labelledby="movie-detail-title">
     <div className="movie-detail-grid">
       <div className="detail-poster-column">
@@ -66,19 +66,20 @@ export default function MovieDetails({ initial, progress, saved, followed, busy,
       </div>
       <div className="detail-copy">
         <p className="detail-kicker">{[movie.type === 'series' ? t("Сериал") : t("Фильм"), upcoming?t("Премьера {0}", premiere):movie.year, movie.runtime && t("{0} мин", movie.runtime), movie.age && `${movie.age}+`].filter(Boolean).join(' · ')}</p>
+        {initial.episodeMatch && <p className="detail-kicker">{initial.episodeMatch}</p>}
         <h1 id="movie-detail-title" tabIndex={-1}>{movie.title}</h1>
         {movie.original && movie.original !== movie.title && <p className="detail-original">{movie.original}</p>}
         {movie.genres.length > 0 && <ul className="detail-genres">{movie.genres.map(genre => <li key={genre}>{genreLabel(genre)}</li>)}</ul>}
         <div className="detail-controls">
           {!unavailable && <DetailProgress movie={progress}/>}
           <div className="detail-main-actions">
-            <button type="button" className="detail-watch" onClick={() => unavailable ? follow(movie) : watch(movie)} disabled={busy || (unavailable && followed)} aria-busy={busy}>
-              {busy ? <RotateCw size={18} className="spin"/> : unavailable ? <Bell size={20}/> : <svg className="detail-play-icon" viewBox="0 0 15 16" aria-hidden="true"><path d="M1 2Q1 0 3 1L14 7Q15.5 8 14 9L3 15Q1 16 1 14Z"/></svg>}
-              <span className="detail-watch-copy" role={busy ? 'status' : undefined}>{actionLabel}</span>
+            <button type="button" className="detail-watch" onClick={() => unavailable ? follow(movie) : watch(movie)} disabled={busy || (unavailable && followed)} aria-busy={busy} aria-label={busy ? (getLanguage() === "en" ? "Finding a player" : "Ищем плеер") : actionLabel}>
+              {busy ? <i className="watch-spinner" aria-hidden="true"/> : unavailable ? <Bell size={20}/> : <svg className="detail-play-icon" viewBox="0 0 15 16" aria-hidden="true"><path d="M1 2Q1 0 3 1L14 7Q15.5 8 14 9L3 15Q1 16 1 14Z"/></svg>}
+              <span className="detail-watch-copy" data-label={actionLabel} role={busy ? 'status' : undefined}>{busy ? (getLanguage() === "en" ? "Loading…" : "Ищем…") : actionLabel}</span>
             </button>
             <button type="button" className="detail-trailer" onClick={trailer} disabled={trailerBusy} aria-busy={trailerBusy}
               title={movie.trailer ? undefined : t("Трейлеры на Кинопоиске")}>
-              {trailerBusy ? <RotateCw size={18} className="spin"/> : <Clapperboard size={18}/>}
+              {trailerBusy ? <i className="watch-spinner" aria-hidden="true"/> : <Clapperboard size={18}/>}
               {t("Трейлер")}{!movie.trailer && <ExternalLink size={14}/>}
             </button>
             <button title={saved ? t("Убрать из коллекции") : t("В коллекцию")} className={`detail-save ${saved ? 'saved' : ''}`} aria-label={saved ? t("Убрать из коллекции") : t("В коллекцию")} aria-pressed={saved} onClick={() => favorite(movie)}>{saved ? <Check size={21} /> : <Bookmark size={21} />}</button>

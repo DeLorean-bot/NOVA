@@ -1,0 +1,56 @@
+.nova-lists,.library-sheet header,.library-sheet footer,.nova-lists button,.library-sheet button,.list-picker label {
+  display:flex;align-items:center;gap:8px;
+}
+.nova-lists{flex-wrap:wrap;margin:12px 0;font-size:13px}
+.nova-lists :is(button,select),.library-sheet :is(button,input:not([type=checkbox]),textarea){
+  color:var(--fg);font:inherit;background:var(--hover);border:0;border-radius:12px;padding:10px 13px
+}
+.nova-lists select{max-width:48%;text-overflow:ellipsis}
+.nova-lists option{background:var(--menu-solid)}
+.library-sheet{width:min(430px,94vw);padding:0;border:0;border-radius:23px;color:var(--fg);background:var(--menu-solid);font:inherit;box-shadow:0 18px 62px #0004}
+.library-sheet>div{padding:22px}
+.library-sheet header{justify-content:space-between;margin-bottom:18px}
+.library-sheet h2{font-size:20px;margin:0}
+.library-sheet form{display:grid;gap:14px;font-size:14px}
+.library-sheet label{display:flex;flex-direction:column;gap:8px}
+.library-sheet textarea{resize:vertical}
+.library-sheet p{font-size:13px;line-height:1.5;color:var(--secondary);margin:0}
+.library-sheet button.confirm{justify-content:center;background:#365fd2;color:white;margin-left:auto}
+.library-sheet button:disabled{opacity:.55}
+.library-sheet button:enabled:hover,.nova-lists button:hover,.list-picker label:hover{background:var(--selection);color:var(--fg)}
+.list-picker{max-height:40vh;overflow:auto}
+.library-sheet .list-picker label{flex-direction:row;padding:10px 4px;border-radius:8px}
+.list-picker small{color:var(--secondary)}
+.list-picker input{accent-color:var(--accent)}
+.library-sheet::backdrop,dialog.docs-search::backdrop{background:#0b101c33;backdrop-filter:blur(19px) saturate(125%)}
+dialog.docs-search .docs-search-panel{background:transparent;box-shadow:none;border-radius:0;overflow:visible;gap:10px;align-items:center}
+dialog.docs-search .docs-search-field,dialog.docs-search .docs-search-body,.docs-search .docs-search-panel>.docs-search-message{
+  box-sizing:border-box;width:100%;background:color-mix(in srgb,var(--menu-solid) 48%,transparent);backdrop-filter:none;
+  box-shadow:0 12px 42px #0002;border-radius:20px;overflow:hidden
+}
+dialog.docs-search .docs-search-field{width:min(100%,var(--field-width,100%));height:44px;border-radius:24px;padding:0 8px;gap:2px;background:color-mix(in srgb,var(--fg) 10%,transparent);box-shadow:none}
+dialog.docs-search .docs-search-field input{font-size:13px;font-weight:520;padding:0;min-width:0}
+dialog.docs-search .docs-search-field button{height:32px;min-width:32px;width:32px;padding:0}
+dialog.docs-search .docs-search-field .docs-search-clear{width:auto;font-size:11px;padding:0 5px}
+dialog.docs-search .docs-search-body{padding:6px;box-shadow:0 8px 30px #0002}
+dialog.docs-search .docs-search-panel>.docs-search-message{margin:0;padding:16px}
+dialog.docs-search .docs-search-field button:not(:hover):not([aria-pressed=true]){background:none;box-shadow:none}
+dialog.docs-search .docs-search-result[aria-selected=true]{background:color-mix(in srgb,var(--fg) 10%,transparent)}
+@media(prefers-reduced-transparency:reduce),(forced-colors:active){
+  dialog.docs-search::backdrop{backdrop-filter:none}
+  dialog.docs-search :is(.docs-search-field,.docs-search-body,.docs-search-message){background:var(--menu-solid)}
+}
+@media(max-width:510px){dialog.docs-search .docs-search-field{width:100%}}
+@media(prefers-reduced-motion:no-preference){
+  :root:not([data-motion=off]) dialog.docs-search[open]{animation:none}
+  :root:not([data-motion=off]) .docs-search-body{animation:nova-results 160ms ease-out}
+}
+@keyframes nova-results{from{opacity:0;transform:translateY(-4px)}}
+.header-menu.header-notices button.notice-menu-item>span.notice-art{place-items:center}
+.header-menu.header-notices button.notice-menu-item>span.notice-art.notice-download{height:34px;place-items:center;background:color-mix(in srgb,var(--accent) 15%,transparent);color:var(--accent);border-radius:11px}
+.header-menu.header-notices .notice-menu-item{display:flex;gap:12px;align-items:center;width:100%;padding:8px 45px 8px 18px;text-align:left}
+.header-menu.header-notices .notice-menu-item>span:nth-child(2){min-width:0;flex:1}
+.header-menu.header-notices .notice-unread{left:4px;top:50%;translate:0 -50%;height:6px;width:6px;box-shadow:none}
+.header-menu.header-notices .notice-menu-item small{white-space:normal;line-height:1.35}
+.header-menu.header-notices .header-menu-title{padding-left:18px}
+.header-menu.header-notices .header-menu-surface{background:color-mix(in srgb,var(--menu-solid) 80%,transparent);backdrop-filter:blur(24px) saturate(120%);border:0;box-shadow:0 10px 34px #0003}

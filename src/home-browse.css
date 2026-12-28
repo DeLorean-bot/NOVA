@@ -7,18 +7,19 @@
   clip-path: inset(50%);
 }
 .catalog-scene[data-home=true] {
-  --home-top: 76px;
+  --home-top: var(--nav-height, 76px);
   --home-gutter: 24px;
   --rail-open: clamp(214px, 15vw, 224px);
   --home-rail-width: var(--rail-open);
   --home-toolbar-height: 44px;
   --home-content-top: calc(var(--home-top) + var(--home-toolbar-height));
 }
+.kadr-topnav .catalog-scene[data-home=true] { --home-toolbar-height: 40px; }
 .catalog-scene[data-sidebar-compact=true] { --home-rail-width: 52px; }
-.workspace:has(.tabbar) .catalog-scene[data-home=true] { --home-top: 132px; }
+.workspace:has(.tabbar) .catalog-scene[data-home=true] { --home-top: calc(var(--nav-height, 76px) + 56px); }
 .kadr-topnav .catalog-scene[data-home=true] > .catalog-content {
-  padding-top: calc(var(--home-content-top) + 14px);
-  scroll-padding-top: calc(var(--home-content-top) + 14px);
+  padding-top: calc(var(--home-content-top) + var(--nav-spacing, 14px));
+  scroll-padding-top: calc(var(--home-content-top) + var(--nav-spacing, 14px));
 }
 .kadr-topnav .catalog-scene[data-sidebar=true] > .catalog-content {
   width: auto;
@@ -63,9 +64,9 @@
 }
 .catalog-scene > .home-library {
   position: absolute;
-  inset: calc(var(--home-content-top) + 14px) auto auto var(--home-gutter);
+  inset: calc(var(--home-content-top) + var(--nav-spacing, 14px)) auto auto var(--home-gutter);
   width: var(--home-rail-width);
-  max-height: calc(100% - var(--home-content-top) - 28px);
+  max-height: calc(100% - var(--home-content-top) - var(--nav-spacing, 14px) - 14px);
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: none;

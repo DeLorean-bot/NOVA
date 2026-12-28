@@ -12,7 +12,14 @@
   --pill-press: color-mix(in srgb,var(--nav-glass) 64%,rgba(120,120,128,.34));
   --tab-selected: rgba(120,120,128,.18);
 }
-.app-header { position: absolute; inset: 32px 0 auto; z-index: 6; display: block; isolation: isolate; padding: 16px 20px; background: var(--canvas); border: 0; pointer-events: none; }
+.kadr-topnav {
+  --nav-height: 60px;
+  --nav-spacing: 8px;
+}
+@media (max-height: 800px) {
+  .kadr-topnav { --nav-height: 56px; --nav-spacing: 6px; }
+}
+.app-header { position: absolute; inset: 32px 0 auto; z-index: 6; display: block; isolation: isolate; height:var(--nav-height); min-height:var(--nav-height); padding: calc((var(--nav-height) - 44px) / 2) 20px; background: var(--canvas); border: 0; pointer-events: none; }
 /* Keep contrast over bright artwork without swapping materials on scroll. */
 .app-header-row {
   --nav-glass: rgba(18,19,23,.57);
@@ -86,15 +93,15 @@
   :root:not([data-motion='off']) .caption-actions button { transition: background-color 140ms ease-out, color 140ms ease-out; }
 }
 .kadr-topnav .workspace { position: relative; }
-.kadr-topnav .catalog-content { padding-top: 100px; scroll-padding-top: 100px; }
-.kadr-topnav .page-frame { padding-top: 84px; scroll-padding-top: 100px; }
-.kadr-topnav .tabbar { position: absolute; inset: 76px 20px auto; z-index: 5; height: 40px; margin: 0; background: none; pointer-events: none; }
+.kadr-topnav .catalog-content { padding-top: calc(var(--nav-height) + 16px); scroll-padding-top: calc(var(--nav-height) + 16px); }
+.kadr-topnav .page-frame { padding-top: calc(var(--nav-height) + var(--nav-spacing)); scroll-padding-top: calc(var(--nav-height) + 16px); }
+.kadr-topnav .tabbar { position: absolute; inset: var(--nav-height) 20px auto; z-index: 5; height: 40px; margin: 0; background: none; pointer-events: none; }
 .kadr-topnav .tabbar > :is(.app-tab,.remote-tab) { pointer-events: auto; }
-.kadr-topnav .workspace:has(.tabbar) .catalog-content { padding-top: 140px; scroll-padding-top: 140px; }
-.kadr-topnav .workspace:has(.tabbar) .page-frame { padding-top: 124px; scroll-padding-top: 140px; }
-.kadr-topnav .remote-container { padding-top: 116px; }
+.kadr-topnav .workspace:has(.tabbar) .catalog-content { padding-top: calc(var(--nav-height) + 56px); scroll-padding-top: calc(var(--nav-height) + 56px); }
+.kadr-topnav .workspace:has(.tabbar) .page-frame { padding-top: calc(var(--nav-height) + 48px); scroll-padding-top: calc(var(--nav-height) + 56px); }
+.kadr-topnav .remote-container { padding-top: calc(var(--nav-height) + 40px); }
 .kadr-topnav.player-immersive .remote-container { padding-top: 0; }
-.kadr-topnav .catalog-loading { padding-top: 100px; }
+.kadr-topnav .catalog-loading { padding-top: calc(var(--nav-height) + 16px); }
 .app .nav-pill { transition: background-color 150ms ease-out,box-shadow 150ms ease-out; }
 .app .nav-pill:hover,.app .nav-pill:has(:focus-visible),.app .header-actions .nav-round:hover { background-color: var(--pill-hover); }
 .app .nav-pill:active,.app .header-actions .nav-round:active { background-color: var(--pill-press); }

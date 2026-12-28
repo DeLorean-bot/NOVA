@@ -1,6 +1,6 @@
 import { accountKey } from '../../src/accountStorage'
 import { SegmentedControl, Glass, Button as GlassButton } from 'glisse'
-import { GenreRail, useGenreIcons } from '../../src/GenreDisplay'
+import { CardFacts, useGenreIcons } from '../../src/GenreDisplay'
 import { Welcome } from '../../src/Welcome'
 import { Presence, byTrend, communityPicks, useLive } from '../../src/LiveCommunity'
 import { recommendations } from '../../src/recommendations'
@@ -94,12 +94,13 @@ function Cards({ movies, open, scores }: { movies: Movie[]; open: (movie: Movie)
   const icons = useGenreIcons()
   return <div className="mobile-grid">{movies.map(movie => <div className="mobile-card" key={movie.id}>
     <button className="mobile-card-open" onClick={() => open(movie)}>
-    <span className="mobile-poster"><MoviePoster movie={movie} thumbnail decorative/>{movie.rating && <span className="mobile-rating">{movie.rating.toFixed(1)}</span>}</span>
-    <strong>{title(movie)}</strong><small>{scores?.[movie.id] ? label('Моя оценка', 'My rating') + ' · ' + scores[movie.id].value + '/10'
-      : movie.resumeEpisode && !movie.completed ? episodeLabel(movie.resumeEpisode) : movie.year || ''}</small>
+      <span className="mobile-poster"><MoviePoster movie={movie} thumbnail decorative/></span>
+      <strong>{title(movie)}</strong>
+      <small>{scores?.[movie.id] ? label('Моя оценка', 'My rating') + ' · ' + scores[movie.id].value + '/10'
+        : movie.resumeEpisode && !movie.completed ? episodeLabel(movie.resumeEpisode) : movie.year || ''}</small>
       {!icons && movie.genres.length > 0 && <small>{movie.genres.map(genreLabel).join(' · ')}</small>}
     </button>
-    {icons && <GenreRail genres={movie.genres} rated={!!movie.rating}/>}
+    <CardFacts rating={movie.rating} genres={movie.genres} icons={icons}/>
   </div>)}</div>
 }
 

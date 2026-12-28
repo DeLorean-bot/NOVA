@@ -9,7 +9,7 @@ export type Movie = {
   id: number; type: 'film' | 'series'; title: string; original: string; year: number | null;
   vibixId?: number;
   poster: string; posterAlternates?: string[]; cover: string; rating: number | null; age: string; genres: string[]; description: string;
-  openedAt?: string;
+  openedAt?: string; resumeSource?: string; episodeMatch?: string; noticeText?: string;
   premiereDate?: string; premiereSource?: string;
   available?: boolean | null;
   seasons?: number;
@@ -38,7 +38,9 @@ export type MenuIconName = 'Star'|'ThumbDown'|'EyeOff'|'ThumbUp'|'Play'|'Volume2
 export type NativeMenuItem = { value:string;label:string;provider?:boolean;icon?:MenuIconName;checked?:boolean;disabled?:boolean;secondary?:string;time?:string;unread?:boolean;auxiliary?:{value:string;label:string} }
 export type NativeMenuModel = { closeLabel?:string; id:string;label:string;role:'menu'|'listbox';rect:{x:number;y:number;width:number;height:number};items:NativeMenuItem[];focus:'first'|'last'|null;title?:string;empty?:string;variant?:'notices'|'playback';headerAction?:{value:string;label:string;disabled?:boolean} }
 export type SavedPlaybackChoice = { id: number; voice?: string; quality?: string; voiceLabel?: string; qualityLabel?: string }
+export type MovieList = {name:string; ids:number[]}
 export type AppState = {
+  lastPlayer?: number | null; lists?: MovieList[]; activity?: Release[];
   playbackChoices?: SavedPlaybackChoice[];
   profile: LocalProfile;
   favorites: Movie[]; history: Movie[]; releases: Release[]; sites: { id: string; name: string; url: string }[];
@@ -63,6 +65,7 @@ export type Catalog = { movies: Movie[]; total: number; hasMore: boolean }
 export type SearchPhase = 'catalog' | 'description' | 'reviews' | 'matching'
 export type CastCredit = { name: string; titles: { id: number; title: string }[] }
 export type API = {
+  onTab?(listener:(tab:RemoteTab)=>void):()=>void;
   onMenuAction?(listener:(id:string,value:string)=>void):()=>void;
   openMenu?(model:NativeMenuModel):Promise<{value?:string;keyboard:boolean}>;updateMenu?(model:NativeMenuModel):Promise<void>;closeMenu?(id:string):Promise<void>;focusMenu?(id:string,edge:'first'|'last'):Promise<void>;
   initialTheme: 'light' | 'dark';
@@ -135,6 +138,11 @@ export type API = {
   accountLibrary(id: string | null, consent?: boolean): Promise<boolean>;
   window(action: string): Promise<void>; onState(listener: (state: AppState) => void): () => void;
   onFocusSearch(listener: () => void): () => void;
+  dismissPreview(id:number):Promise<void>;
+  discordStatus():Promise<{enabled:boolean;status:string}>;
+  discordConfig(enabled:boolean):Promise<{enabled:boolean;status:string}>;
+  lists(lists:MovieList[]):Promise<void>;
+  onShowNotice(listener:(movie:Movie)=>void):()=>void;
   onShowReleases(listener: () => void): () => void;
 }
 declare global { interface Window { kadr?: API } }

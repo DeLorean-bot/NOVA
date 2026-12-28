@@ -1,10 +1,10 @@
 import { SegmentedControl } from 'glisse'
-import { whenNear } from './near-viewport'
+
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import {
   Baby, BookOpen, Camera, Castle, Cat, Clapperboard, Compass, Drama, Film,
   Ghost, Guitar, Heart, HeartPulse, Landmark, Laugh, Music, Orbit, Search,
-  Shield, Siren, Sparkles, Swords, Timer, Trophy, UsersRound, type LucideIcon
+  Star, Shield, Siren, Sparkles, Swords, Timer, Trophy, UsersRound, type LucideIcon
 } from 'lucide-react'
 import { genreKey } from './taste'
 import { genreLabel, getLanguage } from './i18n'
@@ -57,12 +57,13 @@ export function GenreSetting({mobile = false}) {
   </div>
 }
 
-export function GenreRail({genres,rated,inline = false,ready = false}: {genres:string[];rated:boolean;inline?:boolean;ready?:boolean}) {
-  const [near,setNear] = useState(inline || ready)
-  const marker = useRef<HTMLSpanElement>(null)
-  useEffect(() => {
-    if (!near && marker.current) return whenNear(marker.current, 500, () => setNear(true))
-  }, [near])
+export function CardFacts({rating,community,genres,icons,inline=false}: {
+  rating?:number|null; community?:{average:number;count:number}; genres:string[]; icons:boolean; inline?:boolean
+}) {
+  const score = community?.average ?? rating
+  const en = getLanguage() === 'en'
+  const origin = community ? 'NOVA · ' + community.count + (en ? ' ratings' : ' оценок') : (en ? 'Kinopoisk' : 'Кинопоиск')
+  const names = icons ? [...new Set(genres.filter(Boolean))] : []
   const [expanded,setExpanded] = useState(false)
   const button = useRef<HTMLButtonElement>(null)
   useEffect(() => {
@@ -73,19 +74,25 @@ export function GenreRail({genres,rated,inline = false,ready = false}: {genres:s
     document.addEventListener('pointerdown',dismiss)
     return () => document.removeEventListener('pointerdown',dismiss)
   },[expanded])
-  if (!near && !inline) return <span ref={marker} aria-hidden="true" className="genre-marker"/>
-  const names = [...new Set(genres.map(genreKey).filter(Boolean))]
-  if (!names.length) return null
-  return <button type="button" ref={button} className="genre-rail" data-rated={rated}
-    data-inline={inline} aria-expanded={expanded} aria-label={names.map(genreLabel).join(', ')}
-    onClick={event => {event.stopPropagation();setExpanded(!expanded)}}
-    onBlur={() => setExpanded(false)}
-    onKeyDown={event => {
-      if (event.key === 'Escape') {event.stopPropagation();setExpanded(false);button.current?.blur()}
-    }}>
-    {names.map(name => {
-      const Icon = symbols[name] ?? Film
-      return <span key={name}><Icon size={16} strokeWidth={2} aria-hidden/><span>{genreLabel(name)}</span></span>
-    })}
-  </button>
+  if (!score && !names.length) return null
+  const description = [score ? origin + ' · ' + score.toFixed(1) : '',names.map(genreLabel).join(', ')].filter(Boolean).join('. ')
+  const badge = <>
+    {!!score && <span className="card-score"><Star aria-hidden size={12} strokeWidth={1.6} fill="currentColor"/>{score.toFixed(1)}</span>}
+    {names.length > 0 && <span className="genre-symbols">{names.slice(0,2).map(name => {
+      const Icon = symbols[genreKey(name)] ?? Film
+      return <Icon key={name} size={14} strokeWidth={1.8} aria-hidden/>
+    })}</span>}
+  </>
+  return <div className="card-facts" data-inline={inline}>
+    {names.length ? <button type="button" ref={button} className="card-badge" aria-expanded={expanded}
+      aria-label={description} onClick={event => {event.stopPropagation();setExpanded(!expanded)}}
+      onBlur={() => setExpanded(false)}
+      onKeyDown={event => {
+        if (event.key === 'Escape') {event.stopPropagation();setExpanded(false);button.current?.blur()}
+      }}>{badge}</button> : <span className="card-badge" title={description}>{badge}</span>}
+    {names.length > 0 && <span className="genre-caption" aria-hidden>
+      {!!score && <span>{origin}</span>}
+      {names.map(genreLabel).join(' · ')}
+    </span>}
+  </div>
 }

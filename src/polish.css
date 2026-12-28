@@ -50,9 +50,7 @@
 .catalog-content.is-scrolling .movie-card .poster-wrap { transform: none; transition: none; }
 .catalog-content.is-scrolling .poster-wrap:hover .poster-hover { opacity: 0; transition: none; }
 .catalog-content.is-scrolling .poster-wrap:hover .poster-liquid-action { backdrop-filter: none; transition: none; }
-.catalog-content.is-scrolling .genre-rail:not([aria-expanded=true]):not(:focus-visible) > span > span {
-  max-width: 0; opacity: 0; padding-left: 0; transition: none;
-}
+
 .poster-liquid-action .material-symbol { --icon-weight: 400; }
 .kadr-topnav .movie-detail-page { background: transparent; border: 0; box-shadow: none; }
 .header-menu { width: 268px; border-radius:24px; }

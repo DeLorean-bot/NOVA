@@ -21,7 +21,9 @@ import { useNativeMenu } from './useNativeMenu'
 import type { NativeMenuItem } from './types'
 
 
-export function AppNavigation({ state, group, navigate, search, voiceSearch, searchAnchor, settings, support, updateTitle, updateVersion, openUpdates, taste, theme, details, readNotices, editProfile, history, dismissNotices, pageKey, activateTab }: {
+import { Lightbulb } from 'lucide-react'
+export function AppNavigation({ state, group, navigate, search, voiceSearch, searchAnchor, settings, suggest, support, updateTitle, updateVersion, openUpdates, taste, theme, details, readNotices, editProfile, history, dismissNotices, pageKey, activateTab }: {
+  suggest: () => void
   support: () => void
   activateTab: (id:string)=>void; pageKey: string; dismissNotices: (ids: number[]) => void; state: AppState; group: NavigationGroup | null; instant: boolean
   navigate: (group: NavigationGroup, instant: boolean) => void
@@ -40,10 +42,10 @@ export function AppNavigation({ state, group, navigate, search, voiceSearch, sea
   const focusMenu = useRef<'first'|'last'|null>(null)
   const toggle = (value: 'profile' | 'notices', keyboard = false) => { focusMenu.current = keyboard ? 'first' : null; setMenu(value); setOpen(open === value ? null : value) }
   const id = useId()
-  const notifications = useMemo(() => state.releases
+  const notifications = useMemo(() => [...(state.activity || []), ...state.releases.filter(m => !state.activity?.some(n=>n.id===m.id && !n.noticeDismissed))]
     .filter(item => (item.available === true || item.unread) && !item.noticeDismissed)
-    .sort((a, b) => noticeTimestamp(b) - noticeTimestamp(a)), [state.releases])
-  const [readUpdate, setReadUpdate] = useState<string>()
+    .sort((a, b) => noticeTimestamp(b) - noticeTimestamp(a)).slice(0,50), [state.releases,state.activity])
+  const [readUpdate, setReadUpdate] = useState<string>(()=>{try{return localStorage.getItem('nova.readUpdate')||''}catch{return ''}})
   const unreadUpdate = Boolean(updateVersion && updateVersion !== readUpdate)
   const hasUnread = unreadUpdate || notifications.some(item => item.unread)
   const finish = (restore = false) => {
@@ -52,8 +54,8 @@ export function AppNavigation({ state, group, navigate, search, voiceSearch, sea
     if (restore) button?.focus({preventScroll:true})
   }
   const action = (fn: () => void) => { setOpen(null); fn() }
-  const openUpdateNotice = () => action(() => { setReadUpdate(updateVersion); openUpdates() })
-  const clearLabel = updateTitle ? t("Очистить премьеры") : t("Очистить все")
+  const openUpdateNotice = () => action(() => { setReadUpdate(updateVersion || ''); try{if(updateVersion)localStorage.setItem('nova.readUpdate',updateVersion)}catch{} openUpdates() })
+  const clearLabel = updateTitle ? "Очистить события" : t("Очистить все")
   const openNotice = (movie: Movie) => action(() => { readNotices(movie.id); details(movie) })
   const ratingsCount = useMemo(() => new Set([
     ...Object.values(state.scores).map(score => score.movie.id),
@@ -66,11 +68,12 @@ export function AppNavigation({ state, group, navigate, search, voiceSearch, sea
       { value: 'history', label: t("История просмотров") + (historyCount ? ' · ' + historyCount : ''), icon: 'Clock3' },
       { value: 'taste', label: t("Мои оценки") + (ratingsCount ? ' · ' + ratingsCount : ''), icon: 'Star' },
       { value: 'settings', label: t("Настройки"), icon: 'Settings' },
+      { value:'suggest', label:'Предложить идею', icon:'Info' },
       { value: 'support', label: t("Поддержать автора"), icon: 'ThumbUp' },
     ]
     : [...(updateTitle ? [{ value: 'update', label: updateTitle, icon: 'RotateCw' as const,
       secondary: t('Что нового'), unread: unreadUpdate }] : []), ...notifications.map<NativeMenuItem>(movie => ({
-      value: `notice:${movie.id}`, label: movie.title, icon: movie.type === 'series' ? 'Tv' : 'Film', secondary: t("Можно смотреть"),
+      value: `notice:${movie.id}`, label: movie.title, icon: movie.type === 'series' ? 'Tv' : 'Film', secondary: movie.noticeText || t("Можно смотреть"),
       time: notificationTime(movie.availableAt || movie.addedAt), unread: movie.unread,
       auxiliary: { value: `remove:${movie.id}`, label: t("Убрать уведомление о «{0}»", movie.title) },
     }))]
@@ -79,6 +82,7 @@ export function AppNavigation({ state, group, navigate, search, voiceSearch, sea
     else if (value === 'history') action(history)
     else if (value === 'taste') action(taste)
     else if (value === 'settings') action(settings)
+    else if (value === 'suggest') action(suggest)
     else if (value === 'support') action(support)
     else if (value === 'update') openUpdateNotice()
     else if (value === 'clear') dismissNotices(notifications.map(movie => movie.id))
@@ -181,6 +185,7 @@ export function AppNavigation({ state, group, navigate, search, voiceSearch, sea
         <button role="menuitem" data-selection-key="Star" data-icon="Star" onClick={() => action(taste)}><Star size={18}/><span>{t("Мои оценки")}</span>{ratingsCount > 0 && <small>{ratingsCount}</small>}</button>
         <div className="header-menu-divider" role="separator"/>
         <button role="menuitem" data-selection-key="Settings" data-icon="Settings" onClick={() => action(settings)}><Settings size={18}/><span>{t("Настройки")}</span></button>
+        <button role="menuitem" data-selection-key="idea" onClick={() => action(suggest)}><Lightbulb size={18}/><span>Предложить идею</span></button>
         <button role="menuitem" data-selection-key="ThumbUp" data-icon="ThumbUp" onClick={() => action(support)}><ThumbUp size={18}/><span>{t("Поддержать автора")}</span></button>
       </> : <>
         <div className="header-menu-title">
@@ -190,17 +195,17 @@ export function AppNavigation({ state, group, navigate, search, voiceSearch, sea
         {updateTitle || notifications.length ? <div className="notice-list">
           {updateTitle && <div className="notice-menu-row">
             <button className="notice-menu-item" role="menuitem" onClick={openUpdateNotice}>
-              <span className="notice-art"><ArrowDown size={18} aria-hidden="true"/></span>
+              <span className="notice-art notice-download"><ArrowDown size={18} aria-hidden="true"/></span>
               <span><strong>{updateTitle}</strong><small>{t('Что нового')}</small></span>
               {unreadUpdate && <i className="notice-unread" aria-hidden="true"/>}
             </button>
           </div>}
           {notifications.map((movie, index) => <div className="notice-menu-row" key={movie.id}>
             <button className="notice-menu-item" role="menuitem" onClick={() => openNotice(movie)}>
-              <span className="notice-art"><MoviePoster movie={movie} decorative/></span>
+              <span className="notice-art">{movie.poster ? <MoviePoster movie={movie} decorative/> : <Bell size={16}/>}</span>
               <span>
                 <strong>{movie.title}</strong>
-                <small>{t("Можно смотреть")}{notificationTime(movie.availableAt || movie.addedAt) && <> · <time>{notificationTime(movie.availableAt || movie.addedAt)}</time></>}</small>
+                <small>{movie.noticeText || t("Можно смотреть")}{notificationTime(movie.availableAt || movie.addedAt) && <> · <time>{notificationTime(movie.availableAt || movie.addedAt)}</time></>}</small>
               </span>
               {movie.unread && <i className="notice-unread" aria-hidden="true"/>}
             </button>

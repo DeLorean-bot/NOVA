@@ -2,7 +2,7 @@
 .nova-ambient { overflow: hidden; }
 .mobile-shell { isolation: isolate; }
 .mobile-shell > .nova-ambient { position: fixed; inset: 0; z-index: -1; pointer-events: none; }
-.nova-ambient-art { display: none; }
+.nova-poster-light { display: none; }
 .player-immersive .nova-ambient { display: none; }
 
 @media (prefers-reduced-transparency: no-preference) and (forced-colors: none) {
@@ -38,46 +38,25 @@
         radial-gradient(ellipse 46% 200px at 79% 0,color-mix(in srgb,var(--nova-glass-ink) 9%,transparent),transparent),
         var(--canvas,var(--chrome));
     }
-    .nova-ambient-art {
-      display: block;
-      position: absolute;
-      inset: -9%;
-      opacity: .49;
-      filter: blur(76px) saturate(58%);
+    .nova-poster-light {
+      display:block;
+      position:absolute;
+      inset:0;
+      width:100%;
+      height:100%;
+      opacity:0;
+      pointer-events:none;
     }
-    .nova-ambient-art img {
-      position: absolute;
-      width: 91%;
-      height: 106%;
-      object-fit: cover;
-      object-position: center 40%;
-      mask-image: radial-gradient(ellipse at center, black 21%, transparent 74%);
+    .nova-poster-light[data-ready] { opacity:.42; }
+    :root:is([data-theme=light],[data-mobile-theme=light]) .nova-poster-light[data-ready] { opacity:.25; }
+    @media (prefers-reduced-motion:no-preference) {
+      :root:not([data-motion=off]) .nova-poster-light { transition:opacity 260ms ease-out; }
     }
-    .nova-ambient-art img:first-child { inset: -24% auto auto -23%; }
-    .nova-ambient-art img:nth-child(2) { inset: -7% -28% auto auto; }
-    .nova-ambient-art img:nth-child(3) { inset: auto auto -31% -10%; }
-    .nova-ambient-art img:only-child {
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      mask-image: linear-gradient(#000c,black 28%,#0007 92%);
-    }
-    .nova-ambient:has(.nova-ambient-art)::after {
-      content: '';
-      position: absolute;
-      inset: 0;
-      pointer-events: none;
-      background: linear-gradient(180deg,
-        color-mix(in srgb,var(--canvas,var(--chrome)) 25%,transparent),
-        color-mix(in srgb,var(--canvas,var(--chrome)) 51%,transparent));
-    }
-    :root:is([data-theme=light],[data-mobile-theme=light]) .nova-ambient-art { opacity: .43; }
 
     .app :is(.settings-update,.profile-banner,.profile-destinations,.resume-entry,.player-preview),
     .app .catalog-content .section-navigation,
     .app .catalog-content .filterbar :is(.format-tabs,.catalog-layout),
     .app .catalog-scene > .home-library,
-    .docs-search .docs-search-panel,
     .header-menu .header-menu-surface,
     .select-menu,
     .control-menu,
@@ -99,7 +78,7 @@
       padding-top: 0;
     }
     .workspace:not(:has(.tabbar)) .catalog-scene[data-home=true] {
-      --home-top: 108px;
+      --home-top: calc(32px + var(--nav-height, 76px));
     }
     .app-header::before,
     .app .catalog-scene[data-home=true]::before,
@@ -136,7 +115,7 @@
       opacity: 1;
     }
     .app.kadr-topnav .catalog-scene[data-home=true]::before {
-      mask-image: none;
+      mask-image: linear-gradient(black calc(100% - 8px), transparent);
       box-shadow: none;
     }
     .app-header:has(~ .workspace .catalog-scene[data-home=true])::before { content: none; }
@@ -144,7 +123,7 @@
       content: '';
       position: absolute;
       inset: 0 0 auto;
-      height: var(--home-content-top);
+      height: calc(var(--home-content-top) + var(--nav-spacing, 8px));
       z-index: 3;
       pointer-events: none;
     }
@@ -176,12 +155,6 @@
     .mobile-shell .mobile-chrome[data-search=true] .mobile-bar .mobile-search {
       background: var(--nova-field-fill);
       box-shadow: inset 0 1px 1px var(--nova-glass-sheen), 0 3px 10px #0002;
-    }
-    .docs-search .docs-search-panel {
-      background: linear-gradient(154deg,var(--nova-glass-sheen),transparent 50%),
-        color-mix(in srgb,var(--nova-glass-base) 72%,transparent);
-      box-shadow: inset 0 0 0 1px var(--nova-glass-rim), inset 0 1px 1px var(--nova-glass-sheen), 0 16px 38px #0005;
-      backdrop-filter: var(--nova-chrome-blur);
     }
     .app .catalog-scene > .home-library {
       background: color-mix(in srgb, currentColor 2%, transparent);

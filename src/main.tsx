@@ -19,6 +19,7 @@ import './liquid-navigation.css'
 import './desktop-lens.css'
 import './press-response.css'
 import './glass-buttons.css'
+import './header-capsules.css'
 import { installPressResponse } from './press-response'
 
 installPressResponse()

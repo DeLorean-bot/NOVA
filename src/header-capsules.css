@@ -1,0 +1,141 @@
+/* Desktop only. A single soft blur on each independent control. */
+.app.kadr-topnav .app-header-row {
+  --header-size: 44px;
+  --header-gap: 8px;
+  --pill-bg: rgb(80 80 80 / 10%);
+  --pill-edge: rgb(255 255 255 / 6.7%);
+  --pill-shadow: rgb(10 10 10 / 40%);
+  --pill-text: rgb(255 255 255 / 85%);
+  --pill-active: rgb(255 255 255 / 10%);
+}
+.app.kadr-topnav[data-theme=light] .app-header-row {
+  --pill-bg: rgb(255 255 255 / 35%);
+  --pill-edge: rgb(24 30 48 / 8%);
+  --pill-shadow: rgb(24 30 48 / 10%);
+  --pill-text: rgb(23 26 34 / 88%);
+  --pill-active: rgb(25 30 45 / 9%);
+}
+.app .app-header-row .header-navigation { gap:8px }
+.app .app-header-row .header-navigation .primary-navigation {
+  gap:2px;
+  height:var(--header-size);
+  padding:4px;
+  box-sizing:border-box;
+  -webkit-app-region:no-drag;
+}
+.app .app-header-row .header-navigation .primary-navigation > button {
+  height:36px;
+  padding:0 18px;
+  gap:8px;
+  font:inherit;
+  font-size:14px;
+  line-height:1;
+  font-weight:450;
+  color:var(--pill-text);
+  background:transparent;
+  box-shadow:none;
+  transition:color 150ms ease-out;
+}
+.app .app-header-row .primary-navigation > button:is(:hover,:focus-visible,[aria-current=page]) {color:var(--fg)}
+.app .app-header-row .primary-navigation > .selection-highlight {
+  background:var(--pill-active);
+  border-radius:999px;
+  box-shadow:none;
+}
+.app .app-header-row .primary-navigation > .selection-highlight[data-phase=move][data-instant=false] {
+  transition:transform 180ms cubic-bezier(.22,.72,.28,1),width 180ms cubic-bezier(.22,.72,.28,1),opacity 150ms ease-out;
+}
+.app .primary-navigation .section-symbol {display:flex;align-items:center;justify-content:center}
+.app .primary-navigation .section-symbol svg {height:18px;width:18px}
+.app[data-nav-style=text] .primary-navigation .section-symbol,
+.app[data-nav-style=icons] .primary-navigation .section-name {display:none}
+.app[data-nav-style=icons] .app-header-row .primary-navigation > button {width:52px;padding:0}
+.app .app-header-row .header-navigation button.header-brand.nav-round {width:56px;border-radius:999px}
+.app .app-header-row .header-brand .nova-mark {width:28px}
+@media(max-width:1240px) {
+  .app .app-header-row .header-navigation .primary-navigation > button {padding-inline:12px;font-size:13px}
+}
+@media(max-width:1080px) {
+  .app[data-nav-style] .primary-navigation .section-name {display:none}
+  .app[data-nav-style] .primary-navigation .section-symbol {display:flex}
+  .app .app-header-row .header-navigation .primary-navigation > button {width:46px;padding:0}
+  .app .app-header-row .header-navigation button.header-brand.nav-round {width:44px}
+}
+@media(forced-colors:none) and (prefers-reduced-transparency:no-preference) {
+  :root .app.kadr-topnav .app-header-row :is(nav.primary-navigation,button.lg-button.nav-round,button.lg-button.header-profile,button.header-players) {
+    background:var(--pill-bg) !important;
+    box-shadow:0 0 0 1px var(--pill-edge),0 8px 40px var(--pill-shadow) !important;
+    backdrop-filter:blur(12px) !important;
+    -webkit-backdrop-filter:blur(12px) !important;
+    color:var(--pill-text) !important;
+    transition:background-color 150ms ease-out,color 150ms ease-out;
+  }
+  :root .app.kadr-topnav .app-header-row button.lg-button:is(.nav-round,.header-profile,.header-players):is(:hover,[aria-expanded=true]) {
+    background-color:color-mix(in srgb,var(--fg) 8%,var(--pill-bg)) !important;
+  }
+  .app.kadr-topnav .app-header[data-scrolled=true]::before,
+  .app.kadr-topnav .catalog-scene[data-home=true]:has(.catalog-content[data-scrolled])::before {
+    background:linear-gradient(to bottom, color-mix(in srgb,var(--canvas) 40%,transparent),color-mix(in srgb,var(--canvas) 16%,transparent));
+    -webkit-backdrop-filter:blur(14px);
+    backdrop-filter:blur(14px);
+  }
+}
+@media(prefers-reduced-transparency:reduce) {
+  .app .app-header-row .header-navigation .primary-navigation {background:var(--menu-solid)}
+}
+@media(forced-colors:active) {
+  .app .primary-navigation > button[aria-current=page] {outline:1px solid Highlight}
+}
+
+/* Playback actions share one loading indicator and keep their resting width. */
+.watch-spinner {
+  display:inline-block;
+  flex:none;
+  width:16px;
+  height:16px;
+  box-sizing:border-box;
+  border-radius:50%;
+  border:2px solid color-mix(in srgb,currentColor 24%,transparent);
+  border-top-color:currentColor;
+  border-right-color:currentColor;
+}
+.app .hero-details .watch-spinner { width:13px; height:13px; }
+.app .detail-watch .watch-spinner { width:15px; height:15px; }
+.app .detail-trailer .watch-spinner { width:18px; height:18px; }
+.app .detail-watch-copy { display:inline-grid; text-align:center; }
+.app .detail-watch-copy::after { content:attr(data-label); visibility:hidden; height:0; overflow:hidden; }
+.app .detail-main-actions button[aria-busy=true], .app .hero-details[aria-busy=true] {
+  cursor:progress; opacity:.9;
+}
+.app .detail-main-actions :is(.detail-trailer,.detail-save) {
+  background:color-mix(in srgb,var(--fg) 9%,transparent);
+  border:0; box-shadow:none; backdrop-filter:blur(14px);
+  transition:background-color 150ms ease-out;
+}
+.app .detail-main-actions :is(.detail-trailer,.detail-save):enabled:hover {
+  background:color-mix(in srgb,var(--fg) 16%,transparent);
+}
+.app .detail-main-actions .detail-save[aria-pressed=true] { color:var(--accent); }
+.app .watch-progress {
+  left:50%; max-width:calc(100vw - 40px); box-sizing:border-box;
+  padding:8px 18px 8px 8px; gap:12px; border:0;
+  border-radius:20px; background:color-mix(in srgb,var(--panel) 74%,transparent);
+  backdrop-filter:blur(22px) saturate(135%);
+  box-shadow:0 10px 32px #0003; pointer-events:none;
+  animation:nova-watch-in 160ms ease-out 140ms backwards;
+}
+.watch-progress .watch-art { width:32px; height:44px; flex:none; border-radius:12px; overflow:hidden; }
+.watch-art img { width:100%; height:100%; object-fit:cover; }
+.watch-progress .watch-copy {
+  max-width:280px; font-size:14px; font-weight:600;
+  overflow:hidden; white-space:nowrap; text-overflow:ellipsis;
+}
+.watch-progress .watch-copy span { margin-top:2px; font-size:12px; font-weight:400; }
+.watch-progress .watch-spinner { margin-left:8px; color:var(--accent); }
+@keyframes nova-watch-in { from { opacity:0; translate:0 4px; } }
+@keyframes nova-wait { to { transform:rotate(1turn); } }
+@media (prefers-reduced-motion:no-preference) {
+  :root:not([data-motion=off]) .watch-spinner { animation:nova-wait .8s linear infinite; }
+}
+@media (prefers-reduced-motion:reduce) { .app .watch-progress { animation:none; } }
+:root[data-motion=off] .app .watch-progress { animation:none; }

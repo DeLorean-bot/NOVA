@@ -113,6 +113,11 @@ contextBridge.exposeInMainWorld('kadr', {
   watch: movie => invoke('watch', movie),
   intro: (id,action) => invoke('intro',id,action),
   provider: (index, translation) => invoke('provider', index, translation),
+  dismissPreview: id => invoke('dismiss-preview',id),
+  discordStatus: () => invoke('discord-status'),
+  discordConfig: enabled => invoke('discord-config',enabled),
+  lists: lists => invoke('lists',lists),
+  onShowNotice: listener => { const fn = (_,movie) => listener(movie); ipcRenderer.on('kadr:show-notice',fn); return () => ipcRenderer.removeListener('kadr:show-notice',fn); },
   favorite: movie => invoke('favorite', movie),
   addSite: (name, url) => invoke('add-site', name, url),
   removeSite: id => invoke('remove-site', id),
@@ -129,6 +134,11 @@ contextBridge.exposeInMainWorld('kadr', {
   glassBackground: enabled => invoke('glass-background', enabled),
   sidebar: collapsed => invoke('sidebar', collapsed),
   window: action => invoke('window', action),
+  onTab: listener => {
+    const fn = (_, tab) => listener(tab);
+    ipcRenderer.on('kadr:tab', fn);
+    return () => ipcRenderer.removeListener('kadr:tab', fn);
+  },
   onState: listener => { const fn = (_, state) => listener(state); ipcRenderer.on('kadr:state', fn); return () => ipcRenderer.removeListener('kadr:state', fn); },
   onFocusSearch: listener => { const fn = () => listener(); ipcRenderer.on('kadr:focus-search', fn); return () => ipcRenderer.removeListener('kadr:focus-search', fn); },
   onShowReleases: listener => { const fn = () => listener(); ipcRenderer.on('kadr:show-releases', fn); return () => ipcRenderer.removeListener('kadr:show-releases', fn); },

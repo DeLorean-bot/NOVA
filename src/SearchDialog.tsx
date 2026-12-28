@@ -1,4 +1,4 @@
-import { SegmentedControl, Glass, Button as GlassButton } from 'glisse'
+import { SegmentedControl } from 'glisse'
 import { remainingCaption, resumeCaption, ResumeLine } from './ResumeShelf'
 import { getLanguage, t } from './i18n'
 import { Mic, Square, Star } from 'lucide-react'
@@ -40,19 +40,22 @@ export function SearchDialog({ anchor, voiceOnOpen, query, change, movies, busy,
   }[voice.status]
   const expanded = searching || movies.length > 0
   useEffect(() => { if (voiceOnOpen) void voice.toggle() }, [voiceOnOpen, voice.toggle])
-  const rows = movies.filter(m => !searching || format === 'all' || m.type === (format === 'films' ? 'film' : 'series')).slice(0, 8)
+  const [shown,setShown] = useState(20)
+  const matches = movies.filter(m => !searching || format === 'all' || m.type === (format === 'films' ? 'film' : 'series'))
+  const rows = matches.slice(0,shown)
   const direct = /^https?:|^[1-9]\d{0,11}$/.test(query.trim()) && !isExternalTitleQuery(query)
   const active = Math.min(selected, Math.max(0, rows.length - 1))
 
   useEffect(() => { const node = dialog.current; node?.showModal(); input.current?.focus(); return () => node?.close() }, [])
-  useEffect(() => setSelected(0), [query, format])
+  useLayoutEffect(() => {setSelected(0);setShown(20)}, [query, format])
   useLayoutEffect(() => { const scroller = dialog.current?.querySelector('#search-suggestions'); if (scroller) scroller.scrollTop = 0 }, [query, format])
   useLayoutEffect(() => {
     const node = dialog.current
     const trigger = anchor.current
     if (!node || !trigger) return
     const align = () => {
-      const rect = (trigger.parentElement ?? trigger).getBoundingClientRect()
+      const rect = trigger.getBoundingClientRect()
+      node.style.setProperty('--field-width', rect.width>=240 ? rect.width+'px':'100%')
       node.style.setProperty('--search-x', String(rect.width >= 160 ? rect.x + rect.width / 2 : window.innerWidth / 2) + 'px')
       node.style.setProperty('--search-y', String(rect.y) + 'px')
     }
@@ -64,28 +67,30 @@ export function SearchDialog({ anchor, voiceOnOpen, query, change, movies, busy,
   }, [anchor])
   const exit = () => { voice.cancel(); dismiss() }
   const selectRow = (index: number) => {
+    if(index>=shown)setShown(index+20)
     setSelected(index)
-    dialog.current?.querySelector<HTMLElement>(`#suggestion-${rows[index]?.id}`)?.scrollIntoView({ block: 'nearest' })
+    requestAnimationFrame(()=>dialog.current?.querySelector<HTMLElement>('#suggestion-'+matches[index]?.id)?.scrollIntoView({block:'nearest'}))
+
   }
 
   return <dialog ref={dialog} className="docs-search" aria-label={t("Поиск фильмов и сериалов")} onCancel={e => { e.preventDefault(); exit() }} onClick={e => {
     if (e.target === e.currentTarget) { const r = e.currentTarget.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) exit() }
   }}>
-    <Glass className="docs-search-panel">
+    <div className="docs-search-panel">
       <form className="docs-search-field" onSubmit={e => { e.preventDefault(); if (voiceActive || !expanded) return; if (rows[active] && !direct) choose(rows[active]); else if (direct) submit(e); else allResults(format) }}>
         <button type="submit" className="docs-search-submit" aria-label={t("Поиск")} disabled={!expanded || voiceActive}><Search size={18} aria-hidden="true"/></button>
-        <input ref={input} value={query} maxLength={500} onChange={e => { voice.cancel(); change(e.target.value) }} role="combobox" aria-label={t("Поиск фильмов")} aria-expanded={expanded && rows.length > 0} aria-controls="search-suggestions" aria-autocomplete="list" aria-activedescendant={expanded && rows[active] ? `suggestion-${rows[active].id}` : undefined} placeholder={t("Что смотрим?")} title={t("Название, сюжет, актёр, ссылка или ID")} autoComplete="off" spellCheck={false} onKeyDown={e => {
+        <input ref={input} value={query} maxLength={500} onChange={e => { voice.cancel(); change(e.target.value) }} role="combobox" aria-label={t("Поиск фильмов")} aria-expanded={expanded && rows.length > 0} aria-controls="search-suggestions" aria-autocomplete="list" aria-activedescendant={expanded && rows[active] ? `suggestion-${rows[active].id}` : undefined} placeholder={t("Поиск фильмов и сериалов")} title={t("Название, сцена, персонаж, год, ссылка или ID")} autoComplete="off" spellCheck={false} onKeyDown={e => {
           if (e.nativeEvent.isComposing) return
-          if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && rows.length) { e.preventDefault(); selectRow((active + (e.key === 'ArrowDown' ? 1 : -1) + rows.length) % rows.length) }
+          if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && rows.length) { e.preventDefault(); selectRow((active + (e.key === 'ArrowDown' ? 1 : -1) + matches.length) % matches.length) }
         }}/>
         {query && <button type="button" className="docs-search-clear" aria-label={t("Очистить поиск")} onClick={() => { voice.cancel(); change(''); input.current?.focus() }}>{t("Очистить")}</button>}
-        <GlassButton type="button" className="docs-search-voice" aria-pressed={voiceActive} aria-label={t(voiceActive ? "Отменить голосовой поиск" : "Голосовой поиск")} onClick={() => { input.current?.focus(); void voice.toggle() }}>
+        <button type="button" className="docs-search-voice" aria-pressed={voiceActive} aria-label={t(voiceActive ? "Отменить голосовой поиск" : "Голосовой поиск")} onClick={() => { input.current?.focus(); void voice.toggle() }}>
           {voiceActive ? <Square size={13} fill="currentColor"/> : <Mic size={18}/>}
-        </GlassButton>
-        <GlassButton type="button" className="docs-search-close" aria-label={t("Закрыть поиск")} onClick={exit}><X size={18}/></GlassButton>
+        </button>
+        <button type="button" className="docs-search-close" aria-label={t("Закрыть поиск")} onClick={exit}><X size={18}/></button>
       </form>
       {voiceMessage && <p className="docs-search-message docs-search-voice-status" role="status">{voiceMessage}</p>}
-      {!expanded && !voiceMessage && <p className="docs-search-message">{t("Название, сюжет, актёр, ссылка или ID")}</p>}
+      {!expanded && !voiceMessage && <p className="docs-search-message">{t("Название, сцена, персонаж, год, ссылка или ID")}</p>}
       {expanded && <div className="docs-search-body">
         {!searching ? <h2 className="quick-access-label">{t("Быстрый доступ")}</h2> : <div className="docs-search-tools">
           <SegmentedControl className="nova-search-formats" aria-label={t("Формат поиска")}
@@ -94,12 +99,15 @@ export function SearchDialog({ anchor, voiceOnOpen, query, change, movies, busy,
           {busy && <SearchProgress phase={phase} />}
         </div>}
         {searching && error && <p role="alert" className="docs-search-message">{error}</p>}
-        <div id="search-suggestions" role="listbox" aria-label={t("Результаты поиска")} aria-busy={searching && busy}>
+        <div id="search-suggestions" onScroll={e=>{
+          const list=e.currentTarget
+          if(shown<matches.length && list.scrollHeight-list.scrollTop-list.clientHeight<240)setShown(n=>n+20)
+        }} role="listbox" aria-label={t("Результаты поиска")} aria-busy={searching && busy}>
           {rows.map((m, i) => <button type="button" id={`suggestion-${m.id}`} role="option" aria-selected={i === active} className="docs-search-result" key={m.id} onPointerMove={() => { if (i !== active) setSelected(i) }} onClick={() => choose(m)}>
             <span className="search-result-art"><MoviePoster movie={m} decorative/></span>
             <span className="docs-search-result-text">
               <strong>{m.title}</strong>
-              <small>{(!searching && resumeCaption(m)) || [m.type === 'series' ? t("Сериал") : t("Фильм"), m.year, m.original !== m.title && m.original].filter(Boolean).join(' · ')}</small>
+              <small>{m.episodeMatch || (!searching && resumeCaption(m)) || [m.type === 'series' ? t("Сериал") : t("Фильм"), m.year, m.original !== m.title && m.original].filter(Boolean).join(' · ')}</small>
               {!searching && <ResumeLine movie={m}/>}
             </span>
             {!searching && remainingCaption(m) ? <span className="search-time">{remainingCaption(m)}</span> :
@@ -115,6 +123,6 @@ export function SearchDialog({ anchor, voiceOnOpen, query, change, movies, busy,
         }}>{t('Искать в Google')}<ExternalLink size={15}/></button>}
         {searching && <button className="docs-search-all" type="button" onClick={() => { if (direct) input.current?.form?.requestSubmit(); else allResults(format) }}>{direct ? t("Открыть ссылку или ID") : t("Все результаты")}<ArrowRight size={15}/></button>}
       </div>}
-    </Glass>
+    </div>
   </dialog>
 }

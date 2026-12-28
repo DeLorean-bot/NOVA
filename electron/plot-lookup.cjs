@@ -92,8 +92,37 @@ async function findPlotMovies(query, json, findMovie, report = () => {}, correct
 
   report('matching');
   const { entities } = await json(wikiUrl('www.wikidata.org', { action: 'wbgetentities', ids: ids.join('|'), props: 'claims|labels', languages: 'ru|en' }));
-  const candidates = ids.flatMap(entityId => {
+  // Follow a character to its works, or an episode to its series. Never infer
+  // coordinates from the page's search rank or the overall episode number.
+  const requestedYear = Number(query.match(/\b(?:19|20)\d{2}\b/)?.[0]);
+  const linked = new Map();
+  const qualifier = statement => statement?.qualifiers?.P1545?.[0]?.datavalue?.value;
+  const links = (entity, prop) => (entity?.claims?.[prop] || []).filter(s=>s.rank!=='deprecated' && /^Q\d+$/.test(s.mainsnak?.datavalue?.value?.id));
+  for (const id of ids.slice(0,12)) {
+    const entity=entities?.[id];
+    const season=links(entity,'P4908')[0];
+    const series=links(entity,'P179')[0];
+    if (season && series) {
+      const year=Number(claimValue(entity,'P577')?.time?.slice(1,5));
+      if (requestedYear && year && requestedYear!==year) continue;
+      const name=entity.labels?.[russian?'ru':'en']?.value || entity.labels?.en?.value;
+      const number=qualifier(season);
+      const parent=series.mainsnak.datavalue.value.id;
+      if(!linked.has(parent)) linked.set(parent,{seasonId:season.mainsnak.datavalue.value.id,number,year,name});
+    }
+    for (const work of links(entity,'P1441').slice(0,5)) {
+      const key=work.mainsnak.datavalue.value.id;
+      if(!linked.has(key)) linked.set(key,{});
+    }
+  }
+  const extra=[...new Set([...linked.keys(),...[...linked.values()].map(v=>v.seasonId).filter(Boolean)])].slice(0,50);
+  if (extra.length && entities) {
+    const more=await json(wikiUrl('www.wikidata.org',{action:'wbgetentities',ids:extra.join('|'),props:'claims|labels',languages:'ru|en'})).catch(()=>null);
+    Object.assign(entities,more?.entities);
+  }
+  const candidates = [...new Set([...linked.keys(),...ids])].flatMap(entityId => {
     const entity = entities?.[entityId];
+    if (!entity || links(entity,"P4908").length) return [];
     let id;
     try { id = movieId(claimValue(entity, 'P2603')); } catch {}
     const rawIMDb = claimValue(entity, 'P345');
@@ -104,9 +133,17 @@ async function findPlotMovies(query, json, findMovie, report = () => {}, correct
     const title = entity?.labels?.[russian ? 'ru' : 'en']?.value || entity?.labels?.[russian ? 'en' : 'ru']?.value;
     const date = claimValue(entity, 'P577') || claimValue(entity, 'P580');
     const year = Number(date?.time?.match(/^\+(\d{4})-/)?.[1]);
-    return id || imdb || tmdb || (title && year) ? [{ id, imdb, tmdb, type, title, year }] : [];
+    const info = linked.get(entityId);
+    if(requestedYear && year && !info?.seasonId && year !== requestedYear) return [];
+    const seasonEntity=entities[info?.seasonId];
+    const ordinal=claimValue(seasonEntity,'P1545') || qualifier(links(seasonEntity,'P179').find(s=>s.mainsnak.datavalue.value.id===entityId));
+    const episodeMatch=info?.seasonId ? [ordinal && 'Сезон '+ordinal,info.number && 'Серия '+info.number,info.name,info.year || null].filter(Boolean).join(' · ') : '';
+    return id || imdb || tmdb || (title && year) ? [{ id, imdb, tmdb, type, title, year, episodeMatch }] : [];
   });
-  const results = await Promise.allSettled(candidates.slice(0, 8).map(findMovie));
+  const results = await Promise.allSettled(candidates.slice(0, 8).map(async ({episodeMatch,...candidate})=>{
+    const movie=await findMovie(candidate);
+    return movie && episodeMatch ? {...movie,episodeMatch} : movie;
+  }));
   return results.flatMap(result => result.status === 'fulfilled' && result.value ? [result.value] : []);
 }
 

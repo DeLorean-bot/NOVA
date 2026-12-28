@@ -1,19 +1,19 @@
 /* Only the glass moves. Keep a single, stationary layer of glyphs above it. */
-:is(.primary-navigation,.nova-dock).lg-tab-bar .lg-tab-row,
-:is(.primary-navigation,.nova-dock,.lg-segmented) > .lg-tab-lensed {
+.nova-dock.lg-tab-bar .lg-tab-row,
+:is(.nova-dock,.lg-segmented) > .lg-tab-lensed {
   display: none;
 }
-:is(.primary-navigation,.nova-dock).lg-tab-bar .lg-tab[data-selected] > .lg-tab-face {
+.nova-dock.lg-tab-bar .lg-tab[data-selected] > .lg-tab-face {
   color: var(--lg-tab-selected, var(--lg-foreground));
   --detail-ink: var(--nova-signal);
 }
-:is(.primary-navigation,.nova-dock,.lg-segmented) > .lg-tab-labels:not(.lg-tab-lensed) {
+:is(.nova-dock,.lg-segmented) > .lg-tab-labels:not(.lg-tab-lensed) {
   z-index: 3;
 }
 .lg-segmented .lg-tab[data-selected] { font-weight: inherit; }
 
 @media (prefers-reduced-motion: no-preference) {
-  :root:not([data-motion=off]) :is(.primary-navigation,.nova-dock,.lg-segmented):not([data-dragging])
+  :root:not([data-motion=off]) :is(.nova-dock,.lg-segmented):not([data-dragging])
     > :is(.lg-tab-lens,.lg-tab-tint,.lg-segmented-thumb) {
     transform: translate3d(calc(var(--lg-tab-width) * var(--lg-index, 0)),0,0) !important;
     transition: transform 190ms cubic-bezier(.2,.78,.22,1), opacity 120ms ease;
