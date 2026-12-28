@@ -103,3 +103,22 @@
 .playback-quality { margin-left: auto; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
 @media (max-width: 1100px) { .playback-quality { max-width: 110px; overflow: hidden; text-overflow: ellipsis; } .search-dialog-field input { font-size: 20px; } .detail-actions { flex-wrap: wrap; } }
 @media (prefers-reduced-motion: reduce) { .search-dialog, .search-dialog::backdrop, .hero-image { animation: none; } }
+
+.community-shelf { container-type:inline-size; }
+.community-shelf .shelf-controls { align-items:center; }
+.community-shelf .shelf-share {
+  display:inline-flex; align-items:center; justify-content:center; gap:7px;
+  min-height:34px; padding:0 10px; border:0; border-radius:10px;
+  background:var(--control-fill); color:var(--fg); font-size:13px; font-weight:550;
+  -webkit-backdrop-filter:blur(16px);
+  backdrop-filter:blur(16px);
+  box-shadow:0 3px 12px rgb(0 0 0 / 12%);
+  transition:background-color 140ms ease-out;
+}
+.community-shelf .shelf-share:is(:hover,:focus-visible) { background:var(--control-hover); }
+.community-shelf .shelf-share:focus-visible { outline:2px solid var(--control-focus); outline-offset:2px; }
+.community-shelf .shelf-share:active { background:var(--control-down); }
+@container (max-width:660px) {
+  .community-shelf .shelf-share span { display:none; }
+  .community-shelf .shelf-share { width:34px; padding:0; }
+}

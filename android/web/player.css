@@ -61,20 +61,18 @@
 .player-fullscreen { grid-area: fullscreen; align-self: center; margin-inline-end: max(8px, var(--safe-right)); }
 .player-action:active { background:var(--selected); }
 .player-controls { grid-area:controls; display:flex; justify-content:center; padding:6px; min-width:0; }
-.player-island, .track-sheet {
+.track-sheet {
   background:linear-gradient(145deg,#ffffff12,transparent 58%),#12151cbd;
   backdrop-filter:blur(20px) saturate(1.38);
   box-shadow:inset 0 1px 1px #ffffff42,inset 0 0 0 1px #ffffff1a,0 6px 18px #0002;
 }
-.player-island { display:flex; padding:4px; border-radius:30px; }
+.player-island { display:flex; gap:8px; min-width:0; max-width:100%; }
 .player-controls button { border:0; background:none; color:inherit; min-height:48px; }
 .player-controls button:active { background:#ffffff19; }
-.player-island button { display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;width:80px;padding:3px 6px;border-radius:26px;font-size:.73rem; }
+.player-island button { display:flex;align-items:center;justify-content:center;gap:8px;min-width:0;max-width:170px;padding:0 12px;border-radius:13px;font-size:13px;font-weight:550;background:#ffffff14; }
+.player-island svg { flex:none }
+.player-island svg:last-child { opacity:.72 }
 .player-island span { white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%; }
-.player-island button:active svg { transform:scale(.9); }
-.player-island button[data-kind=source]:active path:first-child { translate:0 -2px; }
-.player-island button[data-kind=source]:active path:last-child { translate:0 2px; }
-.player-island button[data-kind=audio]:active path:nth-child(even) { transform:scaleY(1.25); }
 .track-sheet {
   color:#fafafa; width:min(440px,100% - 16px - var(--safe-left) - var(--safe-right));
   max-width:none; max-height:none; padding:0; border:0; border-radius:32px;
@@ -110,7 +108,7 @@
   :root:not([data-motion=off]) .player-island :is(svg,path) { transform-origin:center;transition:transform .15s,translate .15s; }
 }
 @media (prefers-reduced-transparency:reduce),(forced-colors:active) {
-  .track-sheet,.player-island { background:#1b1c22;backdrop-filter:none; }
+  .track-sheet { background:#1b1c22;backdrop-filter:none; }
 }
 .source-detail { max-width: 10ch; color: var(--muted); font-size: .75rem; font-variant-numeric: tabular-nums; text-align: end; }
 .mobile-video {

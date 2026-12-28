@@ -1,4 +1,4 @@
-import { matchPoster } from '../../src/poster-sources'
+import { imdbArtwork, matchPoster } from '../../src/poster-sources'
 import { externalTitle, metadataPage } from '../../electron/library-source.cjs'
 import { findPlotMovies, plotWords } from '../../electron/plot-lookup.cjs'
 import { getContent, searchMovies } from '../../src/search'
@@ -27,6 +27,9 @@ export async function movieDetails(id: number, signal: AbortSignal) {
 
 export async function lookupPosterMetadata(movie: Movie, identity: string) {
   const signal = AbortSignal.timeout(7000)
+  if (identity.startsWith('art:')) {
+    return imdbArtwork(movie, await request('imdb-posters', { query: identity.slice(4) }, signal))
+  }
   const result = identity.startsWith('name:')
     ? await getMetadata({ name: identity.slice(5) }, 1, signal)
     : await lookupId(identity.startsWith('tt') ? { imdb: identity } : { kp: identity }, signal)

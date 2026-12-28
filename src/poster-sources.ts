@@ -5,6 +5,33 @@ const realId = (id: number) => Number.isSafeInteger(id) && id > 0 && id < 900_00
 const normalize = (s?: string) => s?.toLowerCase().replace(/ё/g,'е').replace(/[^\p{L}\p{N}]/gu,'')
 const titles = (m: Movie) => [m.title,m.original].map(normalize).filter(Boolean)
 
+export function imdbQuery(movie: Movie) {
+  if (validImdb.test(movie.imdbId || '')) return movie.imdbId!
+  const title = movie.original?.trim().toLowerCase()
+  if (movie.year && title && /^[a-z0-9]/.test(title) && title.length <= 200 && !title.includes('/')) return title
+}
+
+type Suggestion = { id?: string; l?: string; y?: number; qid?: string; i?: { imageUrl?: string } }
+
+export type ImdbSuggestions = { d?: Suggestion[] }
+
+export function imdbArtwork(movie: Movie, body: ImdbSuggestions) {
+  if (!Array.isArray(body?.d)) return
+  const byId = validImdb.test(movie.imdbId || '')
+  const matches = body.d.filter(item => {
+    if (!validImdb.test(item?.id || '')) return false
+    if (byId) return item.id === movie.imdbId
+    const kinds = movie.type === 'series' ? ['tvSeries','tvMiniSeries'] : ['movie','tvMovie','short','tvSpecial']
+    return !!movie.year && movie.year === item.y && kinds.includes(item.qid || '') &&
+      typeof item.l === 'string' && !!normalize(movie.original) && normalize(movie.original) === normalize(item.l)
+  })
+  if (matches.length !== 1) return
+  const url = matches[0].i?.imageUrl
+  if (typeof url !== 'string' || !/^https:\/\/m\.media-amazon\.com\/images\/M\/[\w@.-]+\.jpg$/.test(url)) return
+  const poster = url.replace(/_V1_\.jpg$/, '_V1_UX480_.jpg')
+  return { ...movie, poster, posterAlternates: [poster.replace('m.media-amazon.com', 'images-na.ssl-images-amazon.com')] }
+}
+
 export function posterQueries(movie: Movie) {
   const keys: string[] = []
   if (validImdb.test(movie.imdbId || '')) keys.push(movie.imdbId!)
@@ -29,7 +56,9 @@ export function matchPoster(movie: Movie, key: string, results: Movie[]) {
   return matches.length === 1 ? matches[0] : undefined
 }
 
-export function posterSources(movie: Movie) {
+// Ask the image provider for a grid-sized file before trying the original.
+// Do not rewrite signed URLs, custom domains or images used on detail pages.
+export function posterSources(movie: Movie, previewWidth = 0) {
   const sources = new Set<string>()
   const add = (url?: string) => { if (url) sources.add(url) }
   const kp = realId(movie.id)
@@ -37,6 +66,15 @@ export function posterSources(movie: Movie) {
   if (movie.poster?.includes('upload.wikimedia.org/')) add(small)
   for (const src of [movie.poster,...(movie.posterAlternates ?? [])]) {
     if (!src) continue
+    if (previewWidth > 0) {
+      if (/^https:\/\/image\.tmdb\.org\/t\/p\/original\/[\w.-]+$/.test(src)) {
+        const size = previewWidth <= 342 ? 'w342' : previewWidth <= 500 ? 'w500' : 'w780'
+        add(src.replace('/original/', '/' + size + '/'))
+      }
+      if (previewWidth <= 300 && /^https:\/\/(?:[a-z0-9-]+\.svc\.cdn|avatars\.mds)\.yandex\.net\/get-(?:kinopoisk-image|ott)\/[\w/-]+\/(?:600x900|orig)$/.test(src)) {
+        add(src.replace(/[^/]+$/, '300x450'))
+      }
+    }
     add(src)
     const yandex = src.match(/^https:\/\/[a-z0-9-]+\.svc\.cdn\.yandex\.net(\/get-(?:kinopoisk-image|ott)\/[\w/-]+)$/i)
     if (yandex) add('https://avatars.mds.yandex.net'+yandex[1])

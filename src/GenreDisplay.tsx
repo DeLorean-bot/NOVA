@@ -1,3 +1,5 @@
+import { SegmentedControl } from 'glisse'
+import { whenNear } from './near-viewport'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import {
   Baby, BookOpen, Camera, Castle, Cat, Clapperboard, Compass, Drama, Film,
@@ -18,11 +20,24 @@ const symbols: Record<string, LucideIcon> = {
 }
 const key = 'nova.genre-display'
 const event = 'nova:genre-display'
-function subscribe(update: () => void) {
-  window.addEventListener(event,update)
-  return () => window.removeEventListener(event,update)
+const listeners = new Set<() => void>()
+let enabled: boolean | undefined
+function refresh() {
+  enabled = localStorage.getItem(key) === 'icons'
+  listeners.forEach(update => update())
 }
-function iconsEnabled() { return localStorage.getItem(key) === 'icons' }
+function subscribe(update: () => void) {
+  if (!listeners.size) window.addEventListener(event, refresh)
+  listeners.add(update)
+  return () => {
+    listeners.delete(update)
+    if (!listeners.size) {
+      window.removeEventListener(event, refresh)
+      enabled = undefined
+    }
+  }
+}
+function iconsEnabled() { return enabled ??= localStorage.getItem(key) === 'icons' }
 export function useGenreIcons() {
   return useSyncExternalStore(subscribe,iconsEnabled)
 }
@@ -33,17 +48,21 @@ export function GenreSetting({mobile = false}) {
   const title = english ? 'Genres on posters' : 'Жанры на карточках'
   return <div className={mobile ? 'account-setting genre-setting' : 'setting-row genre-setting'}>
     <span>{title}</span>
-    <div role="group" aria-label={title}>
-      {[false,true].map(value => <button type="button" key={String(value)} aria-pressed={value === icons}
-        onClick={() => {
-          localStorage.setItem(key,value ? 'icons' : 'text')
-          window.dispatchEvent(new Event(event))
-        }}>{value ? (english ? 'Icons' : 'Иконки') : (english ? 'Text' : 'Текст')}</button>)}
-    </div>
+    <SegmentedControl className="nova-genres" aria-label={title} value={icons ? 'icons' : 'text'}
+      items={[{value:'text', label:english ? 'Text' : 'Текст'}, {value:'icons',label:english ? 'Icons' : 'Иконки'}]}
+      onValueChange={value => {
+        localStorage.setItem(key,value)
+        window.dispatchEvent(new Event(event))
+      }}/>
   </div>
 }
 
-export function GenreRail({genres,rated,inline = false}: {genres:string[];rated:boolean;inline?:boolean}) {
+export function GenreRail({genres,rated,inline = false,ready = false}: {genres:string[];rated:boolean;inline?:boolean;ready?:boolean}) {
+  const [near,setNear] = useState(inline || ready)
+  const marker = useRef<HTMLSpanElement>(null)
+  useEffect(() => {
+    if (!near && marker.current) return whenNear(marker.current, 500, () => setNear(true))
+  }, [near])
   const [expanded,setExpanded] = useState(false)
   const button = useRef<HTMLButtonElement>(null)
   useEffect(() => {
@@ -54,6 +73,7 @@ export function GenreRail({genres,rated,inline = false}: {genres:string[];rated:
     document.addEventListener('pointerdown',dismiss)
     return () => document.removeEventListener('pointerdown',dismiss)
   },[expanded])
+  if (!near && !inline) return <span ref={marker} aria-hidden="true" className="genre-marker"/>
   const names = [...new Set(genres.map(genreKey).filter(Boolean))]
   if (!names.length) return null
   return <button type="button" ref={button} className="genre-rail" data-rated={rated}

@@ -1,3 +1,5 @@
+import { AccountSecurity } from './AccountSecurity'
+import { Switch, Button as GlassButton } from 'glisse'
 import cloud from './nova-cloud.json'
 import { goal } from './Audience'
 import { useEffect, useRef, useState } from 'react'
@@ -131,7 +133,7 @@ export function NovaAccount() {
   const [sharing,setSharing] = useState(false)
   useEffect(() => setSharing(Boolean(user && localStorage.getItem(preference(user.id)) === '1')), [user?.id])
   if (!client) return null
-  if (!user) return <button type="button" className="nova-login-link" onClick={() => window.dispatchEvent(new Event("nova:open-auth"))}>{label("Войти или создать аккаунт","Sign in or create account")}</button>
+  if (!user) return <GlassButton type="button" className="nova-login-link" onClick={() => window.dispatchEvent(new Event("nova:open-auth"))}>{label("Войти или создать аккаунт","Sign in or create account")}</GlassButton>
   async function run(action: () => Promise<void>) {
     setBusy(true)
     setMessage('')
@@ -141,19 +143,19 @@ export function NovaAccount() {
   }
   return <section className="nova-account">
     <div className="account-identity"><strong>{user.email === 'god@admin.nova.invalid' ? 'god' : user.email}</strong><small>{user.app_metadata.nova_admin === true ? label('Администратор','Administrator') : label('Аккаунт NOVA','NOVA account')}</small></div>
-      <label className="nova-option"><input role="switch" type="checkbox" disabled={busy} checked={sharing} onChange={event => {
-        const enabled = event.target.checked
+      <label className="nova-option"><Switch disabled={busy} checked={sharing} onCheckedChange={enabled => {
         localStorage.setItem(preference(user.id),enabled ? '1' : '0')
         setSharing(enabled)
         if (enabled) window.dispatchEvent(new Event(changed))
         else void run(() => pulse('withdraw'))
       }}/>{label('Учитывать мои просмотры в подборках','Include my views in trends')}</label>
       <p>{label('Администратор видит платформу и текущие просмотры без имён. За последние 7 дней учитывается один просмотр тайтла в день.', 'Admins see platform and current titles without names. Trends count one view per title per day for seven days.')}</p>
-      <button className="nova-logout" type="button" disabled={busy} onClick={() => void run(async () => {
+      <AccountSecurity client={client} user={user}/>
+      <GlassButton className="nova-logout" type="button" disabled={busy} onClick={() => void run(async () => {
         if (sharing) await pulse(null).catch(() => {})
         const {error} = await client.auth.signOut({scope:'local'})
         if (error) throw error
-      })}>{label('Выйти','Sign out')}</button>
+      })}>{label('Выйти','Sign out')}</GlassButton>
     {message && <p role="status">{message}</p>}
   </section>
 }

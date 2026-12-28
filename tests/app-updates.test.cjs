@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const { EventEmitter } = require('node:events');
 const { createAppUpdates } = require('../electron/app-updates.cjs');
 
-test('installed updates download automatically and install only after the restart action', async () => {
+test('installed updates download automatically and install at normal exit or on explicit restart', async () => {
   const updater = new EventEmitter();
   const phases = [];
   const notices = [];
@@ -19,7 +19,7 @@ test('installed updates download automatically and install only after the restar
   updater.quitAndInstall = (...options) => installs.push(options);
   const updates = createAppUpdates({ updater, publish: state => phases.push(state.phase), announce: state => notices.push(state.phase) });
   assert.equal(updater.autoDownload, true);
-  assert.equal(updater.autoInstallOnAppQuit, false);
+  assert.equal(updater.autoInstallOnAppQuit, true);
   const checking = updates.check();
   assert.equal(updates.check(), checking);
   updates.apply();
@@ -31,6 +31,7 @@ test('installed updates download automatically and install only after the restar
   updater.emit('update-downloaded', { version: '0.8.5' });
   finishDownload();
   await checking;
+  assert.deepEqual(installs, []);
   updates.apply();
   updates.apply();
   assert.equal(checks, 1);
@@ -138,4 +139,24 @@ test('a portable release stays visible and is announced once during repeated bac
   assert.deepEqual(published, [{ phase: 'external', version: update.version }]);
   assert.deepEqual(announced, published);
   updates.dispose();
+});
+
+test('downloaded Windows update installs silently only on a clean exit', () => {
+  const { BaseUpdater } = require('electron-updater/out/BaseUpdater');
+  for (const code of [0, 1]) {
+    let onQuit;
+    const installs = [];
+    const updater = Object.assign(new EventEmitter(), {
+      app: { onQuit: handler => { onQuit = handler; } },
+      _logger: { info() {} },
+      install: (...args) => installs.push(args),
+    });
+    const updates = createAppUpdates({ updater, publish() {} });
+    updater.emit('update-downloaded', { version: '0.9.0' });
+    BaseUpdater.prototype.addQuitHandler.call(updater);
+    updates.dispose();
+    assert.deepEqual(installs, []);
+    onQuit(code);
+    assert.deepEqual(installs, code === 0 ? [[true, false]] : []);
+  }
 });

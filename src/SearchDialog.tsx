@@ -1,3 +1,4 @@
+import { SegmentedControl, Glass, Button as GlassButton } from 'glisse'
 import { remainingCaption, resumeCaption, ResumeLine } from './ResumeShelf'
 import { getLanguage, t } from './i18n'
 import { Mic, Square, Star } from 'lucide-react'
@@ -68,7 +69,7 @@ export function SearchDialog({ anchor, voiceOnOpen, query, change, movies, busy,
   return <dialog ref={dialog} className="docs-search" aria-label={t("Поиск фильмов и сериалов")} onCancel={e => { e.preventDefault(); exit() }} onClick={e => {
     if (e.target === e.currentTarget) { const r = e.currentTarget.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) exit() }
   }}>
-    <div className="docs-search-panel">
+    <Glass className="docs-search-panel">
       <form className="docs-search-field" onSubmit={e => { e.preventDefault(); if (voiceActive || !expanded) return; if (rows[active] && !direct) choose(rows[active]); else if (direct) submit(e); else allResults(format) }}>
         <button type="submit" className="docs-search-submit" aria-label={t("Поиск")} disabled={!expanded || voiceActive}><Search size={18} aria-hidden="true"/></button>
         <input ref={input} value={query} maxLength={500} onChange={e => { voice.cancel(); change(e.target.value) }} role="combobox" aria-label={t("Поиск фильмов")} aria-expanded={expanded && rows.length > 0} aria-controls="search-suggestions" aria-autocomplete="list" aria-activedescendant={expanded && rows[active] ? `suggestion-${rows[active].id}` : undefined} placeholder={t("Что смотрим?")} title={t("Название, сюжет, актёр, ссылка или ID")} autoComplete="off" spellCheck={false} onKeyDown={e => {
@@ -76,18 +77,18 @@ export function SearchDialog({ anchor, voiceOnOpen, query, change, movies, busy,
           if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && rows.length) { e.preventDefault(); selectRow((active + (e.key === 'ArrowDown' ? 1 : -1) + rows.length) % rows.length) }
         }}/>
         {query && <button type="button" className="docs-search-clear" aria-label={t("Очистить поиск")} onClick={() => { voice.cancel(); change(''); input.current?.focus() }}>{t("Очистить")}</button>}
-        <button type="button" className="docs-search-voice" aria-pressed={voiceActive} aria-label={t(voiceActive ? "Отменить голосовой поиск" : "Голосовой поиск")} onClick={() => { input.current?.focus(); void voice.toggle() }}>
+        <GlassButton type="button" className="docs-search-voice" aria-pressed={voiceActive} aria-label={t(voiceActive ? "Отменить голосовой поиск" : "Голосовой поиск")} onClick={() => { input.current?.focus(); void voice.toggle() }}>
           {voiceActive ? <Square size={13} fill="currentColor"/> : <Mic size={18}/>}
-        </button>
-        <button type="button" className="docs-search-close" aria-label={t("Закрыть поиск")} onClick={exit}><X size={18}/></button>
+        </GlassButton>
+        <GlassButton type="button" className="docs-search-close" aria-label={t("Закрыть поиск")} onClick={exit}><X size={18}/></GlassButton>
       </form>
       {voiceMessage && <p className="docs-search-message docs-search-voice-status" role="status">{voiceMessage}</p>}
       {!expanded && !voiceMessage && <p className="docs-search-message">{t("Название, сюжет, актёр, ссылка или ID")}</p>}
       {expanded && <div className="docs-search-body">
         {!searching ? <h2 className="quick-access-label">{t("Быстрый доступ")}</h2> : <div className="docs-search-tools">
-          <div role="group" aria-label={t("Формат поиска")} className="search-formats">
-            {formats.map(f => <button type="button" key={f.value} aria-pressed={format === f.value} onClick={() => { setFormat(f.value); input.current?.focus() }}>{t(f.label)}</button>)}
-          </div>
+          <SegmentedControl className="nova-search-formats" aria-label={t("Формат поиска")}
+            items={formats.map(f => ({value:f.value,label:t(f.label)}))} value={format}
+            onValueChange={next => { setFormat(next as Format); input.current?.focus() }}/>
           {busy && <SearchProgress phase={phase} />}
         </div>}
         {searching && error && <p role="alert" className="docs-search-message">{error}</p>}
@@ -112,6 +113,6 @@ export function SearchDialog({ anchor, voiceOnOpen, query, change, movies, busy,
         }}>{t('Искать в Google')}<ExternalLink size={15}/></button>}
         {searching && <button className="docs-search-all" type="button" onClick={() => { if (direct) input.current?.form?.requestSubmit(); else allResults(format) }}>{direct ? t("Открыть ссылку или ID") : t("Все результаты")}<ArrowRight size={15}/></button>}
       </div>}
-    </div>
+    </Glass>
   </dialog>
 }

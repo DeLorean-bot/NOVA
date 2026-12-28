@@ -1,8 +1,10 @@
+import { Glass, Button as GlassButton } from 'glisse'
 import { GenreSetting } from './GenreDisplay'
 import { AudiencePanel } from './AudiencePanel'
 import { NovaAccount, useAccount } from './LiveCommunity'
 import { AudienceSetting } from './Audience'
-import { t, type LanguageMode } from './i18n'
+import { NavigationIcon } from "./NavigationIcon"
+import { t, getLanguage, type LanguageMode } from './i18n'
 import { Select } from './Select'
 import { version } from '../package.json'
 import { useEffect, useRef, useState, type RefObject } from 'react'
@@ -17,7 +19,9 @@ import './settings.css'
 
 type SettingsSection = 'account' | 'admin' | 'interface' | 'community' | 'updates' | 'shortcuts' | 'sync'
 
-export default function SettingsDialog({ state, changeMotion, changeBackground, languageMode, changeLanguage, update, updateFocus, communityFocus, changeCommunity }: {
+export default function SettingsDialog({ navStyle, changeNavStyle, state, changeMotion, changeBackground, languageMode, changeLanguage, update, updateFocus, communityFocus, changeCommunity }: {
+  navStyle: "text" | "both" | "icons"
+  changeNavStyle: (mode: "text" | "both" | "icons") => void
   state: AppState
   changeMotion: (value: boolean) => void
   changeBackground: (value: boolean) => void
@@ -29,6 +33,7 @@ export default function SettingsDialog({ state, changeMotion, changeBackground, 
   changeCommunity: (value: boolean) => Promise<void>
 }) {
   const user = useAccount()
+  const en = getLanguage() === 'en'
   const admin = user?.app_metadata.nova_admin === true
   const heading = useRef<HTMLHeadingElement>(null)
   const updatesHeading = useRef<HTMLHeadingElement>(null)
@@ -55,9 +60,9 @@ export default function SettingsDialog({ state, changeMotion, changeBackground, 
   return <section className="settings-page" aria-labelledby="settings-title">
     <header className="settings-heading"><h1 ref={heading} id="settings-title" tabIndex={-1}>{t('Настройки')}</h1></header>
     <div className="settings-grid">
-      <nav className="settings-sections" aria-label={t('Разделы настроек')}>
+      <Glass role="navigation" className="settings-sections" aria-label={t('Разделы настроек')}>
         {sections.map(({ id, label, icon: Icon }) => <button key={id} type="button" data-section={id} aria-pressed={section === id} onClick={() => selectSection(id)}><Icon size={18}/><span>{label}</span></button>)}
-      </nav>
+      </Glass>
       <div className="settings-panels">
         {section === 'account' && <section className="settings-panel">
           <h2>{t('Аккаунт')}</h2>
@@ -68,6 +73,18 @@ export default function SettingsDialog({ state, changeMotion, changeBackground, 
         {section === 'admin' && admin && <AudiencePanel/>}
         {section === 'interface' && <section className="settings-panel" aria-labelledby="settings-interface-title">
           <h2 id="settings-interface-title">{t('Интерфейс')}</h2>
+          <div className="setting-row nav-style-setting">
+            <div className="setting-copy"><h3 id="nav-style-title">{en ? 'Navigation' : 'Навигация'}</h3>
+              <p>{en ? 'Narrow windows use icons.' : 'В узком окне остаются только иконки.'}</p>
+            </div>
+            <div className="nav-style-options" role="radiogroup" aria-labelledby="nav-style-title">
+              {(['text','both','icons'] as const).map(mode => <label key={mode}>
+                <input type="radio" name="nav-style" value={mode} checked={navStyle === mode} onChange={()=>changeNavStyle(mode)}/>
+                {mode !== 'text' && <NavigationIcon name="home"/>}
+                {mode === 'text' ? (en ? 'Text' : 'Текст') : mode === 'both' ? (en ? 'With text' : 'С текстом') : (en ? 'Icons' : 'Иконки')}
+              </label>)}
+            </div>
+          </div>
           <GenreSetting/>
           <div className="setting-row"><div className="setting-copy"><h3>{t('Язык интерфейса')}</h3></div>
             <Select label={t('Язык интерфейса')} value={languageMode} options={[{ value: 'system', label: t('Язык системы') }, { value: 'ru', label: 'Русский' }, { value: 'en', label: 'English' }]} onChange={value => void changeLanguage(value === 'ru' || value === 'en' ? value : 'system')}/>
@@ -102,7 +119,7 @@ function UpdatePanel({ update, heading }: { update: UpdateStatus; heading: RefOb
   const noteText = notes?.version === notesVersion ? notes.text : null
   const label = status === 'checking' ? t('Проверяем обновления…')
     : status === 'downloading' ? t('Загружаем NOVA {0}', update.version)
-    : status === 'ready' ? t('NOVA {0} готова к установке', update.version)
+    : status === 'ready' ? t('Обновление установится автоматически при выходе из NOVA.')
     : status === 'installing' ? t('Устанавливаем NOVA {0}…', update.version)
     : status === 'external' ? t('Доступна версия {0}', update.version)
     : status === 'error' ? t('Не удалось загрузить обновление.')
@@ -121,21 +138,38 @@ function UpdatePanel({ update, heading }: { update: UpdateStatus; heading: RefOb
         <progress max={100} value={update.progress ?? undefined} aria-label={t('Загрузка обновления')}/>
         {update.progress !== null && <span aria-hidden="true">{update.progress}%</span>}
       </div>}
-      {action && <button className={status === 'ready' ? 'primary-button' : 'quiet-button'} onClick={async () => {
+      {action && <GlassButton className={status === 'ready' ? 'primary-button' : 'quiet-button'} onClick={async () => {
         setActionFailed(false)
         try {
           if (status === 'ready' || status === 'external') await window.kadr!.applyUpdate()
           else await window.kadr!.checkUpdate()
         } catch { setActionFailed(true) }
-      }}>{action}</button>}
+      }}>{action}</GlassButton>}
     </div>
     <section className="settings-release-notes" aria-labelledby="release-notes-title">
       <h3 id="release-notes-title">{t('Что нового')} · {notesVersion}</h3>
-      {noteText && <div className="settings-release-text">{noteText.replace(/^#+\s+.*(?:\r?\n|$)/, '').trim()}</div>}
-      <button type="button" className="quiet-button" onClick={()=>void window.kadr?.navigate('external-url',
+      {noteText && <ReleaseNotes text={noteText}/>}
+      <GlassButton type="button" className="quiet-button" onClick={()=>void window.kadr?.navigate('external-url',
         'https://github.com/DeLorean-bot/NOVA/releases/tag/v' + encodeURIComponent(notesVersion)
-      )}>{t('Открыть релиз')}</button>
+      )}>{t('Открыть релиз')}</GlassButton>
     </section>
     {actionFailed && <p role="alert">{t('Не удалось выполнить действие')}</p>}
   </section>
+}
+
+function ReleaseNotes({ text }: { text: string }) {
+  const blocks: { list: boolean; lines: string[] }[] = []
+  for (const line of text.trim().replace(/^#+\s+.*(?:\r?\n|$)/, '').split(/\r?\n/)) {
+    const item = /^\s*[-*+]\s+(.+)/.exec(line)
+    const last = blocks[blocks.length - 1]
+    if (item && last?.list) last.lines.push(item[1])
+    else if (line.trim()) blocks.push({ list: !!item, lines: [item?.[1] ?? line.trim()] })
+  }
+  const format = (line: string) => line.split(/(\*\*.+?\*\*|`[^`]+`)/g).map((part, i) =>
+    i % 2 === 0 ? part : <strong key={i}>{part.startsWith('**') ? part.slice(2,-2) : part.slice(1,-1)}</strong>)
+  return <div className="settings-release-text">
+    {blocks.map((block, i) => block.list
+      ? <ul key={i}>{block.lines.map((line, j) => <li key={j}>{format(line)}</li>)}</ul>
+      : <p key={i}>{format(block.lines[0])}</p>)}
+  </div>
 }

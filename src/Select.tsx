@@ -1,3 +1,4 @@
+import { Button as GlassButton, Glass } from 'glisse'
 import { t } from './i18n'
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { createPortal } from 'react-dom'
@@ -75,7 +76,7 @@ export function Select({ value, options, onChange, label, className = '', typeah
     return()=>{document.removeEventListener('scroll',scroll,true);window.removeEventListener('resize',place);popup.hidePopover()}
   },[open,options.length,label,id,native.enabled])
   return <>
-    <button ref={trigger} type="button" role="combobox" aria-label={label} aria-description={playbackIcon && selected ? t(selected.label) : undefined} aria-haspopup="listbox" aria-expanded={open} aria-controls={open&&!native.enabled?id:undefined} disabled={!alternatives.length} data-icon={selected?.icon} className={`select-trigger ${className}${playbackIcon?' playback-select':''}`} onClick={event=>{if(open)close();else{focusMenu.current=event.detail===0?'first':null;setOpen(true)}}} onKeyDown={event=>{
+    <GlassButton ref={trigger} type="button" role="combobox" aria-label={label} aria-description={playbackIcon && selected ? t(selected.label) : undefined} aria-haspopup="listbox" aria-expanded={open} aria-controls={open&&!native.enabled?id:undefined} disabled={!alternatives.length} data-icon={selected?.icon} className={`select-trigger ${className}${playbackIcon?' playback-select':''}`} onClick={event=>{if(open)close();else{focusMenu.current=event.detail===0?'first':null;setOpen(true)}}} onKeyDown={event=>{
       findByYear(event)
       if(event.key==='ArrowDown'||event.key==='ArrowUp'){event.preventDefault();focusMenu.current=event.key==='ArrowUp'?'last':'first';if(open&&native.enabled)native.focus(focusMenu.current);else if(open){const items=[...menu.current!.querySelectorAll<HTMLButtonElement>('[role=option]')];(focusMenu.current==='last'?items.at(-1):items[0])?.focus()}else setOpen(true)}
       if(event.key==='Escape'&&open){event.preventDefault();close(true)}
@@ -83,8 +84,8 @@ export function Select({ value, options, onChange, label, className = '', typeah
       <PlayerScreen/>
       <span className="playback-select-value">{selected ? t(selected.label) : value}</span>
     </> : <>{leading}{prefix && <span className="select-prefix">{prefix}</span>}{selected&&optionIcon(selected)&&<MenuIcon name={optionIcon(selected)!}/>}<span>{selected ? t(selected.label) : value}</span></>}
-    {!playbackIcon && alternatives.length > 0&&<ChevronDown size={14}/>}</button>
-    {open&&!native.enabled&&createPortal(<div ref={menu} id={id} className={`control-menu${playbackIcon?' playback-options-menu':''}`} popover="manual" role="listbox" aria-label={label} onKeyDown={event=>{
+    {alternatives.length > 0 && <ChevronDown size={14} aria-hidden="true"/>}</GlassButton>
+    {open&&!native.enabled&&createPortal(<Glass ref={menu} id={id} className={`control-menu${playbackIcon?' playback-options-menu':''}`} popover="manual" role="listbox" aria-label={label} onKeyDown={event=>{
       findByYear(event)
       const buttons=[...menu.current!.querySelectorAll<HTMLButtonElement>('[role=option]')],index=buttons.indexOf(document.activeElement as HTMLButtonElement)
       if(event.key==='Escape'){event.preventDefault();event.stopPropagation();close(true)}
@@ -105,7 +106,7 @@ export function Select({ value, options, onChange, label, className = '', typeah
           {playbackIcon && option.secondary && <span className="playback-quality">{option.secondary}</span>}
         </button>
       })}
-    </div>,document.body)}
+    </Glass>,document.body)}
   </>
 }
 
@@ -113,6 +114,5 @@ function PlayerScreen() {
   return <svg className="playback-source-icon" aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
     <rect x="2" y="4" width="20" height="16" rx="3.5"/>
     <path className="source-play" d="M10 8.5v7l5.5-3.5Z"/>
-    <path className="source-progress" d="M6 16.8h12" pathLength="1"/>
   </svg>
 }

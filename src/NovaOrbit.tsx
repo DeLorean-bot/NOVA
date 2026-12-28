@@ -56,7 +56,7 @@ export function NovaOrbit({ still }: { still: boolean }) {
     const start = performance.now()
     let frame = 0
     const draw = (now: number) => {
-      const elapsed = (now - start) / 1520
+      const elapsed = (now - start) / 470
       const t = clamp(elapsed)
       ctx.setTransform(2, 0, 0, 2, 400, 400)
       ctx.clearRect(-200, -200, 400, 400)
@@ -66,8 +66,8 @@ export function NovaOrbit({ still }: { still: boolean }) {
         const alpha = clamp(t * 8) * clamp((1 - t) * 5)
         ctx.save()
         ctx.fillStyle = color
-        for (let j = 0; j < 140; j++) {
-          const age = j / 140
+        for (let j = 0; j < 60; j++) {
+          const age = j / 60
           const [px,py] = orbit(Math.max(0, t - age * .18), i)
           ctx.globalAlpha = alpha * (1 - age) * .86
           ctx.fillRect(px + Math.sin(j * 33) * age * 32, py + Math.cos(j * 7) * age * 32, 1.5, 1.5)

@@ -59,6 +59,8 @@ def webBuild = tasks.register('buildMobileWeb', Exec) {
     inputs.property 'novaUrl', System.getenv('VITE_NOVA_SUPABASE_URL') ?: ''
     inputs.property 'novaPublishableKey', System.getenv('VITE_NOVA_SUPABASE_PUBLISHABLE_KEY') ?: ''
     inputs.dir new File(rootProject.projectDir, 'web')
+    inputs.file new File(desktopRoot, 'glisse-optics.ts')
+    inputs.dir new File(desktopRoot, 'packages/glisse')
     inputs.dir new File(desktopRoot, 'src')
     inputs.file new File(desktopRoot, 'electron/menu-icons.css')
     inputs.file new File(desktopRoot, 'electron/alloha.png')

@@ -4,7 +4,7 @@ import { mergeMovieDetails, movieUnavailable } from './movie-availability'
 import { OpinionButtons } from './OpinionButtons'
 import { MoviePoster } from './MoviePoster'
 import { useEffect, useRef, useState } from 'react'
-import { Bell, Bookmark, Check, ExternalLink, Film, RotateCw } from './icons'
+import { Bell, Bookmark, Check, ExternalLink, Clapperboard, Info, RotateCw } from './icons'
 import type { CommunityRating, Movie, TomatoRating } from './types'
 import './movie-details.css'
 import freshTomato from './assets/rotten-tomatoes.svg'
@@ -25,6 +25,7 @@ export default function MovieDetails({ initial, progress, saved, followed, busy,
   const [revision, retry] = useState(0)
   const [tomato, setTomato] = useState<TomatoRating | null>(null)
   const [communityRating, setCommunityRating] = useState<CommunityRating | null>(null)
+  const [showRatingInfo,setShowRatingInfo] = useState(false)
   const [ratingsBusy, setRatingsBusy] = useState(false)
   const [trailerBusy, setTrailerBusy] = useState(false)
   useEffect(() => { dialog.current?.querySelector<HTMLElement>('h1')?.focus({preventScroll:true}) }, [])
@@ -59,7 +60,10 @@ export default function MovieDetails({ initial, progress, saved, followed, busy,
   const actionLabel = busy ? t("Ищем доступные плееры") : unavailable ? followed ? t("Отслеживается") : upcoming ? t("Буду ждать") : t("Сообщить о появлении") : t(watchLabel)
   return <section ref={dialog} className="movie-detail movie-detail-page" aria-labelledby="movie-detail-title">
     <div className="movie-detail-grid">
-      <div className="detail-art"><MoviePoster movie={movie} lazy={false}/></div>
+      <div className="detail-poster-column">
+        <div className="detail-art"><MoviePoster movie={movie} lazy={false}/></div>
+        <OpinionButtons movie={movie} taste={taste} rate={rate}/>
+      </div>
       <div className="detail-copy">
         <p className="detail-kicker">{[movie.type === 'series' ? t("Сериал") : t("Фильм"), upcoming?t("Премьера {0}", premiere):movie.year, movie.runtime && t("{0} мин", movie.runtime), movie.age && `${movie.age}+`].filter(Boolean).join(' · ')}</p>
         <h1 id="movie-detail-title" tabIndex={-1}>{movie.title}</h1>
@@ -68,25 +72,47 @@ export default function MovieDetails({ initial, progress, saved, followed, busy,
         <div className="detail-controls">
           {!unavailable && <DetailProgress movie={progress}/>}
           <div className="detail-main-actions">
-            <button type="button" className="primary-button detail-watch" onClick={() => unavailable ? follow(movie) : watch(movie)} disabled={busy || (unavailable && followed)} aria-busy={busy}>
-              {busy ? <RotateCw size={18} className="spin"/> : unavailable ? <Bell size={20}/> : <span className="detail-play-icon" aria-hidden="true"/>}
+            <button type="button" className="detail-watch" onClick={() => unavailable ? follow(movie) : watch(movie)} disabled={busy || (unavailable && followed)} aria-busy={busy}>
+              {busy ? <RotateCw size={18} className="spin"/> : unavailable ? <Bell size={20}/> : <svg className="detail-play-icon" viewBox="0 0 15 16" aria-hidden="true"><path d="M1 2Q1 0 3 1L14 7Q15.5 8 14 9L3 15Q1 16 1 14Z"/></svg>}
               <span className="detail-watch-copy" role={busy ? 'status' : undefined}>{actionLabel}</span>
             </button>
-            <button className="quiet-button detail-trailer" data-icon="Film" onClick={trailer} disabled={trailerBusy}>{trailerBusy ? <RotateCw size={18} className="spin" /> : <Film size={18} />}{movie.trailer ? t("Трейлер") : t("Трейлеры на Кинопоиске")}</button>
-            <button className={`icon-button detail-save ${saved ? 'saved' : ''}`} aria-label={saved ? t("Убрать из коллекции") : t("В коллекцию")} aria-pressed={saved} onClick={() => favorite(movie)}>{saved ? <Check size={21} /> : <Bookmark size={21} />}</button>
+            <button type="button" className="detail-trailer" onClick={trailer} disabled={trailerBusy} aria-busy={trailerBusy}
+              title={movie.trailer ? undefined : t("Трейлеры на Кинопоиске")}>
+              {trailerBusy ? <RotateCw size={18} className="spin"/> : <Clapperboard size={18}/>}
+              {t("Трейлер")}{!movie.trailer && <ExternalLink size={14}/>}
+            </button>
+            <button title={saved ? t("Убрать из коллекции") : t("В коллекцию")} className={`detail-save ${saved ? 'saved' : ''}`} aria-label={saved ? t("Убрать из коллекции") : t("В коллекцию")} aria-pressed={saved} onClick={() => favorite(movie)}>{saved ? <Check size={21} /> : <Bookmark size={21} />}</button>
           </div>
         </div>
-        <div className="movie-ratings" role="group" aria-label={t("Рейтинги")}>
-          {movie.rating !== null && <button className="movie-rating" onClick={() => openRating(`https://www.kinopoisk.ru/${movie.type}/${movie.id}/`)}><span className="kp-rating-logo" aria-hidden="true">{t("КП")}</span><span><strong>{movie.rating.toFixed(1)}<small>/10</small></strong><span className="rating-provider">{t("Кинопоиск")}</span></span></button>}
-          {movie.imdbRating&&<button className="movie-rating" disabled={!movie.imdbId} onClick={() => openRating(`https://www.imdb.com/title/${movie.imdbId}/`)}><span className="imdb-rating-logo" aria-hidden="true">IMDb</span><span><strong>{movie.imdbRating.toFixed(1)}<small>/10</small></strong><span className="rating-provider">IMDb</span></span></button>}
-          {tomato?.rating&&<button className="movie-rating tomato-rating" disabled={!tomato?.url} onClick={() => tomato?.url && openRating(tomato.url)} aria-description={t("Tomatometer — доля положительных рецензий критиков")}><Tomato score={tomato.rating.score} /><span><strong>{`${tomato.rating.score}%`}</strong><span className="rating-provider">Tomatometer</span></span></button>}
-          {communityRating && <div className="movie-rating community-rating"><span className="community-rating-logo" aria-hidden="true">NOVA</span><span><strong>{communityRating.average.toFixed(1)}<small>/10</small></strong><span className="rating-provider">{t('Оценок NOVA · {0}', communityRating.count)}</span></span></div>}
+        <div className="movie-ratings" role="group" aria-label={t("Рейтинги")} aria-busy={ratingsBusy}>
+          {movie.rating != null && <button className="movie-rating" onClick={() => openRating(`https://www.kinopoisk.ru/${movie.type}/${movie.id}/`)}>
+            <span className="rating-provider">{t("Кинопоиск")}</span>
+            <strong>{movie.rating.toFixed(1)}<small>/10</small></strong>
+          </button>}
+          {movie.imdbRating != null && <button className="movie-rating" disabled={!movie.imdbId} onClick={() => openRating(`https://www.imdb.com/title/${movie.imdbId}/`)}>
+            <span className="imdb-rating-logo">IMDb</span>
+            <strong>{movie.imdbRating.toFixed(1)}<small>/10</small></strong>
+          </button>}
+          {tomato?.rating && <>
+            <button className="movie-rating tomato-rating" disabled={!tomato.url} onClick={() => tomato.url && openRating(tomato.url)}>
+              <Tomato score={tomato.rating.score}/><span className="rating-provider">Rotten Tomatoes</span>
+              <strong>{tomato.rating.score}%</strong>
+            </button>
+            <button type="button" className="rating-info" aria-expanded={showRatingInfo} aria-controls="rating-details"
+              aria-label={t("Tomatometer — доля положительных рецензий критиков")} onClick={()=>setShowRatingInfo(value=>!value)}><Info size={17}/></button>
+          </>}
+          {communityRating && <div className="movie-rating">
+            <span className="rating-provider">{t('Оценок NOVA · {0}', communityRating.count)}</span>
+            <strong>{communityRating.average.toFixed(1)}<small>/10</small></strong>
+          </div>}
         </div>
-        {(ratingsBusy||tomato?.rating)&&<div className="detail-rating-note" role="status">{ratingsBusy ? t("Обновляем рейтинги…") : tomato?.rating?.source === 'Wikidata' ? t("Rotten Tomatoes · данные Wikidata на {0}", new Date(tomato.rating.checkedAt).toLocaleDateString(getLanguage())) : t("Rotten Tomatoes · оценки критиков")}</div>}
+        {tomato?.rating && <div hidden={!showRatingInfo} id="rating-details" className="detail-rating-note">
+          {t("Tomatometer — доля положительных рецензий критиков")}.
+          {tomato.rating.source === 'Wikidata' && <div>{t("Rotten Tomatoes · данные Wikidata на {0}", new Date(tomato.rating.checkedAt).toLocaleDateString(getLanguage()))}</div>}
+        </div>}
         <section className="detail-synopsis" aria-label={t("Описание")}><h2>{movie.type === 'series' ? t('О сериале') : t('О фильме')}</h2><p>{movie.description || (loading ? t("Загружаем описание…") : t("Описание пока не добавлено в источник."))}</p></section>
         {(movie.directors || movie.actors || movie.country) && <dl className="detail-credits">{movie.directors && <><dt>{t("Режиссёр")}</dt><dd>{movie.directors}</dd></>}{movie.actors && <><dt>{t("В ролях")}</dt><dd>{movie.actors}</dd></>}{movie.country && <><dt>{t("Страна")}</dt><dd>{movie.country}</dd></>}</dl>}
         {error && <p className="detail-load-error" role="alert">{t("Не удалось обновить сведения.")}<button className="text-button" onClick={() => retry(v => v + 1)}>{t("Повторить")}</button></p>}
-        <OpinionButtons movie={movie} taste={taste} rate={rate}/>
         <div className="detail-links">
           {!unavailable&&<button className="text-button" data-icon="Bell" disabled={followed} onClick={() => follow(movie)}><Bell size={17} />{followed ? t("Вы ждёте этот релиз") : t("Сообщить о появлении")}</button>}
           {(!movie.vibixId || movie.id < 900_000_000_000) && <button className="text-button" onClick={() => openRating(`https://www.kinopoisk.ru/${movie.type}/${movie.id}/`)}>{t("На Кинопоиске")}<ExternalLink size={14} /></button>}

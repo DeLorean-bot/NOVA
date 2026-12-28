@@ -26,10 +26,9 @@ button > .provider-mark[data-provider="Turbo" i] { background-image: url('./turb
   :root:not([data-motion=off]) button[data-icon] > :is(.icon,.material-symbol,svg):first-child {
     transition: rotate 220ms ease-out, scale 170ms ease-out, translate 170ms ease-out;
   }
-  :root:not([data-motion=off]) button:active > .provider-mark { scale: .9; }
 }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  :root:not([data-motion=off]) button:is(:hover,:focus-visible):not(:active) > .provider-mark { scale: 1.09; translate: 0 -1px; }
+  :root:not([data-motion=off]) button:is(:hover,:focus-visible) > .provider-mark { scale: 1.09; translate: 0 -1px; }
   :root:not([data-motion=off]) button[data-icon]:enabled:is(:hover,:focus-visible) > :is(.icon,.material-symbol,svg):first-child {
     rotate: var(--menu-turn,0deg);
     translate: 0 var(--menu-lift,0px);

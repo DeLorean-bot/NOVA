@@ -1,3 +1,4 @@
+import { Button as GlassButton, Glass } from 'glisse'
 import { t } from './i18n'
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -33,8 +34,8 @@ export function PlayerMenu({ related, reload }: { related?: () => void; reload: 
     return () => { window.removeEventListener('resize', place); popup.hidePopover() }
   }, [open,native.enabled])
   return <>
-    <button className="icon-button playback-menu-trigger" ref={trigger} aria-label={t("Меню плеера")} aria-haspopup="menu" aria-expanded={open} aria-controls={open && !native.enabled ? id : undefined} onClick={event => {focusMenu.current=event.detail===0;open?close():setOpen(true)}} onKeyDown={event=>{if(event.key==='Escape'&&open){event.preventDefault();close()}if(event.key==='ArrowDown'){event.preventDefault();focusMenu.current=true;if(open&&native.enabled)native.focus('first');else if(open)menu.current?.querySelector<HTMLButtonElement>('button')?.focus();else setOpen(true)}}}><Settings size={19}/></button>
-    {open && !native.enabled && createPortal(<div className="control-menu player-menu" ref={menu} id={id} role="menu" aria-label={t("Действия плеера")} popover="manual" onKeyDown={e => {
+    <GlassButton className="icon-button playback-menu-trigger" ref={trigger} aria-label={t("Меню плеера")} aria-haspopup="menu" aria-expanded={open} aria-controls={open && !native.enabled ? id : undefined} onClick={event => {focusMenu.current=event.detail===0;open?close():setOpen(true)}} onKeyDown={event=>{if(event.key==='Escape'&&open){event.preventDefault();close()}if(event.key==='ArrowDown'){event.preventDefault();focusMenu.current=true;if(open&&native.enabled)native.focus('first');else if(open)menu.current?.querySelector<HTMLButtonElement>('button')?.focus();else setOpen(true)}}}><Settings size={19}/></GlassButton>
+    {open && !native.enabled && createPortal(<Glass className="control-menu player-menu" ref={menu} id={id} role="menu" aria-label={t("Действия плеера")} popover="manual" onKeyDown={e => {
       const buttons = [...menu.current!.querySelectorAll<HTMLButtonElement>('button')], index = buttons.indexOf(document.activeElement as HTMLButtonElement)
       if (e.key === 'Escape') { e.preventDefault(); close() }
       if (e.key === 'Tab') {trigger.current?.focus();close(false)}
@@ -43,6 +44,6 @@ export function PlayerMenu({ related, reload }: { related?: () => void; reload: 
     }}>
       {related && <button role="menuitem" data-icon="Film" onClick={() => { close(); related() }}><Film size={18}/><span>{t('Актёры и похожие фильмы')}</span></button>}
       <button role="menuitem" data-icon="RotateCw" onClick={() => { close(); reload() }}><RotateCw size={18}/><span>{t("Обновить плеер")}</span></button>
-    </div>, document.body)}
+    </Glass>, document.body)}
   </>
 }

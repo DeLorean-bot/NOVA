@@ -67,7 +67,7 @@ struct Setup {
     HANDLE installProcess{}, handoffThread{};
     SetupUpdate update;
     ReleaseFeed feed;
-    std::wstring installer, product, userPath, machinePath, selectedPath, launchPath, pathError, testProfile;
+    std::wstring version, installer, product, userPath, machinePath, selectedPath, launchPath, pathError, testProfile;
     Image *logo{};
     std::unique_ptr<Bitmap> frost;
     Page page{Page::Folder};
@@ -296,11 +296,14 @@ void Setup::layoutControls() const {
     };
     move(minimize, viewWidth - 76, 6);
     move(close, viewWidth - 40, 6);
-    move(path, Margin + 12, expanded ? 144 : 116);
-    move(browse, expanded ? 244 : 340, expanded ? 185 : 104);
-    move(scope, Margin, expanded ? 187 : 156);
-    if (page == Page::Folder) move(primary, expanded ? 204 : 300, expanded ? 386 : 192);
+    move(path, Margin + 12, expanded ? 188 : 116);
+    move(browse, expanded ? 244 : 340, expanded ? 238 : 104);
+    move(scope, Margin, expanded ? 240 : 156);
+    if (page == Page::Folder || page == Page::Connecting) move(primary, expanded ? Margin : 300, expanded ? 388 : 192);
     else move(primary, ((expanded ? InstallPane : Width) - 124) / 2, expanded ? 258 : 154);
+    const bool wide = expanded && (page == Page::Connecting || page == Page::Folder);
+    SetWindowPos(primary, nullptr, 0, 0, px(wide ? 304 : 124), px(wide ? 44 : 40),
+                 SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
 }
 
 void Setup::requestLauncherSize(bool open) {
@@ -396,7 +399,8 @@ void Setup::render(HDC dc, bool glass) const {
     RECT chip{};
     const bool showFrost = frost && showingProgress() && expandStart;
     const std::wstring message = status();
-    if (busy() || updating()) {
+    const bool configuring = (page == Page::Folder || page == Page::Connecting) && (!canExpand || expanded);
+    if (!configuring && (busy() || updating())) {
         SIZE measured{};
         const HGDIOBJ previous = SelectObject(dc, font);
         GetTextExtentPoint32W(dc, message.c_str(), static_cast<int>(message.size()), &measured);
@@ -425,8 +429,8 @@ void Setup::render(HDC dc, bool glass) const {
         if (logo && logo->GetLastStatus() == Ok) graphics.DrawImage(logo, Rect(px(12), px(11), px(84), px(22)));
         drawCaptionButton(graphics, minimize, rect(viewWidth - 76, 6, 32, 32));
         drawCaptionButton(graphics, close, rect(viewWidth - 40, 6, 32, 32));
-        if (page == Page::Folder && (!canExpand || expanded)) {
-            roundFill(graphics, rect(Margin, expanded ? 132 : 104, 304, 40), px(10), Field, GetFocus() == path ? Blue : Border);
+        if (configuring) {
+            roundFill(graphics, rect(Margin, expanded ? 176 : 104, 304, 40), px(10), Field, GetFocus() == path ? Blue : Border);
         } else if (busy() || updating()) {
             const auto fade = page == Page::Completing ? reveal() : 0.0f;
             roundFill(graphics, chip, px(12), blend(Field, Canvas, fade), blend(Border, Canvas, fade));
@@ -441,13 +445,26 @@ void Setup::render(HDC dc, bool glass) const {
     }
 
     const int panelWidth = expanded ? InstallPane : Width;
-    if (page == Page::Folder && (!canExpand || expanded)) {
-        write(dc, rect(Margin, expanded ? 68 : 64, panelWidth - 2 * Margin, 28), title, Text,
-              t(L"Installation folder", L"Папка установки"), DT_SINGLELINE | DT_VCENTER);
+    if (configuring) {
+        const auto heading = t(L"Install NOVA", L"Установка NOVA");
+        write(dc, rect(Margin, expanded ? 72 : 60, panelWidth - 2 * Margin, 30), title, Text,
+              heading, DT_SINGLELINE | DT_VCENTER);
+        if (expanded) {
+            const auto info = t(L"Version ", L"Версия ") + version + L"    ·    Windows x64";
+            write(dc, rect(Margin, 106, 304, 22), font, Muted, info.c_str(), DT_SINGLELINE);
+            write(dc, rect(Margin, 148, 304, 22), label, Text, t(L"Installation folder", L"Папка установки"), DT_SINGLELINE);
+            if (machinePath.empty()) write(dc, rect(Margin, 238, 210, 40), font, Muted,
+                t(L"Only for this user", L"Только для меня"), DT_SINGLELINE | DT_VCENTER);
+            if (pathError.empty() && !updateUnavailable)
+                write(dc, rect(Margin, 324, 304, 54), font, Muted,
+                    t(L"Updates install automatically when you quit NOVA.", L"Обновления устанавливаются автоматически при выходе из NOVA."), DT_WORDBREAK);
+        } else {
+            write(dc, rect(290, 60, 134, 30), font, Muted, version.c_str(), DT_SINGLELINE | DT_VCENTER | DT_RIGHT);
+        }
         if (!pathError.empty()) {
-            write(dc, rect(Margin, expanded ? 344 : 198, 260, 40), font, RGB(255, 164, 157), pathError.c_str(), DT_WORDBREAK);
+            write(dc, rect(Margin, expanded ? 320 : 182, expanded ? 304 : 260, 60), font, RGB(255, 164, 157), pathError.c_str(), DT_WORDBREAK);
         } else if (updateUnavailable) {
-            write(dc, rect(Margin, expanded ? 340 : 192, 262, 40), font, Muted,
+            write(dc, rect(Margin, expanded ? 320 : 192, 262, 40), font, Muted,
                   t(L"Couldn’t check for updates", L"Не удалось проверить обновления"), DT_SINGLELINE | DT_VCENTER);
         }
     } else if (busy() || updating()) {
@@ -471,33 +488,43 @@ void Setup::drawFeed(HDC dc) const {
     constexpr int width = LauncherWidth - left - Margin;
     const float fade = std::min(1.0f, (expansion - 0.55f) / 0.45f);
     const auto tint = [fade](COLORREF color) { return blend(Canvas, color, fade); };
-    const auto state = feed.state.load();
+    // Draw the bundled release first, even when the online history is unavailable.
     {
         Graphics graphics(dc);
-        Pen divider(colorref(tint(RGB(39, 42, 53))));
-        graphics.DrawLine(&divider, px(InstallPane), px(64), px(InstallPane), px(432));
-        if (state == FeedState::Ready) {
-            graphics.SetSmoothingMode(SmoothingModeAntiAlias);
-            for (size_t i = 0; i < feed.notes.size(); ++i) {
-                roundFill(graphics, rect(left, 114 + 106 * static_cast<int>(i), width, 94), px(14),
-                          tint(RGB(21, 23, 29)), tint(RGB(41, 44, 54)));
-            }
+        graphics.SetSmoothingMode(SmoothingModeAntiAlias);
+        const Rect bounds(px(InstallPane), px(HeaderHeight), px(LauncherWidth - InstallPane), px(LauncherHeight - HeaderHeight));
+        LinearGradientBrush background(bounds, colorref(tint(RGB(28, 38, 68))), colorref(Canvas), 72.0f);
+        graphics.FillRectangle(&background, bounds);
+        for (int i = 0; i < 40; ++i) {
+            const float offset = static_cast<float>(i) / 39;
+            Pen line(colorref(tint(blend(RGB(35, 51, 91), RGB(90, 130, 250), offset * offset))), 1.0f);
+            graphics.DrawBezier(&line, px(InstallPane), px(185 + i),
+                px(510), px(280 - i * 3), px(610), px(78 + i * 4), px(LauncherWidth), px(136 - i));
         }
     }
-    write(dc, rect(left, 68, 216, 28), title, tint(Text), t(L"What’s new", L"Что нового"), DT_SINGLELINE | DT_VCENTER);
-    if (state != FeedState::Ready) {
-        write(dc, rect(left, 124, width, 32), font, tint(Muted),
-              state == FeedState::Loading ? t(L"Loading releases…", L"Загружаем релизы…")
-                                          : t(L"Releases are unavailable", L"Не удалось загрузить релизы"), DT_SINGLELINE);
-        return;
+    write(dc, rect(left, 68, 216, 28), title, tint(Text), t(L"What's new", L"Что нового"), DT_SINGLELINE | DT_VCENTER);
+    write(dc, rect(left, 240, width, 26), label, tint(Text),
+        t(L"Faster browsing", L"Быстрый переход к фильму"), DT_SINGLELINE);
+    write(dc, rect(left, 265, width, 55), font, tint(Muted),
+        t(L"Movie details open sooner. NOVA prepares playback as you browse the details.",
+          L"Карточки открываются быстрее. Пока вы читаете описание, NOVA уже ищет доступные плееры."), DT_WORDBREAK);
+    const auto state = feed.state.load();
+    const ReleaseNote *previous = nullptr;
+    if (state == FeedState::Ready) {
+        for (const auto &note : feed.notes) {
+            if (note.title != L"NOVA " + version) { previous = &note; break; }
+        }
     }
-    int top = 114;
-    for (const auto &release : feed.notes) {
-        write(dc, rect(left + 14, top + 10, width - 142, 24), label, tint(Text), release.title.c_str(), DT_SINGLELINE | DT_VCENTER);
-        write(dc, rect(left + width - 124, top + 10, 110, 24), font, tint(Muted), release.date.c_str(),
-              DT_RIGHT | DT_SINGLELINE | DT_VCENTER);
-        write(dc, rect(left + 14, top + 36, width - 28, 54), font, tint(Muted), release.summary.c_str(), DT_WORDBREAK | DT_END_ELLIPSIS);
-        top += 106;
+    if (previous && russian) {
+        write(dc, rect(left, 344, width, 22), label, tint(Text), previous->title.c_str(), DT_SINGLELINE);
+        write(dc, rect(left, 344, width, 22), font, tint(Muted), previous->date.c_str(), DT_SINGLELINE | DT_RIGHT);
+        write(dc, rect(left, 370, width, 55), font, tint(Muted), previous->summary.c_str(), DT_WORDBREAK | DT_END_ELLIPSIS);
+    } else {
+        write(dc, rect(left, 344, width, 22), label, tint(Text),
+              t(L"Your library", L"Ваша медиатека"), DT_SINGLELINE);
+        write(dc, rect(left, 370, width, 60), font, tint(Muted),
+              t(L"Sign in to link your existing collection and viewing history to your account.",
+                L"Войдите в аккаунт, чтобы привязать к нему сохранённые фильмы и историю просмотра."), DT_WORDBREAK);
     }
 }
 
@@ -582,12 +609,12 @@ void Setup::drawButton(const DRAWITEMSTRUCT &info) const {
     {
         Graphics graphics(info.hDC);
         graphics.SetSmoothingMode(SmoothingModeAntiAlias);
-        graphics.Clear(colorref(Canvas));
-        const COLORREF color = main ? (pushed ? RGB(48, 79, 186) : Blue) : (pushed ? Border : Field);
-        roundFill(graphics, info.rcItem, px(main ? 18 : 11), color,
+        graphics.Clear(colorref(info.CtlID == Releases ? RGB(28, 38, 68) : Canvas));
+        const COLORREF color = main && !(info.itemState & ODS_DISABLED) ? (pushed ? RGB(42, 75, 178) : Blue) : (pushed ? Border : Field);
+        roundFill(graphics, info.rcItem, px(main ? 14 : 10), color,
                   focused && (info.itemState & ODS_NOFOCUSRECT) == 0 ? RGB(130, 155, 244) : (main ? color : Border));
     }
-    write(info.hDC, info.rcItem, label, Text, text, DT_CENTER | DT_SINGLELINE | DT_VCENTER);
+    write(info.hDC, info.rcItem, label, info.itemState & ODS_DISABLED ? Muted : Text, text, DT_CENTER | DT_SINGLELINE | DT_VCENTER);
 }
 
 void Setup::showPage(Page next) {
@@ -602,7 +629,7 @@ void Setup::showPage(Page next) {
     }
     page = next;
     updateProgressGlass();
-    const bool folder = page == Page::Folder && (!canExpand || expanded);
+    const bool folder = (page == Page::Connecting || page == Page::Folder) && (!canExpand || expanded);
     ShowWindow(path, folder ? SW_SHOW : SW_HIDE);
     ShowWindow(browse, folder ? SW_SHOW : SW_HIDE);
     ShowWindow(scope, folder && !machinePath.empty() ? SW_SHOW : SW_HIDE);
@@ -611,7 +638,11 @@ void Setup::showPage(Page next) {
     EnableWindow(close, !busy());
     layoutControls();
     SetWindowTextW(scope, allUsers ? t(L"All users  ▾", L"Для всех  ▾") : t(L"Only me  ▾", L"Только для меня  ▾"));
-    SetWindowTextW(primary, page == Page::Ready ? t(L"Open", L"Открыть")
+    EnableWindow(primary, page != Page::Connecting);
+    EnableWindow(scope, page != Page::Connecting);
+    EnableWindow(browse, page != Page::Connecting);
+    SetWindowTextW(primary, page == Page::Connecting ? (expanded ? t(L"Checking for updates…", L"Проверяем обновления…") : t(L"Checking…", L"Проверка…"))
+                : page == Page::Ready ? t(L"Open", L"Открыть")
                 : page == Page::Failed ? t(L"Try again", L"Повторить") : t(L"Install", L"Установить"));
     const bool showAction = folder || page == Page::Ready || page == Page::Failed;
     ShowWindow(primary, showAction ? SW_SHOW : SW_HIDE);
@@ -673,6 +704,19 @@ void Setup::install() {
         SetFocus(path);
         SendMessageW(path, EM_SETSEL, 0, -1);
         pathError = t(L"Choose a shorter installation path.", L"Выберите более короткий путь установки.");
+        InvalidateRect(window, nullptr, FALSE);
+        return;
+    }
+    // Check the nearest existing directory, including custom folders on other volumes.
+    wchar_t parent[MAX_PATH]{};
+    lstrcpynW(parent, selectedPath.c_str(), MAX_PATH);
+    while (!PathFileExistsW(parent) && !PathIsRootW(parent) && PathRemoveFileSpecW(parent)) {}
+    ULARGE_INTEGER available{};
+    if (!PathIsDirectoryW(parent) || (GetDiskFreeSpaceExW(parent, &available, nullptr, nullptr) &&
+                                     available.QuadPart < 1024ULL * 1024 * 1024)) {
+        pathError = !PathIsDirectoryW(parent)
+            ? t(L"Choose an available drive or folder.", L"Выберите доступный диск или папку.")
+            : t(L"Free up 1 GB or choose another drive.", L"Освободите 1 ГБ или выберите другой диск.");
         InvalidateRect(window, nullptr, FALSE);
         return;
     }
@@ -854,6 +898,7 @@ extern "C" int WINAPI NovaShowSetup(const wchar_t *installer, const wchar_t *pro
     Setup setup;
     setup.installer = installer;
     setup.product = product;
+    setup.version = version;
     setup.userPath = userPath;
     setup.machinePath = machinePath;
     setup.russian = PRIMARYLANGID(static_cast<LANGID>(language)) == LANG_RUSSIAN;
@@ -898,7 +943,7 @@ extern "C" int WINAPI NovaShowSetup(const wchar_t *installer, const wchar_t *pro
     auto &area = setup.workArea;
     SystemParametersInfoW(SPI_GETWORKAREA, 0, &area, 0);
     setup.canExpand = area.right - area.left >= setup.px(LauncherWidth) && area.bottom - area.top >= setup.px(LauncherHeight);
-    if (setup.canExpand && !setup.checkRelease) {
+    if (setup.canExpand) {
         setup.expanded = true;
         setup.initialExpanded = true;
         setup.expansion = setup.targetExpansion = 1.0f;
@@ -930,7 +975,8 @@ extern "C" int WINAPI NovaShowSetup(const wchar_t *installer, const wchar_t *pro
         UpdateWindow(window);
         setup.shownAt = GetTickCount64();
         if (setup.canExpand) {
-            if (setup.product == L"NOVA") setup.feed.start(setup.russian);
+            if (setup.product == L"NOVA" && setup.russian) setup.feed.start(true);
+            else setup.feed.state = FeedState::Unavailable;
             SetTimer(window, LayoutTimer, !setup.expanded && setup.animate ? 16 : 80, nullptr);
         }
         if (setup.checkRelease) {

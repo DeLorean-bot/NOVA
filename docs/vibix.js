@@ -95,6 +95,7 @@
   }
   function updateOptions(next) {
     if (!next) return;
+    const previous = state;
     state = next;
     confirmVoice(active('audio'));
     showNext();
@@ -106,7 +107,16 @@
       $('sound').classList.toggle('muted', !state.volume);
       $('sound').setAttribute('aria-label',state.volume ? 'Выключить звук':'Включить звук');
     }
-    if (!options.hidden) render();
+    if (options.hidden) return;
+    // Keep focus and scroll in long lists when only volume, speed or quality changes.
+    if ((panel === 'episodes' || panel === 'seasons') &&
+        previous?.browsingSeason === next.browsingSeason &&
+        sameOptions(previous?.seasons, next.seasons) && sameOptions(previous?.episodes, next.episodes)) return;
+    render();
+  }
+  function sameOptions(a, b) {
+    return Array.isArray(a) && Array.isArray(b) && a.length === b.length &&
+      a.every((item, i) => item.label === b[i].label && item.active === b[i].active);
   }
   function setVolume(value) {
     if (mixer.hidden) return;
@@ -473,8 +483,10 @@
     const event = data.event;
     onPlayback(event,data);
     if (['play','ready','playlist_changed','file','quality_changed','audiotrack_changed'].includes(event)) {
-      clearTimeout(syncTimer);
-      syncTimer = setTimeout(() => control('read'), 450);
+      if (!syncTimer) syncTimer = setTimeout(() => {
+        syncTimer = undefined;
+        control('read');
+      }, 120);
     }
     if (!connected) {
       connected = true;

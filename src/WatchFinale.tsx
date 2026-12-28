@@ -1,3 +1,4 @@
+import { Button as GlassButton, Glass } from 'glisse'
 import { useEffect, useRef, useState } from 'react'
 import { Bookmark, Check, Clapperboard, Play, X } from './icons'
 import { t } from './i18n'
@@ -85,7 +86,7 @@ export function WatchFinale({ movie, next, still, score, saved, busy, suspended,
   }}>
     {backdrop && <img className="finale-backdrop" src={backdrop} alt="" onError={() => setUnavailableArt(art => [...art, backdrop])} />}
     <div className="finale-stage" inert={ratingOpen}>
-      <button type="button" className="icon-button finale-dismiss" aria-label={t('Вернуться к плееру')} onClick={close}><X size={20}/></button>
+      <GlassButton type="button" className="icon-button finale-dismiss" aria-label={t('Вернуться к плееру')} onClick={close}><X size={20}/></GlassButton>
       {next && <div className="finale-trailer" data-preview={Boolean(preview || loading)} ref={slot} aria-label={t('Трейлер')} />}
       <div className="finale-dock">
         <div className="finale-next">
@@ -94,15 +95,15 @@ export function WatchFinale({ movie, next, still, score, saved, busy, suspended,
           {next && <>
             {error && <p className="finale-error" role="status">{error}</p>}
             <div className="finale-actions">
-              <button className="primary-button" type="button" disabled={busy} onClick={() => watch(next)}><Play size={17}/>{t('Смотреть')}</button>
-              <button className="quiet-button" type="button" disabled={loading} onClick={preview ? closeTrailer : () => void openTrailer()}>
+              <GlassButton variant="filled" className="primary-button" type="button" disabled={busy} onClick={() => watch(next)}><Play size={17}/>{t('Смотреть')}</GlassButton>
+              <GlassButton className="quiet-button" type="button" disabled={loading} onClick={preview ? closeTrailer : () => void openTrailer()}>
                 <Clapperboard size={17}/>{t(preview ? 'Закрыть трейлер' : loading ? 'Загружаем трейлер…' : 'Смотреть трейлер')}
-              </button>
-              <button className="quiet-button finale-bookmark" type="button" aria-pressed={saved} aria-label={t(saved ? 'В коллекции' : 'Буду смотреть')} onClick={() => favorite(next)}>{saved ? <Check size={18}/> : <Bookmark size={18}/>}</button>
+              </GlassButton>
+              <GlassButton className="quiet-button finale-bookmark" type="button" aria-pressed={saved} aria-label={t(saved ? 'В коллекции' : 'Буду смотреть')} onClick={() => favorite(next)}>{saved ? <Check size={18}/> : <Bookmark size={18}/>}</GlassButton>
             </div>
           </>}
         </div>
-        <button type="button" className="finale-glass finale-rating" ref={rateButton} aria-label={t('Оцените просмотр')}
+        <GlassButton type="button" className="finale-glass finale-rating" ref={rateButton} aria-label={t('Оцените просмотр')}
           onClick={() => { setHover(0); setRatingOpen(true) }}>
           <span className="finale-poster"><MoviePoster movie={movie} lazy={false} decorative /></span>
           <span className="finale-rating-copy">
@@ -110,11 +111,11 @@ export function WatchFinale({ movie, next, still, score, saved, busy, suspended,
             <span>{score ? t('Ваша оценка · {0} из 10', score) : t('Оцените просмотр')}</span>
           </span>
           <span className="finale-rating-star" aria-hidden="true">★</span>
-        </button>
+        </GlassButton>
       </div>
     </div>
     {ratingOpen && <div className="finale-score-view" role="dialog" aria-modal="true" aria-labelledby="finale-score-heading">
-      <div className="finale-score-content finale-glass">
+      <Glass className="finale-score-content finale-glass">
         <div className="finale-score-heading">
           <div><h2 id="finale-score-heading" tabIndex={-1} ref={ratingHeading}>{t('Оцените просмотр')}</h2><p>{movie.title}</p></div>
           <button type="button" className="icon-button" aria-label={t('Назад')} onClick={closeRating}><X size={18}/></button>
@@ -126,7 +127,7 @@ export function WatchFinale({ movie, next, still, score, saved, busy, suspended,
             onClick={() => { setSubmitted(value); rate(value) }}>★</button>)}
         </div>
         <span className="finale-score-number" aria-hidden="true">{displayScore ? t('{0} из 10', displayScore) : ''}</span>
-      </div>
+      </Glass>
     </div>}
   </section>
 }

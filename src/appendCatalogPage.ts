@@ -27,3 +27,12 @@ export function appendCatalogPage(previous: Movie[], page: Movie[]) {
   }
   return [...movies.values()]
 }
+
+// Re-rank page one without dropping already loaded pages or richer provider metadata.
+export function refreshCatalogHead(previous: Movie[], fresh: Movie[]) {
+  if (!fresh.length) return previous
+  const merged = appendCatalogPage(previous, fresh)
+  const positions = new Map(fresh.map((movie, index) => [movie.id, index]))
+  const rank = (movie: Movie) => positions.get(movie.id) ?? fresh.length
+  return merged.sort((a, b) => rank(a) - rank(b))
+}

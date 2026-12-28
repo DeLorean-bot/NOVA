@@ -328,9 +328,9 @@ main { max-width: 1100px; margin: 0 auto; padding: 10px max(16px, var(--safe-rig
 .mobile-nav button { position: relative; font-weight: 550; color: var(--glass-label); }
 .mobile-nav button[aria-current=page] { color: var(--nav-ink); }
 .mobile-nav button span { line-height: 14px; }
-.mobile-nav::before { width: calc((100% - 8px - var(--search-size) - 10px) / var(--tab-count, 2)); translate: var(--finger, var(--selected-tab, 0%)) 0; }
+.mobile-nav::before { width: calc((100% - 8px) / var(--tab-count, 3)); translate: var(--finger, var(--selected-tab, 0%)) 0; }
 .mobile-nav:not(:has([aria-current])):not([data-tracking])::before { display: none; }
-.mobile-nav[data-compact=true]:not(:focus-visible):not(:has(:focus-visible)) { max-width: 202px; --search-size: 56px; }
+.mobile-nav[data-compact=true]:not(:focus-visible):not(:has(:focus-visible)) { max-width: 202px; }
 .mobile-nav[data-compact=true]:not(:has(:focus-visible)) button { min-height: 48px; gap: 0; }
 .mobile-nav[data-compact=true]:not(:has(:focus-visible)) button span { opacity: 0; line-height: 0; overflow: hidden; }
 .mobile-feedback { bottom: calc(82px + var(--safe-bottom)); }
@@ -338,7 +338,6 @@ main { max-width: 1100px; margin: 0 auto; padding: 10px max(16px, var(--safe-rig
   :root:not([data-motion=off]) :is(.segments,.mobile-nav)::before {
     transition: translate 260ms cubic-bezier(.22,.85,.25,1.08), scale 150ms ease-out;
   }
-  :root:not([data-motion=off]) .segments:has(button:active)::before { scale: 1.035 .95; }
 }
 @media (forced-colors: active) {
   :is(.segments,.mobile-nav) button:is([aria-current],[aria-pressed=true]) { outline: 2px solid Highlight; }
@@ -417,7 +416,6 @@ main { max-width: 1100px; margin: 0 auto; padding: 10px max(16px, var(--safe-rig
 }
 @media (prefers-reduced-motion:no-preference) {
   :root:not([data-motion=off]) .search-suggestions button { transition:transform 150ms var(--ease-out), background-color 150ms; }
-  :root:not([data-motion=off]) .search-suggestions button:active { transform:scale(.982); }
 }
 
 @media (prefers-reduced-motion:no-preference) {
@@ -429,9 +427,7 @@ main { max-width: 1100px; margin: 0 auto; padding: 10px max(16px, var(--safe-rig
 }
 @keyframes mobile-rise { from { opacity: 0; transform: translateY(12px); } }
 @media (max-width: 599px) and (prefers-reduced-motion: no-preference) {
-  @property --search-size { syntax: "<length>"; inherits: true; initial-value: 62px; }
-  :root:not([data-motion=off]) .mobile-nav { transition: max-width 260ms var(--ease-out), --search-size 260ms var(--ease-out); }
-  :root:not([data-motion=off]) .mobile-nav button[data-tab=search]::before { transition: opacity 140ms ease-out; }
+  :root:not([data-motion=off]) .mobile-nav { transition: max-width 260ms var(--ease-out); }
   :root:not([data-motion=off]) .mobile-nav button {
     transition: color 150ms ease, min-height 260ms var(--ease-out), gap 260ms var(--ease-out);
   }
@@ -509,7 +505,6 @@ body:has(.home-library-sheet:modal) { overflow: hidden; }
   }
 }
 .mobile-nav {
-  --search-size: 62px;
   --dock-shadow: inset 0 1px 1px var(--glass-sheen), inset 0 -1px 1px #0002,
     0 2px 4px #0001, 0 6px 16px var(--glass-shadow);
   background: none;
@@ -518,7 +513,7 @@ body:has(.home-library-sheet:modal) { overflow: hidden; }
   backdrop-filter: none;
   -webkit-tap-highlight-color: transparent;
 }
-.mobile-nav::after, .mobile-nav button[data-tab=search] {
+.mobile-nav::after {
   border-radius: 999px;
   background: var(--glass-solid);
   box-shadow: var(--dock-shadow);
@@ -528,39 +523,31 @@ body:has(.home-library-sheet:modal) { overflow: hidden; }
 .mobile-nav::after {
   content: '';
   position: absolute;
-  inset: 0 calc(var(--search-size) + 10px) 0 0;
+  inset: 0;
   z-index: -2;
   pointer-events: none;
 }
-.mobile-nav button[data-tab=search] {
-  flex: 0 0 var(--search-size);
-  margin: -4px -4px -4px 14px;
-}
-.mobile-nav button[data-tab=search]:focus-visible { outline: 2px solid var(--focus); }
-.mobile-nav button[data-tab=search] svg { padding: 0; position: relative; }
 .mobile-nav::before {
   background: linear-gradient(160deg, var(--glass-sheen), transparent 58%), var(--lens);
   box-shadow: inset 0 1px 1px var(--glass-sheen), inset 0 -1px 1px #fff1, 0 1px 4px #0002;
   border-radius: 999px;
 }
-.mobile-nav:not([data-tracking]):has([data-tab=search][aria-current])::before,
-.mobile-nav:has([data-tab=search][data-preview])::before { opacity: 0; }
-.mobile-nav button[data-tab=search]::before {
-  content: '';
-  position: absolute;
-  inset: 4px;
-  background: var(--lens);
-  box-shadow: inset 0 1px var(--glass-sheen);
-  border-radius: inherit;
-  opacity: 0;
-}
-.mobile-nav:not([data-tracking]) button[data-tab=search][aria-current]::before,
-.mobile-nav button[data-tab=search][data-preview]::before { opacity: 1; }
+
 .mobile-nav[data-tracking] button[aria-current=page],
 .mobile-nav[data-tracking] button[aria-current=page] svg { color: inherit; }
 .mobile-nav[data-tracking] button[data-preview],
 .mobile-nav[data-tracking] button[data-preview] svg { color: var(--nav-ink); }
 
 @media (forced-colors: active) {
-  .mobile-nav::after, .mobile-nav button[data-tab=search] { background: Canvas; backdrop-filter: none; }
+  .mobile-nav::after { background: Canvas; backdrop-filter: none; }
 }
+
+.mobile-shell .account-setting > .lg-select { flex: none; max-width: 57%; }
+.mobile-shell .account-setting .lg-select select {
+  max-width: 100%;
+  min-height: 0;
+  padding: 0 33px 0 13px;
+  text-overflow: ellipsis;
+  background: transparent;
+}
+:root[data-mobile-theme=light] .nova-welcome .nova-orbit img { filter: brightness(0); }

@@ -49,8 +49,9 @@
     }
   }
   function schedule() {
-    clearTimeout(timer);
-    timer = setTimeout(update,120);
+    // Bound latency during continuous volume/playback events, without rescanning per event.
+    if (!requested || timer !== undefined) return;
+    timer = setTimeout(() => { timer = undefined; update(); }, 64);
   }
   addEventListener('message', e => {
     if (e.source !== parent || e.origin !== host || e.data?.type !== 'nova:control') return;
@@ -89,6 +90,12 @@
       if (action === 'quality') items = qualityNodes();
       const item = items?.[value];
       if (item && label(item) === expected) (item.closest('[f2id]') || item).click();
+    }
+    if (action === 'seasons' || action === 'episodes' || action === 'read') {
+      clearTimeout(timer);
+      timer = undefined;
+      // Allow the provider's click handlers to finish, then check again for asynchronous changes.
+      setTimeout(update, 0);
     }
     schedule();
   });

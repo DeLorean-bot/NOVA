@@ -67,8 +67,9 @@ const uiText = (message, ...values) => {
   return template.replace(/\{(\d+)\}/g, (match, index) => Number(index) < values.length ? String(values[Number(index)]) : match);
 };
 let playbackTimer, releasesTimer, pollingPlayback = false, checkingReleases = false, lastProgressSave = 0;
-const playerCache = new Map();
-const tabs = new Map(), knownMovies = new Map(), catalogCache = new Map();
+const { RecentCache } = require('./recent-cache.cjs');
+const { createPlayerLookup } = require('./playback-requests.cjs');
+const tabs = new Map(), knownMovies = new RecentCache(1500), catalogCache = new Map();
 let active = null, concealed = false, nextTab = 1, concealRevision = 0;
 let previewRevision = 0;
 let metadataBase = '', metadataAt = 0;
@@ -284,12 +285,93 @@ function cleanMovie(m) {
   };
 }
 
+let currentAccount, activation = Promise.resolve();
+async function activateLibrary(id, consent) {
+  if (id && currentAccount === id) return true;
+  const folder = id && await require('./account-library.cjs').selectLibrary(app.getPath('userData'), id, consent === true);
+  if (id && !folder) return false;
+  lanSync?.stop();
+  for (const key of [...tabs.keys()]) closeTab(key);
+  await writeQueue;
+  currentAccount = undefined;
+  dataFile = undefined;
+  syncWriter = randomBytes(16).toString('hex');
+  syncRecords = undefined;
+  state = { ...{ profile: readProfile(null, nativeImage.createFromDataURL), favorites: [], history: [], releases: [], sites: [], scores: {}, theme: 'light', motion: true, glassBackground: true, taste: cleanTaste({}, cleanMovie), sidebarCollapsed: false }, theme:state.theme, motion:state.motion, glassBackground:state.glassBackground };
+  if (!folder) return true;
+  const file = path.join(folder, 'library.json');
+  try {
+    const saved = JSON.parse(await fs.readFile(file, 'utf8'));
+    if (/^[a-f0-9]{32}$/.test(saved.syncWriter)) syncWriter = saved.syncWriter;
+    if (saved.syncRecords) {
+      try { syncRecords = librarySync.merge({}, saved.syncRecords); } catch {}
+    }
+    state.profile = readProfile(saved.profile, nativeImage.createFromDataURL);
+    state.theme = saved.theme === 'dark' ? 'dark' : 'light';
+    state.motion = saved.motion !== false;
+    state.glassBackground = saved.glassBackground !== false;
+    state.taste = cleanTaste(saved.taste,cleanMovie);
+    state.scores = Object.fromEntries(Object.values(saved.scores || {}).flatMap(score => {
+      if (!Number.isInteger(score?.value) || score.value < 1 || score.value > 10) return [];
+      try { const movie = cleanMovie(score.movie); return [[movie.id, { movie, value: score.value }]]; } catch { return []; }
+    }));
+    state.intros = saved.intros && typeof saved.intros === 'object' ? saved.intros : {};
+    state.sidebarCollapsed = saved.sidebarCollapsed === true;
+    state.playbackChoices = Array.isArray(saved.playbackChoices) ? saved.playbackChoices.filter(c => Number.isSafeInteger(c?.id)).slice(0,100) : [];
+    state.preferredProvider = typeof saved.preferredProvider === 'string' ? saved.preferredProvider.slice(0, 100) : '';
+    state.favorites = (saved.favorites || []).flatMap(m => { try { return [cleanMovie(m)]; } catch { return []; } });
+    state.history = (saved.history || []).flatMap(m => { try { return [{ ...cleanMovie(m), openedAt: String(m.openedAt || ''), watchedSeconds: Math.max(0, Math.min(1e8, Number(m.watchedSeconds) || 0)), lastWatchedAt: String(m.lastWatchedAt || ''), watchedDuration: Number(m.watchedDuration) > 600 && Number(m.watchedDuration) < 200000 ? Number(m.watchedDuration) : undefined, watchedRanges: (Array.isArray(m.watchedRanges) ? m.watchedRanges : []).filter(r => Array.isArray(r) && r.length === 2 && r.every(Number.isFinite) && r[0] >= 0 && r[1] > r[0] && r[1] < 200000).slice(-300), completed: m.completed === true }]; } catch { return []; } }).slice(0, 80);
+    for (const item of state.history) {
+      const savedItem = saved.history.find(movie => Number(movie.id) === item.id);
+      const position = savedItem?.resumePosition;
+      if (typeof savedItem?.resumeVoice === 'string') item.resumeVoice = savedItem.resumeVoice.trim().slice(0, 100);
+      if (typeof savedItem?.resumeQuality === 'string') item.resumeQuality = savedItem.resumeQuality.trim().slice(0, 100);
+      if (item.type === 'series') item.resumeEpisode = librarySync.episodeCoordinates(savedItem?.resumeEpisode);
+      if ((item.type === 'film' || item.resumeEpisode) && Number.isFinite(position) && position >= 0 && position <= 200000) item.resumePosition = position;
+    }
+    state.releases = (saved.releases || []).flatMap(m => { try { return [{ ...cleanMovie(m), addedAt: String(m.addedAt || ''), available: typeof m.available === 'boolean' ? m.available : null, checkedAt: String(m.checkedAt || ''), availableAt: String(m.availableAt || ''), unread: m.unread === true, noticeDismissed: m.noticeDismissed === true }]; } catch { return []; } }).slice(0, 50);
+    state.sites = (saved.sites || []).flatMap(s => { try { return [{ id: String(s.id), name: String(s.name).slice(0, 50), url: webUrl(s.url) }]; } catch { return []; } }).slice(0, 20);
+  } catch (error) { if (error.code !== 'ENOENT') throw error; }
+  const syncFile = path.join(folder, 'lan-sync');
+  lanSync = createLanSync({
+    readConfig: async () => {
+      try { return JSON.parse(safeStorage.decryptString(await fs.readFile(syncFile))); } catch { return null; }
+    },
+    writeConfig: async value => {
+      if (value === null) { await fs.rm(syncFile, { force: true }); return; }
+      if (!safeStorage.isEncryptionAvailable()) throw new Error('Безопасное хранилище недоступно.');
+      await fs.writeFile(syncFile + '.tmp', safeStorage.encryptString(JSON.stringify(value)));
+      await fs.rename(syncFile + '.tmp', syncFile);
+    },
+    exchange: async incoming => {
+      if (currentAccount !== id) throw Error("Inactive account");
+      const current = librarySync.observe(syncRecords || {}, state, syncWriter);
+      const merged = librarySync.merge(current, incoming);
+      const next = librarySync.apply(merged, state);
+      if (JSON.stringify(syncRecords) !== JSON.stringify(merged)) {
+        Object.assign(state, next);
+        syncRecords = merged;
+        await save();
+        emit();
+      }
+      return syncRecords || current;
+    },
+  });
+
+  dataFile = file;
+  currentAccount = id;
+  await lanSync.restore().catch(() => {});
+  checkReleases().catch(() => {});
+  return true;
+}
 function save() {
+  if (!dataFile) return writeQueue;
+  const target = dataFile;
   if (syncRecords) syncRecords = librarySync.observe(syncRecords, state, syncWriter);
   const payload = JSON.stringify({ ...state, syncRecords, syncWriter }, null, 2);
   writeQueue = writeQueue.catch(() => {}).then(async () => {
-    await fs.writeFile(dataFile + '.tmp', payload, 'utf8');
-    await fs.rename(dataFile + '.tmp', dataFile);
+    await fs.writeFile(target + '.tmp', payload, 'utf8');
+    await fs.rename(target + '.tmp', target);
   });
   return writeQueue;
 }
@@ -411,15 +493,11 @@ async function fetchText(url) {
   return text;
 }
 
-async function playersFor(id, fresh = false) {
-  const cached = playerCache.get(id);
-  if (!fresh && cached && Date.now() - cached.at < 5 * 60 * 1000) return cached.providers;
+const playersFor = createPlayerLookup(async id => {
   const body = JSON.parse(await fetchText(`${API}/api/players?kinopoisk=${movieId(id)}`));
   if (!Array.isArray(body.data)) throw new Error('Не удалось проверить доступные плееры.');
-  const providers = normalizePlayers(body.data);
-  playerCache.set(id, { providers, at: Date.now() });
-  return providers;
-}
+  return normalizePlayers(body.data);
+});
 
 function playbackWarningContext() {
   const tab = tabs.get(active);
@@ -525,13 +603,15 @@ async function pollPlayback() {
 }
 
 async function checkReleases(force = false) {
-  if (checkingReleases) return;
+  if (checkingReleases || !currentAccount) return;
+  const account = currentAccount;
   checkingReleases = true;
   try {
     for (const item of [...state.releases]) {
       if (!force && item.checkedAt && Date.now() - Date.parse(item.checkedAt) < 30 * 60 * 1000) continue;
       try {
         const available = (await playersFor(item.id, true)).length > 0;
+        if (account !== currentAccount) return;
         const index = state.releases.findIndex(m => m.id === item.id);
         if (index < 0) continue;
         const updated = releaseTransition(state.releases[index], available, new Date().toISOString());
@@ -932,6 +1012,13 @@ function registerHandlers() {
   handle('menu-focus', (id,edge) => {if(typeof id==='string'&&['first','last'].includes(edge))nativeMenus.focus(id,edge)});
   const posterStatus=createPosterStatus(async url=>{const response=await chromiumFetch(url,{signal:AbortSignal.timeout(6000)});if(!response.ok) throw Error("Poster check unavailable");return Buffer.from(await response.arrayBuffer())});
   handle('poster-status',posterStatus);
+  handle('imdb-posters', async query => {
+    if (typeof query !== 'string' || !/^[a-z0-9][^/\\\\\x00-\x1f]{0,199}$/.test(query)) return {};
+    const url = 'https://v3.sg.media-imdb.com/suggestion/' + query[0] + '/' + encodeURIComponent(query) + '.json';
+    const response = await chromiumFetch(url, { signal: AbortSignal.timeout(5000), redirect: 'error' });
+    if (!response.ok) return {};
+    return response.json();
+  });
   handle('poster-title', async title => {
     if (typeof title !== 'string' || !title.trim() || title.length > 250) return [];
     return (await metadataRequest({ name:title, list:'1', page:'1' }, 1)).movies;
@@ -946,6 +1033,10 @@ function registerHandlers() {
     write: value => fs.writeFile(path.join(app.getPath('userData'),'premieres.json'),JSON.stringify(value)).catch(()=>{})
   });
   handle('upcoming', upcoming);
+  handle('account-library', (id, consent) => {
+    activation = activation.catch(() => {}).then(() => activateLibrary(id, consent));
+    return activation;
+  });
   handle('state', () => snapshot());
   handle('update-notes', async version => {
     if (version !== app.getVersion() && version !== appUpdates?.state.version) return null;
@@ -1060,6 +1151,8 @@ function registerHandlers() {
   });
   handle('details', async input => {
     const movie = cleanMovie(input);
+    // Warm only the selected title. No video, history writes or tabs until Watch.
+    if (movie.id < VIBIX_ID_BASE) void playersFor(movie.id).catch(() => {});
     if (movie.id >= VIBIX_ID_BASE && movie.vibixId) return movie;
     let result;try { result = (await sourceSearch(String(movie.id))).movies[0]; } catch(error) { if(movie.description)return movie;throw error; }
     if (!result) return movie;
@@ -1212,13 +1305,16 @@ function registerHandlers() {
     const known = knownMovies.get(movie.id);
     if (known) movie = { ...movie, ...known, ...mergePosterArtwork(known, movie), cover: known.cover || movie.cover, age: known.age || movie.age,
       contentWarnings: known.contentWarnings?.length ? known.contentWarnings : movie.contentWarnings };
-    if (movie.id < VIBIX_ID_BASE && (!movie.poster || /^Кинопоиск · |^Фильм \d+$/.test(movie.title))) {
-      try { movie = (await sourceSearch(String(movie.id))).movies[0] || movie; } catch {}
-    }
+    const primaryId = movie.id < VIBIX_ID_BASE;
+    const needsInfo = primaryId && (!movie.poster || /^Кинопоиск · |^Фильм \d+$/.test(movie.title));
+    const [primary, details] = await Promise.all([
+      primaryId ? playersFor(movie.id).catch(() => []) : [],
+      needsInfo ? sourceSearch(String(movie.id)).catch(() => null) : null,
+      preparePlayerSession(),
+    ]);
+    movie = details?.movies.find(item => item.id === movie.id) || movie;
     const vibix = { key: 'vibix', ...vibixSource(movie.id, movie.imdbId, movie.vibixId, movie.type) };
-    const primary = movie.id < VIBIX_ID_BASE ? await playersFor(movie.id).catch(() => []) : [];
     const providers = [...primary, vibix];
-    await preparePlayerSession();
     const previous = [...tabs.values()].find(t => t.kind === 'player');
     if (previous) closeTab(previous.id);
     if (tabs.size >= 10) throw new Error('Открыто 10 вкладок. Закройте одну из них.');
@@ -1374,7 +1470,7 @@ function preparePlayerSession() {
 
 async function createWindow() {
   if (process.platform === 'win32') app.setAppUserModelId('local.kadr.desktop');
-  dataFile = path.join(app.getPath('userData'), 'library.json');
+
   await fs.mkdir(app.getPath('userData'), { recursive: true });
   try {
     const saved = JSON.parse(await fs.readFile(path.join(app.getPath('userData'), 'language.json'), 'utf8'));
@@ -1406,68 +1502,17 @@ async function createWindow() {
     },
   });
   language = resolveLanguage(languageMode, app.getPreferredSystemLanguages());
-  try {
-    const saved = JSON.parse(await fs.readFile(dataFile, 'utf8'));
-    if (/^[a-f0-9]{32}$/.test(saved.syncWriter)) syncWriter = saved.syncWriter;
-    if (saved.syncRecords) {
-      try { syncRecords = librarySync.merge({}, saved.syncRecords); } catch {}
-    }
-    state.profile = readProfile(saved.profile, nativeImage.createFromDataURL);
-    state.theme = saved.theme === 'dark' ? 'dark' : 'light';
-    state.motion = saved.motion !== false;
-    state.glassBackground = saved.glassBackground !== false;
-    state.taste = cleanTaste(saved.taste,cleanMovie);
-    state.scores = Object.fromEntries(Object.values(saved.scores || {}).flatMap(score => {
-      if (!Number.isInteger(score?.value) || score.value < 1 || score.value > 10) return [];
-      try { const movie = cleanMovie(score.movie); return [[movie.id, { movie, value: score.value }]]; } catch { return []; }
-    }));
-    state.intros = saved.intros && typeof saved.intros === 'object' ? saved.intros : {};
-    state.sidebarCollapsed = saved.sidebarCollapsed === true;
-    state.playbackChoices = Array.isArray(saved.playbackChoices) ? saved.playbackChoices.filter(c => Number.isSafeInteger(c?.id)).slice(0,100) : [];
-    state.preferredProvider = typeof saved.preferredProvider === 'string' ? saved.preferredProvider.slice(0, 100) : '';
-    state.favorites = (saved.favorites || []).flatMap(m => { try { return [cleanMovie(m)]; } catch { return []; } });
-    state.history = (saved.history || []).flatMap(m => { try { return [{ ...cleanMovie(m), openedAt: String(m.openedAt || ''), watchedSeconds: Math.max(0, Math.min(1e8, Number(m.watchedSeconds) || 0)), lastWatchedAt: String(m.lastWatchedAt || ''), watchedDuration: Number(m.watchedDuration) > 600 && Number(m.watchedDuration) < 200000 ? Number(m.watchedDuration) : undefined, watchedRanges: (Array.isArray(m.watchedRanges) ? m.watchedRanges : []).filter(r => Array.isArray(r) && r.length === 2 && r.every(Number.isFinite) && r[0] >= 0 && r[1] > r[0] && r[1] < 200000).slice(-300), completed: m.completed === true }]; } catch { return []; } }).slice(0, 80);
-    for (const item of state.history) {
-      const savedItem = saved.history.find(movie => Number(movie.id) === item.id);
-      const position = savedItem?.resumePosition;
-      if (typeof savedItem?.resumeVoice === 'string') item.resumeVoice = savedItem.resumeVoice.trim().slice(0, 100);
-      if (typeof savedItem?.resumeQuality === 'string') item.resumeQuality = savedItem.resumeQuality.trim().slice(0, 100);
-      if (item.type === 'series') item.resumeEpisode = librarySync.episodeCoordinates(savedItem?.resumeEpisode);
-      if ((item.type === 'film' || item.resumeEpisode) && Number.isFinite(position) && position >= 0 && position <= 200000) item.resumePosition = position;
-    }
-    state.releases = (saved.releases || []).flatMap(m => { try { return [{ ...cleanMovie(m), addedAt: String(m.addedAt || ''), available: typeof m.available === 'boolean' ? m.available : null, checkedAt: String(m.checkedAt || ''), availableAt: String(m.availableAt || ''), unread: m.unread === true, noticeDismissed: m.noticeDismissed === true }]; } catch { return []; } }).slice(0, 50);
-    state.sites = (saved.sites || []).flatMap(s => { try { return [{ id: String(s.id), name: String(s.name).slice(0, 50), url: webUrl(s.url) }]; } catch { return []; } }).slice(0, 20);
-  } catch {}
-  const syncFile = path.join(app.getPath('userData'), 'lan-sync');
-  lanSync = createLanSync({
-    readConfig: async () => {
-      try { return JSON.parse(safeStorage.decryptString(await fs.readFile(syncFile))); } catch { return null; }
-    },
-    writeConfig: async value => {
-      if (value === null) { await fs.rm(syncFile, { force: true }); return; }
-      if (!safeStorage.isEncryptionAvailable()) throw new Error('Безопасное хранилище недоступно.');
-      await fs.writeFile(syncFile + '.tmp', safeStorage.encryptString(JSON.stringify(value)));
-      await fs.rename(syncFile + '.tmp', syncFile);
-    },
-    exchange: async incoming => {
-      const current = librarySync.observe(syncRecords || {}, state, syncWriter);
-      const merged = librarySync.merge(current, incoming);
-      const next = librarySync.apply(merged, state);
-      if (JSON.stringify(syncRecords) !== JSON.stringify(merged)) {
-        Object.assign(state, next);
-        syncRecords = merged;
-        await save();
-        emit();
+  await Promise.allSettled([
+
+    community.load(),
+    fs.readFile(path.join(app.getPath('userData'), 'restrictions.json'), 'utf8').then(raw => {
+      const cache = JSON.parse(raw);
+      if (Array.isArray(cache.ids) && Number.isFinite(cache.at)) {
+        blacklist = new Set(cache.ids);
+        blacklistTime = cache.at;
       }
-      return syncRecords || current;
-    },
-  });
-  await lanSync.restore().catch(() => {});
-  await community.load().catch(() => {});
-  try {
-    const cache = JSON.parse(await fs.readFile(path.join(app.getPath('userData'), 'restrictions.json'), 'utf8'));
-    if (Array.isArray(cache.ids) && Number.isFinite(cache.at)) { blacklist = new Set(cache.ids); blacklistTime = cache.at; }
-  } catch {}
+    }),
+  ]);
   const browserUserAgent = app.userAgentFallback.replace(/\s(?:Electron|Кадр|Kadr|kadr-desktop|NOVA)\/[^\s]+/gi, '');
   // Cross-origin iframe JS uses app.userAgentFallback even when the parent
   // webContents and HTTP session override their UA. Alloha signs its movie
@@ -1493,7 +1538,7 @@ async function createWindow() {
     backgroundColor: state.theme === 'light' ? '#ffffff' : '#0b0b0d', roundedCorners: true, show: false,
     titleBarStyle: 'hidden',
     titleBarOverlay: process.platform !== 'win32' && { color: state.theme === 'light' ? '#ffffff' : '#0b0b0d', symbolColor: state.theme === 'light' ? '#252623' : '#f3f1ed', height: 32 },
-    webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false, backgroundThrottling: false, disableHtmlFullscreenWindowResize: true, additionalArguments: [`--kadr-language=${language}`, `--kadr-language-mode=${languageMode}`, `--kadr-theme=${state.theme}`, `--kadr-motion=${state.motion ? 'on' : 'off'}`, `--kadr-glass-background=${state.glassBackground ? 'on' : 'off'}`, `--kadr-sidebar=${state.sidebarCollapsed ? 'compact' : 'full'}`] },
+    webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false, disableHtmlFullscreenWindowResize: true, additionalArguments: [`--kadr-language=${language}`, `--kadr-language-mode=${languageMode}`, `--kadr-theme=${state.theme}`, `--kadr-motion=${state.motion ? 'on' : 'off'}`, `--kadr-glass-background=${state.glassBackground ? 'on' : 'off'}`, `--kadr-sidebar=${state.sidebarCollapsed ? 'compact' : 'full'}`] },
   });
   if (process.platform === 'win32') {
     const window = win;
@@ -1559,7 +1604,7 @@ function announceUpdate(status) {
   const ready = status.phase === 'ready';
   desktopUpdateNotice = new Notification({
     title: uiText(ready ? 'NOVA {0} готова к установке' : 'Доступна версия {0}', status.version),
-    body: uiText(ready ? 'Откройте NOVA, чтобы обновиться и перезапустить приложение.'
+    body: uiText(ready ? 'Обновление установится автоматически при выходе из NOVA.'
       : status.phase === 'downloading' ? 'Скачиваем обновление в фоне.' : 'Откройте NOVA, чтобы перейти к релизу.'),
     icon: iconFile(),
     silent: true,

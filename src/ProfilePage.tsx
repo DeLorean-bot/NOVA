@@ -1,3 +1,4 @@
+import { Glass, Button as GlassButton } from 'glisse'
 import { NovaAccount } from './LiveCommunity'
 import { Star } from 'lucide-react'
 import { t } from './i18n'
@@ -37,26 +38,26 @@ export default function ProfilePage({ summary, state, save, collection, history,
     finally { bitmap?.close(); if (alive.current) setBusy(false); if (file.current) file.current.value = '' }
   }
   return <section className="profile-page" aria-label={t("Мой профиль")}>
-    <div className="profile-banner">
+    <Glass className="profile-banner">
       {state.glassBackground && profile.avatar && <img className="profile-banner-art" src={profile.avatar} alt="" aria-hidden="true" />}
       <div className="profile-photo-control"><button className="profile-photo" onClick={() => file.current?.click()} disabled={busy} aria-label={t("Изменить аватарку")} ><ProfileAvatar profile={profile} /><span className="profile-photo-upload"><Camera size={24}/></span></button><input ref={file} className="profile-photo-input" tabIndex={-1} type="file" accept="image/png,image/jpeg,image/webp" aria-label={t("Файл аватарки")} onChange={event => void avatar(event.currentTarget.files?.[0])} /></div>
       <div className="profile-name-block">
-        {editing ? <form className="profile-name-editor" onSubmit={rename} onKeyDown={event => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); cancel() } }}><input ref={input} aria-label={t("Ник")} value={name} maxLength={80} onChange={event=>setName(event.target.value)} disabled={busy} autoComplete="off" spellCheck={false}/><button className="profile-edit-action" type="submit" aria-label={t("Сохранить ник")} disabled={busy}><Check size={20}/></button><button className="profile-edit-action" type="button" aria-label={t("Отменить изменение ника")} onClick={cancel} disabled={busy}><X size={20}/></button></form> : <div className="profile-name-row"><h1 tabIndex={-1}>{t(profile.name)}</h1><button ref={pencil} className="profile-edit-action" aria-label={t("Изменить ник")}  onClick={()=>{setName(t(profile.name));setError('');setEditing(true)}}><Pencil size={19}/></button></div>}
+        {editing ? <form className="profile-name-editor" onSubmit={rename} onKeyDown={event => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); cancel() } }}><input ref={input} aria-label={t("Ник")} value={name} maxLength={80} onChange={event=>setName(event.target.value)} disabled={busy} autoComplete="off" spellCheck={false}/><GlassButton className="profile-edit-action" type="submit" aria-label={t("Сохранить ник")} disabled={busy}><Check size={20}/></GlassButton><GlassButton className="profile-edit-action" type="button" aria-label={t("Отменить изменение ника")} onClick={cancel} disabled={busy}><X size={20}/></GlassButton></form> : <div className="profile-name-row"><h1 tabIndex={-1}>{t(profile.name)}</h1><GlassButton ref={pencil} className="profile-edit-action" aria-label={t("Изменить ник")}  onClick={()=>{setName(t(profile.name));setError('');setEditing(true)}}><Pencil size={19}/></GlassButton></div>}
         {busy && <span className="profile-save-status" role="status">{t("Сохраняем…")}</span>}
       </div>
-      {profile.avatar && <button className="profile-reset-photo" disabled={busy} onClick={async()=>{setBusy(true);setError('');try{await save({avatar:''})}catch(e){if(alive.current)setError((e as Error).message)}finally{if(alive.current)setBusy(false)}}}>{t("Убрать аватарку")}</button>}
-    </div>
+      {profile.avatar && <GlassButton className="profile-reset-photo" disabled={busy} onClick={async()=>{setBusy(true);setError('');try{await save({avatar:''})}catch(e){if(alive.current)setError((e as Error).message)}finally{if(alive.current)setBusy(false)}}}>{t("Убрать аватарку")}</GlassButton>}
+    </Glass>
     {error && <p className="profile-error" role="alert">{error}</p>}
     <NovaAccount/>
     {summary}
     <div className="profile-library">
       <h2>{t("Медиатека")}</h2>
-      <div className="profile-destinations">
+      <Glass className="profile-destinations">
         <button onClick={collection}><Bookmark size={19}/><span>{t("Моя коллекция")}</span><small>{state.favorites.length}</small><ChevronRight size={16}/></button>
         <button data-icon="Clock3" onClick={history}><Clock3 size={19}/><span>{t("История просмотров")}</span><ChevronRight size={16}/></button>
         <button data-icon="Star" onClick={taste}><Star size={19}/><span>{t("Мои оценки")}</span><ChevronRight size={16}/></button>
-      </div>
+      </Glass>
     </div>
-    <div className="profile-destinations profile-settings-link"><button data-icon="Settings" onClick={settings}><Settings size={19}/><span>{t("Настройки")}</span><ChevronRight size={16}/></button></div>
+    <Glass className="profile-destinations profile-settings-link"><button data-icon="Settings" onClick={settings}><Settings size={19}/><span>{t("Настройки")}</span><ChevronRight size={16}/></button></Glass>
   </section>
 }

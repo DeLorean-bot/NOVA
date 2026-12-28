@@ -1,3 +1,4 @@
+import { Button as GlassButton } from 'glisse'
 import { Fragment, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { Bookmark, ChevronDown, ChevronLeft, ChevronRight, Play, X, type LucideIcon } from 'lucide-react'
 import { genreLabel, getLanguage, t } from './i18n'
@@ -86,14 +87,14 @@ export function HomeGenres({ genres, selected, select, arrows = false, leading, 
       </div>
     </div>
     {arrows && <>
-      <button className="home-genre-arrow" data-backwards type="button" aria-disabled={!edges.previous}
+      <GlassButton className="home-genre-arrow" data-backwards type="button" aria-disabled={!edges.previous}
         tabIndex={edges.previous ? 0 : -1} aria-label={t('Предыдущие жанры')} onClick={edges.previous ? () => scroll(-1) : undefined}>
         <ChevronLeft size={17} aria-hidden="true"/>
-      </button>
-      <button className="home-genre-arrow" type="button" aria-disabled={!edges.next}
+      </GlassButton>
+      <GlassButton className="home-genre-arrow" type="button" aria-disabled={!edges.next}
         tabIndex={edges.next ? 0 : -1} aria-label={t('Следующие жанры')} onClick={edges.next ? () => scroll(1) : undefined}>
         <ChevronRight size={17} aria-hidden="true"/>
-      </button>
+      </GlassButton>
     </>}
   </div>
 }
@@ -126,12 +127,12 @@ function resumeInfo(movie: Movie, saved?: SavedPlaybackChoice) {
   }
 }
 
-function LibraryGroup({ label, icon: Icon, compact, expand, children }: {
-  label: string; icon: LucideIcon; compact: boolean; expand?: () => void; children: ReactNode
+function LibraryGroup({ hasItems, label, icon: Icon, compact, expand, children }: {
+  hasItems: boolean; label: string; icon: LucideIcon; compact: boolean; expand?: () => void; children: ReactNode
 }) {
   const panel = useId()
-  const [open, setOpen] = useState(true)
-  const expanded = open && !compact
+  const [open, setOpen] = useState<boolean | null>(null)
+  const expanded = (open ?? hasItems) && !compact
   const heading = useRef<HTMLButtonElement>(null)
   const reveal = useRef(false)
   useLayoutEffect(() => {
@@ -155,7 +156,7 @@ function LibraryGroup({ label, icon: Icon, compact, expand, children }: {
     <h3><button ref={heading} type="button" className="home-library-heading" aria-label={label} title={compact ? label : undefined}
       aria-expanded={expanded} aria-controls={panel} onClick={() => {
         if (compact) { reveal.current = true; setOpen(true); expand?.() }
-        else setOpen(previous => !previous)
+        else setOpen(previous => !(previous ?? hasItems))
       }}>
       <Icon aria-hidden="true" size={20}/>
       <span>{label}</span>
@@ -201,7 +202,7 @@ export function HomeLibrary({ id, compact = false, expand, favorites, details, h
       row.style.setProperty('--press-x', (event.clientX - rect.left) + 'px')
       row.style.setProperty('--press-y', (event.clientY - rect.top) + 'px')
     }}>
-    <LibraryGroup label={resumeHeading} icon={Play} compact={compact} expand={expand}>
+    <LibraryGroup hasItems={watching.length > 0 || !expand} label={resumeHeading} icon={Play} compact={compact} expand={expand}>
       {watching.length ? <LibraryList movies={watching} render={movie => {
         const { quality, progress, episodeLabel, episodeShort } = resumeInfo(movie, tracks.get(movie.id))
         return <button className="home-library-item home-library-resume" key={movie.id}
@@ -218,7 +219,7 @@ export function HomeLibrary({ id, compact = false, expand, favorites, details, h
         </button>
       }}/> : <p className="home-library-empty">{t('Нет незавершённых просмотров')}</p>}
     </LibraryGroup>
-    {(series.length > 0 || expand) && <LibraryGroup label={favoriteHeading} icon={Bookmark} compact={compact} expand={expand}>
+    {(series.length > 0 || expand) && <LibraryGroup hasItems={series.length > 0} label={favoriteHeading} icon={Bookmark} compact={compact} expand={expand}>
       {series.length === 0 && <p className="home-library-empty">{t('Сохранённых сериалов пока нет')}</p>}
       <LibraryList movies={series} render={movie => <button className="home-library-item" key={movie.id}
         type="button" onClick={() => details(movie)}>
@@ -277,7 +278,7 @@ export function HomeLibrarySheet({ close, ...library }: HomeLibraryProps & { clo
     onClick={event => { if (event.target === event.currentTarget) close() }}>
     <div className="home-sheet-inner">
       <header><h2 id="home-library-sheet-title">{t('Мой просмотр')}</h2>
-        <button type="button" className="round" aria-label={t('Закрыть')} onClick={close}><X size={20}/></button>
+        <GlassButton type="button" className="round" aria-label={t('Закрыть')} onClick={close}><X size={20}/></GlassButton>
       </header>
       <HomeLibrary {...library}/>
     </div>

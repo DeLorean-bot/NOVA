@@ -1,3 +1,4 @@
+import { accountKey } from '../../src/accountStorage'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { apply, merge, observe } from '../../electron/library-sync.cjs'
 import type { SyncLibrary, SyncRecords as Records } from './sync-types'
@@ -96,7 +97,7 @@ async function exchange(pairing: Pairing, records: Records) {
 }
 
 function stored<T>(key: string, fallback: T): T {
-  try { return JSON.parse(localStorage.getItem('nova.sync.' + key) || 'null') ?? fallback } catch { return fallback }
+  try { return JSON.parse(localStorage.getItem(accountKey('nova.sync.' + key)) || 'null') ?? fallback } catch { return fallback }
 }
 
 export function useLanSync(library: SyncLibrary, update: (library: SyncLibrary) => void) {
@@ -104,7 +105,15 @@ export function useLanSync(library: SyncLibrary, update: (library: SyncLibrary) 
   const [connection, setConnection] = useState<Connection>('inactive')
   const [lastSync, setLastSync] = useState(0)
   const [writer] = useState(() => stored('writer', crypto.randomUUID().replace(/-/g, '')))
-  const records = useRef<Records>(stored('records', {}))
+  const [initial] = useState<Records>(() => {
+    // A missing mobile library is a restore, never a request to delete all records.
+    if (!localStorage.getItem(accountKey('nova.mobile.library'))) return {}
+    try { return merge({}, stored('records', {})) } catch { return {} }
+  })
+  const records = useRef(initial)
+  const mounted = useRef(false)
+  const started = useRef(false)
+  const [storageKey] = useState(() => accountKey('nova.sync.records'))
   const current = useRef(library)
   const active = useRef(pairing)
   const receive = useRef(update)
@@ -112,15 +121,43 @@ export function useLanSync(library: SyncLibrary, update: (library: SyncLibrary) 
   current.current = library
   active.current = pairing
   receive.current = update
-  useEffect(() => { localStorage.setItem('nova.sync.writer', JSON.stringify(writer)) }, [writer])
+  useEffect(() => { localStorage.setItem(accountKey('nova.sync.writer'), JSON.stringify(writer)) }, [writer])
 
-  const save = useCallback((value: Records) => {
-    localStorage.setItem('nova.sync.records', JSON.stringify(value))
-    records.current = value
-  }, [])
   useEffect(() => {
-    if (pairing || Object.keys(records.current).length) save(observe(records.current, library, writer))
-  }, [library, pairing, save, writer])
+    mounted.current = true
+    return () => { mounted.current = false; active.current = null }
+  }, [])
+  const save = useCallback((value: Records) => {
+    if (!mounted.current || storageKey !== accountKey('nova.sync.records')) throw Error('Inactive library')
+    if (records.current === value) return
+    localStorage.setItem(storageKey, JSON.stringify(value))
+    records.current = value
+  }, [storageKey])
+  useEffect(() => {
+    const next = observe(records.current, library, writer, Date.now(), started.current)
+    if (next !== records.current) {
+      try { save(next) } catch { /* The sync adapter retries and reports storage errors. */ }
+    }
+    started.current = true
+  }, [library, save, writer])
+
+  const reconcile = useCallback(async (remote: Records) => {
+    const local = observe(records.current, current.current, writer, Date.now(), true)
+    save(local)
+    const next = merge(local, remote)
+    if (Object.keys(remote).some(key => local[key] !== next[key])) {
+      const updated = apply(next, current.current)
+      // Persist the materialized library before acknowledging remote versions.
+      // An interrupted write must not turn a missing favorite into a tombstone.
+      localStorage.setItem(accountKey('nova.mobile.library'), JSON.stringify({
+        saved: updated.favorites, recent: updated.history, scores: updated.scores, taste: updated.taste
+      }))
+      save(next)
+      current.current = updated
+      receive.current(updated)
+    }
+    return records.current
+  }, [save, writer])
 
   const sync = useCallback(async () => {
     const selected = active.current
@@ -131,13 +168,7 @@ export function useLanSync(library: SyncLibrary, update: (library: SyncLibrary) 
       save(observe(records.current, current.current, writer))
       const remote = await exchange(selected, records.current)
       if (selected !== active.current) return
-      const next = merge(observe(records.current, current.current, writer), remote)
-      if (JSON.stringify(records.current) !== JSON.stringify(next)) {
-        const updated = apply(next, current.current)
-        save(next)
-        current.current = updated
-        receive.current(updated)
-      }
+      await reconcile(remote)
       setLastSync(Date.now())
       setConnection('synced')
     } catch {
@@ -146,7 +177,7 @@ export function useLanSync(library: SyncLibrary, update: (library: SyncLibrary) 
       syncing.current = false
       if (active.current && selected !== active.current) void sync()
     }
-  }, [save, writer])
+  }, [save, writer, reconcile])
 
   useEffect(() => {
     if (!pairing) return
@@ -163,14 +194,14 @@ export function useLanSync(library: SyncLibrary, update: (library: SyncLibrary) 
   const pair = (code: string) => {
     const selected = parsePairing(code)
     if (!selected) return false
-    localStorage.setItem('nova.sync.pairing', JSON.stringify(selected))
+    localStorage.setItem(accountKey('nova.sync.pairing'), JSON.stringify(selected))
     active.current = selected
     setPairing(selected)
     return true
   }
   const disconnect = () => {
     active.current = null
-    localStorage.removeItem('nova.sync.pairing')
+    localStorage.removeItem(accountKey('nova.sync.pairing'))
     setPairing(null)
     setConnection('inactive')
     setLastSync(0)

@@ -1,3 +1,4 @@
+import { glassProfile } from './glisse-optics'
 import { defineConfig } from 'vite'
 import { readFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
@@ -14,7 +15,7 @@ function tvDocument() {
     .replace(/<script src=.*<\/script>/, () => code.map(source => '<script>' + source + '</script>').join(''))
 }
 
-export default defineConfig({ base: './', plugins: [react(), {
+export default defineConfig({ base: './', define: glassProfile(true), plugins: [react(), {
   name: 'nova-tv',
   configureServer(server) {
     server.middlewares.use('/tv.html', (_, res) => {

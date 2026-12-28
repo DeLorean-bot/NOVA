@@ -1,3 +1,4 @@
+import { Button as GlassButton } from 'glisse'
 import { ScanLine } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { useLanSync } from './lan-sync'
@@ -53,15 +54,16 @@ export function SyncPage({ sync, english }: { sync: ReturnType<typeof useLanSync
 
   return <section className="mobile-sync" aria-labelledby="sync-title">
     <h1 id="sync-title">{text('Синхронизация', 'Device sync')}</h1>
+    <strong>{text('По локальной сети','Local network')}</strong>
     {!sync.pairing ? <>
       <p>{text('На ПК открой «Настройки → Синхронизация» и покажи QR-код. Оба устройства должны быть в одной сети.',
         'On your PC, open Settings → Device sync and show the QR code. Both devices must be on the same network.')}</p>
       {scanning ? <>
         <video ref={video} className="sync-camera" muted playsInline aria-label={text('Камера', 'Camera')}/>
-        <button className="pill" onClick={() => setScanning(false)}>{text('Закрыть камеру', 'Close camera')}</button>
-      </> : <button className="primary" onClick={() => { setError(undefined); setScanning(true) }}>
+        <GlassButton className="pill" onClick={() => setScanning(false)}>{text('Закрыть камеру', 'Close camera')}</GlassButton>
+      </> : <GlassButton variant="filled" className="primary" onClick={() => { setError(undefined); setScanning(true) }}>
         <ScanLine size={18}/>{text('Сканировать QR-код', 'Scan QR code')}
-      </button>}
+      </GlassButton>}
       <form className="sync-code" onSubmit={event => {
         event.preventDefault()
         if (!sync.pair(code)) setError('code')
@@ -70,7 +72,7 @@ export function SyncPage({ sync, english }: { sync: ReturnType<typeof useLanSync
         <label htmlFor="phone-pairing-code">{text('Код привязки', 'Pairing code')}</label>
         <input id="phone-pairing-code" autoCapitalize="off" autoCorrect="off" spellCheck={false} value={code}
           onChange={event => setCode(event.target.value)} maxLength={96}/>
-        <button className="pill" disabled={!code.trim()}>{text('Подключить', 'Connect')}</button>
+        <GlassButton type="submit" className="pill" disabled={!code.trim()}>{text('Подключить', 'Connect')}</GlassButton>
       </form>
     </> : <>
       <p role="status">{sync.connection === 'connecting' ? text('Обмен данными…', 'Syncing…')
@@ -78,8 +80,8 @@ export function SyncPage({ sync, english }: { sync: ReturnType<typeof useLanSync
         : sync.lastSync ? text('Последний обмен · ', 'Last synced · ') + new Date(sync.lastSync).toLocaleTimeString()
         : text('Подключаемся к ПК…', 'Connecting to your PC…')}</p>
       <div className="detail-actions">
-        <button className="primary" disabled={sync.connection === 'connecting'} onClick={() => void sync.sync()}>{text('Синхронизировать', 'Sync now')}</button>
-        <button className="pill" onClick={() => { sync.disconnect(); setCode('') }}>{text('Отключить', 'Disconnect')}</button>
+        <GlassButton variant="filled" className="primary" disabled={sync.connection === 'connecting'} onClick={() => void sync.sync()}>{text('Синхронизировать', 'Sync now')}</GlassButton>
+        <GlassButton className="pill" onClick={() => { sync.disconnect(); setCode('') }}>{text('Отключить', 'Disconnect')}</GlassButton>
       </div>
     </>}
     {error && <p role="alert">{error === 'camera' ? text('Камера недоступна. Можно ввести код.', 'Camera unavailable. Enter the pairing code instead.')

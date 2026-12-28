@@ -1,3 +1,4 @@
+import { Button as GlassButton } from 'glisse'
 import { useEffect, useState, type ReactNode } from 'react'
 import { t } from './i18n'
 import type { CastCredit, Movie } from './types'
@@ -24,7 +25,7 @@ export function WatchExtras({ movie, episodeEnded, finish, open, pool, children 
   })).filter(actor => actor.titles.length)
   const credits = cast.length ? cast : localCredits
   return <div className="watch-extras">
-    {episodeEnded && <button type="button" className="quiet-button" onClick={finish}>{t('Сериал досмотрен')}</button>}
+    {episodeEnded && <GlassButton type="button" className="quiet-button" onClick={finish}>{t('Сериал досмотрен')}</GlassButton>}
     {(credits.length > 0 || names || busy) && <section>
       <h2>{credits.length ? t('Где ещё играли актёры') : t('В ролях')}</h2>
       {credits.length ? <dl className="watch-credits">{credits.map(actor => <div key={actor.name}>

@@ -1,3 +1,4 @@
+import { Button as GlassButton } from 'glisse'
 import { useEffect, useRef, useState } from 'react'
 import { CreditCard, QrCode } from 'lucide-react'
 import { t } from './i18n'
@@ -42,7 +43,7 @@ export function SupportDialog({ close }: { close: () => void }) {
       if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) dismiss()
     }}>
     <header><h2 id="support-title">{crypto ? t('Поддержать криптовалютой') : t('Поддержать автора')}</h2>
-      <button className="support-close" onClick={dismiss} aria-label={t('Закрыть')}><X/></button>
+      <GlassButton className="support-close" onClick={dismiss} aria-label={t('Закрыть')}><X/></GlassButton>
     </header>
     {crypto ? <>
       <p>{t('Откройте счёт в Telegram или отсканируйте QR-код с телефона. Валюту можно выбрать в Crypto Bot.')}</p>

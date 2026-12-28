@@ -1,0 +1,41 @@
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const fs = require('node:fs/promises')
+const path = require('node:path')
+const os = require('node:os')
+const {randomUUID} = require('node:crypto')
+const {selectLibrary} = require('../electron/account-library.cjs')
+
+async function fixture(t) {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'nova-account-test-'))
+  t.after(() => fs.rm(root, {recursive:true,force:true}))
+  return {root, library:path.join(root,'library.json'),owner:randomUUID(),other:randomUUID()}
+}
+test('legacy library: explicit claim, exact backup, clean second login, returning owner',async t=>{
+  const {root,library,owner,other}=await fixture(t)
+  const before=JSON.stringify({history:[{resumePosition:206,voice:'original'}],scores:{1:7},favorites:[1],syncRecords:{a:1}})
+  await fs.writeFile(library,before)
+  assert.equal(await selectLibrary(root,other,false),null)
+  assert.deepEqual(await fs.readdir(root),['library.json'])
+  assert.equal(await selectLibrary(root,owner,true),root)
+  assert.equal(await fs.readFile(library,'utf8'),before)
+  await fs.writeFile(library,'{"favorites":[9]}')
+  const second=await selectLibrary(root,other,true)
+  assert.notEqual(second,root)
+  assert.deepEqual(await fs.readdir(second),[])
+  assert.equal(await selectLibrary(root,owner,false),root)
+  assert.equal(await fs.readFile(library+'.pre-account','utf8'),before)
+})
+test('corrupt legacy data or owner cannot be overwritten or assigned', async t=>{
+  const {root,library,owner}=await fixture(t)
+  await fs.writeFile(library,'{')
+  await assert.rejects(selectLibrary(root,owner,true))
+  assert.equal(await fs.readFile(library,'utf8'),'{')
+  await fs.writeFile(path.join(root,'library-owner.json'),'null')
+  await assert.rejects(selectLibrary(root,owner,true))
+  await assert.rejects(selectLibrary(root,'../other',true))
+})
+test('new installation needs no import step',async t=>{
+  const {root,owner}=await fixture(t)
+  assert.equal(await selectLibrary(root,owner,false),root)
+})

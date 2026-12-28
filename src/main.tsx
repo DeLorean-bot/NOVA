@@ -1,3 +1,4 @@
+import { Welcome } from './Welcome'
 import React, { lazy, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App'
@@ -15,7 +16,9 @@ import './search.css'
 import './polish.css'
 import './liquid-material.css'
 import './liquid-navigation.css'
+import './desktop-lens.css'
 import './press-response.css'
+import './glass-buttons.css'
 import { installPressResponse } from './press-response'
 
 installPressResponse()
@@ -27,5 +30,5 @@ document.documentElement.dataset.motion = window.kadr?.initialMotion === false ?
 const Gold = lazy(() => import('../design/dark-hero-original'))
 const SourceDemo = lazy(() => import('./SourceDemo').then(m => ({ default: m.SourceDemo })))
 createRoot(document.getElementById('root')!).render(
-  <Suspense fallback={null}>{params.has('gold') ? <Gold /> : params.has('demo') ? <div className="demo-route"><SourceDemo /></div> : <App />}</Suspense>,
+  <Welcome><Suspense fallback={null}>{params.has('gold') ? <Gold /> : params.has('demo') ? <div className="demo-route"><SourceDemo /></div> : <App />}</Suspense></Welcome>,
 )

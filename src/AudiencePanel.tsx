@@ -1,3 +1,4 @@
+import { SegmentedControl, Button as GlassButton } from 'glisse'
 import { useState } from 'react'
 import { RefreshCw, Monitor, Smartphone, UsersRound, Radio, Play } from 'lucide-react'
 import { getLanguage } from './i18n'
@@ -22,7 +23,7 @@ export function AudiencePanel() {
       <div><h2>{tr('Аудитория','Audience')}</h2>
         <small role="status">{failed ? tr('Нет связи · ','Offline · ') : tr('Обновлено в ','Updated at ')}{time}</small>
       </div>
-      <button className="report-refresh" disabled={loading} onClick={refresh} aria-label={tr('Обновить статистику','Refresh statistics')}><RefreshCw size={17}/></button>
+      <GlassButton className="report-refresh" disabled={loading} onClick={refresh} aria-label={tr('Обновить статистику','Refresh statistics')}><RefreshCw size={17}/></GlassButton>
     </header>
     <div className="report-totals">
       {[
@@ -33,10 +34,9 @@ export function AudiencePanel() {
     </div>
     <section className="report-week">
       <header><h3>{tr('Последние 7 дней','Last 7 days')}</h3>
-        <div className="report-filter">
-          <button aria-pressed={metric === 'viewers'} onClick={() => setMetric('viewers')}>{tr('Зрители','Viewers')}</button>
-          <button aria-pressed={metric === 'plays'} onClick={() => setMetric('plays')}>{tr('Просмотры','Plays')}</button>
-        </div>
+        <SegmentedControl className="nova-report-filter" aria-label={tr('Метрика','Metric')} value={metric}
+          items={[{value:'viewers', label:tr('Зрители','Viewers')},{value:'plays',label:tr('Просмотры','Plays')}]}
+          onValueChange={value => setMetric(value === 'plays' ? 'plays' : 'viewers')}/>
       </header>
       <div className="report-plot">
         {admin.week.map(day => <div key={day.day}>

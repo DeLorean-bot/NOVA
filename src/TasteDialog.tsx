@@ -1,3 +1,4 @@
+import { Button as GlassButton } from 'glisse'
 import { Star } from 'lucide-react'
 import { X } from './icons'
 import { genreLabel, t } from './i18n'
@@ -61,7 +62,7 @@ export default function TasteDialog({ taste, scores = {}, scoreTitle, detail, ra
       </article>)}
     </div>
     {taste.blockedGenres.length > 0 && <section className="taste-opinion-group"><h2>{t("Скрытые жанры")}</h2>{taste.blockedGenres.map(genre =>
-      <button key={genre} className="quiet-button" aria-label={t("Вернуть") + ' · ' + genreLabel(genre)} onClick={() => clearGenre(genre).catch(failure => setError(failure.message))}>{genreLabel(genre)}<X size={15}/></button>,
+      <GlassButton key={genre} className="quiet-button" aria-label={t("Вернуть") + ' · ' + genreLabel(genre)} onClick={() => clearGenre(genre).catch(failure => setError(failure.message))}>{genreLabel(genre)}<X size={15}/></GlassButton>,
     )}</section>}
   </section>
 }

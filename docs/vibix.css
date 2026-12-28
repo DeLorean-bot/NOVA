@@ -8,22 +8,22 @@ main > ins, main > iframe { grid-area:1 / 1; min-height:0; min-width:0 }
 main > p { align-self:center }
 main>p { text-align:center }
 button,input { font:inherit; color:inherit; cursor:pointer; touch-action:manipulation; -webkit-tap-highlight-color:transparent }
-button { position:relative; border:none; display:inline-flex; align-items:center; justify-content:center; min-width:40px; min-height:40px; background:transparent; border-radius:24px; padding:0 10px; transition:background .16s,transform .16s }
+button { position:relative; border:none; display:inline-flex; align-items:center; justify-content:center; min-width:40px; min-height:40px; background:transparent; border-radius:12px; padding:0 10px; transition:background-color .14s }
 button:disabled,input:disabled { opacity:.45;cursor:default }
 button:focus-visible,input:focus-visible { outline:2px solid white; outline-offset:1px }
-button:enabled:active { transform:scale(.97) }
+button:enabled:active { background:#ffffff2b }
 @media(hover:hover) { button:enabled:hover { background:#ffffff21 } }
 svg { width:21px; height:21px; fill:none; stroke:currentColor; stroke-width:1.9; stroke-linejoin:round; stroke-linecap:round }
 .glass {
   background: #191b23ed;
-  border: 1px solid #ffffff38;
-  box-shadow: inset 0 1px 0 #ffffff32, inset 0 -1px 0 #ffffff0f, 0 6px 26px #0004;
+  border: 1px solid #ffffff15;
+  box-shadow: 0 6px 24px #0003;
   text-shadow: 0 1px 4px #0009;
 }
 @supports (backdrop-filter:blur(1px)) {
   .glass {
     backdrop-filter: blur(28px) saturate(175%) brightness(.78);
-    background: linear-gradient(125deg,#ffffff21,transparent 38%,#ffffff08 85%,#ffffff16), rgba(10,12,20,.43);
+    background: rgba(12,14,20,.68);
   }
 }
 .glass button { text-shadow:inherit }
@@ -37,9 +37,8 @@ svg { width:21px; height:21px; fill:none; stroke:currentColor; stroke-width:1.9;
 .row,.pill { display:flex; align-items:center }
 .row { position:relative; gap:8px; margin-top:1px }
 .pill,#episodes {
-  background:linear-gradient(125deg,#ffffff17,transparent 58%),rgba(10,12,20,.36); border-radius:999px;
-  backdrop-filter:blur(25px) saturate(165%) brightness(.84);
-  box-shadow:inset 0 0 0 1px #ffffff1a, inset 0 1px #ffffff14, 0 2px 8px #0002;
+  background:rgba(14,16,22,.64); border-radius:14px;
+  box-shadow:none;
 }
 @media (prefers-reduced-transparency:reduce) {
   .pill,#episodes { background:#191b23; backdrop-filter:none }
@@ -151,7 +150,7 @@ svg { width:21px; height:21px; fill:none; stroke:currentColor; stroke-width:1.9;
 #choices .branch span { flex-shrink:0 }
 #options.wide #choices button[aria-pressed=true]::after { display:none }
 #options.wide #choices button[aria-pressed=true] .thumb { box-shadow:0 0 0 2px #ffffffa8 }
-#options button:active { transform:scale(.98) }
+#options button:active { background:#ffffff23 }
 #options #close,#options #up { display:grid; place-items:center; flex:0 0 36px; width:36px; height:36px; padding:0; border-radius:50% }
 #close svg { width:16px; height:16px; stroke-width:2.25 }
 #options #close { background:#ffffff13 }
@@ -189,16 +188,7 @@ svg { width:21px; height:21px; fill:none; stroke:currentColor; stroke-width:1.9;
 #feedback[data-side=volume] { top:50%; transform:translate(-50%,-50%); transition-property:opacity }
 #feedback[data-side=left] { left:22%; top:50% }
 #feedback[data-side=right] { left:78%; top:50% }
-@media (prefers-reduced-transparency: no-preference) and (forced-colors: none) {
-  @supports (backdrop-filter: blur(1px)) {
-    .glass, #options, #upNext, #feedback, .pill, #episodes {
-      background: linear-gradient(148deg,#ffffff20,transparent 56%),rgb(24 24 24 / 26%);
-      border-color: #ffffff39;
-      backdrop-filter: blur(20px) saturate(115%);
-      box-shadow: inset 0 1px 0 #ffffff2c, inset 0 -1px 0 #ffffff0f, 0 4px 13px #0003;
-    }
-  }
-}
+
 #introAction { position:fixed; z-index:21; inset:auto max(16px,env(safe-area-inset-right)) max(84px,env(safe-area-inset-bottom)) auto; padding:0 16px; }
 
 #options[data-panel="quality"].quality-list { width:min(262px,100%); max-height:min(416px,100dvh - 120px); padding:0 6px 6px; border-radius:12px; text-shadow:none; border-color:transparent }

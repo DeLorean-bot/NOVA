@@ -1,10 +1,11 @@
+import { Share2 } from 'lucide-react'
 import { t } from './i18n'
 import { useReducedMotion } from './kit/reduced-motion'
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { ArrowLeft, ArrowRight, RotateCw } from './icons'
 
-export function RecommendationShelf({ children, description, refresh, loading = false, error = '', empty, community = false }: {
-  children: ReactNode; description: string; refresh: () => void; loading?: boolean; error?: string; empty?: string; community?: boolean
+export function RecommendationShelf({ children, description, share, refresh, loading = false, error = '', empty, community = false }: {
+  share?: () => void; children: ReactNode; description: string; refresh: () => void; loading?: boolean; error?: string; empty?: string; community?: boolean
 }) {
   const reduced = useReducedMotion()
   const headingId = useId()
@@ -38,6 +39,10 @@ export function RecommendationShelf({ children, description, refresh, loading = 
         <p className="caption-5" aria-live="polite">{message}</p>
       </div>
       <div className="shelf-controls">
+        {share && <button type="button" className="shelf-share" onClick={share}
+          aria-label={t('Поделиться оценками')} title={t('Поделиться оценками')}>
+          <Share2 size={16} aria-hidden="true"/><span>{t('Поделиться оценками')}</span>
+        </button>}
         {children && !(edges.start && edges.end) && <div className="shelf-directions">
           <button className="icon-button" data-icon="RotateCw" aria-label={t(community ? 'Предыдущие в рейтинге' : 'Предыдущие рекомендации')} disabled={edges.start} onClick={() => move(-1)}><ArrowLeft size={18}/></button>
           <button className="icon-button" aria-label={t(community ? 'Следующие в рейтинге' : 'Следующие рекомендации')} disabled={edges.end} onClick={() => move(1)}><ArrowRight size={18}/></button>

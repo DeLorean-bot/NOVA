@@ -1,3 +1,4 @@
+import { Button as GlassButton } from 'glisse'
 import { useEffect, useState } from 'react'
 import { Download, RefreshCw } from 'lucide-react'
 import { subscribeMobileEvents, mobileCommand } from './lan-sync'
@@ -47,13 +48,13 @@ export function UpdatePage({ updates, english }: { updates: ReturnType<typeof us
       aria-label={text('Загрузка обновления', 'Update download')}/>}
     <div className="detail-actions">
       {phase === 'ready'
-        ? <button className="primary" onClick={updates.install}><Download size={18}/>{text('Установить', 'Install')}</button>
-        : <button className="primary" disabled={loading} onClick={updates.check}>
+        ? <GlassButton variant="filled" className="primary" onClick={updates.install}><Download size={18}/>{text('Установить', 'Install')}</GlassButton>
+        : <GlassButton variant="filled" className="primary" disabled={loading} onClick={updates.check}>
           <RefreshCw size={17}/>{phase === 'available' ? text('Скачать', 'Download') : text('Проверить обновления', 'Check for updates')}
-        </button>}
-      {updates.notices === false && <button className="pill" onClick={() => mobileCommand('update-notifications')}>
+        </GlassButton>}
+      {updates.notices === false && <GlassButton className="pill" onClick={() => mobileCommand('update-notifications')}>
         {text('Включить уведомления', 'Enable notifications')}
-      </button>}
+      </GlassButton>}
     </div>
     {updates.installError && <p role="alert">{text('Не удалось открыть установщик Android.', 'Could not open the Android installer.')}</p>}
   </section>

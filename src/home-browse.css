@@ -269,19 +269,25 @@
 .app .catalog-results .home-promos .hero h2 { font-size: clamp(25px, 2.45vw, 40px); margin-bottom: 6px; }
 .catalog-results .home-promos .hero-copy > p { margin-top: 5px; }
 .catalog-results .home-promos .hero-actions { margin-top: 11px; gap: 6px; }
-.catalog-results .home-promos .hero-actions button { min-height: 34px; height: 34px; }
+.catalog-results .home-promos .hero-actions button { min-height: 38px; height: 38px; }
 .catalog-results .home-promos .hero-actions :is(.save-button, .home-hero-info) {
   display: inline-grid;
   place-items: center;
-  min-width: 34px;
-  width: 34px;
+  min-width: 38px;
+  width: 38px;
   padding: 0;
   border-radius: 50%;
-  border: 1px solid #ffffff37;
+  border: 0;
   color: #fff;
   background: #13131962;
 }
-.catalog-results .home-promos .hero-details { gap: 5px; padding-inline: 12px; font-size: 12px; }
+.catalog-results .home-promos .hero .hero-details { gap: 8px; padding-inline: 17px; font-size: 13px; }
+.catalog-results .home-promos .hero .hero-pagination,
+.catalog-results .home-promos .hero .hero-actions :is(.save-button,.home-hero-info) {
+  background:rgb(19 20 26 / 58%); box-shadow:none; border:0 !important; color:white !important;
+}
+.catalog-results .home-promos .hero .hero-actions :is(.save-button,.home-hero-info):hover { background:rgb(19 20 26 / 82%); }
+.catalog-results .home-promos .hero .hero-actions .save-button.saved { color:#15161a !important; background:white; }
 .home-secondary {
   display: none;
   position: relative;
@@ -295,10 +301,19 @@
   cursor: pointer;
 }
 .home-secondary img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.home-secondary::after { content: ''; position: absolute; inset: 0; background: linear-gradient(transparent 35%, #101014e8); }
+.home-secondary::after { content: ''; position: absolute; inset: 0; background: linear-gradient(transparent 22%, #101014e8); }
 .home-secondary > span:not(.material-symbol) { position: absolute; z-index: 1; inset: auto 33px 16px 16px; }
 .home-secondary :is(strong,small) { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.home-secondary strong { font-size: clamp(15px, 1.65vw, 24px); }
+.home-secondary strong {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: clamp(15px, 1.5vw, 22px);
+  line-height: 1.16;
+  text-wrap: balance;
+}
 .home-secondary small { margin-top: 4px; color: #d3d4df; }
 .home-secondary > .material-symbol { position: absolute; z-index: 1; inset: auto 13px 15px auto; }
 @media (min-width: 1280px) {
@@ -405,11 +420,6 @@
   font-variant-numeric: tabular-nums;
 }
 @media (pointer: coarse) { .home-resume-directions { display: none; } }
-.home-feed .community-invitation { gap: 9px; margin-block: 14px; padding: 8px 11px; border-radius: 12px; }
-.home-feed .community-invitation-icon { width: 30px; height: 30px; border-radius: 8px; }
-.home-feed .community-invitation-icon svg { width: 16px; height: 16px; }
-.home-feed .community-invitation h2 { margin: 0; font-size: 13px; line-height: 17px; }
-.home-feed .community-invitation p { font-size: 11px; line-height: 15px; }
 .home-library { isolation: isolate; overflow: hidden; }
 .home-sheet-inner > .home-library { position: relative; }
 .home-library-section { position: relative; }

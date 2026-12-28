@@ -34,3 +34,31 @@ test('Network miss is retried rather than cached for six hours', async () => {
   assert.equal((await check(123)).missing,true)
   assert.equal((await check(123)).missing,false)
 })
+const artwork = { id:'tt5578062', l:'Once Upon a Time in Texas', y:2026, qid:'movie',
+  i:{imageUrl:'https://m.media-amazon.com/images/M/MV5Babc@._V1_.jpg'} }
+const texas = {...movie, title:'Однажды в Техасе', original:artwork.l, year:2026, type:'film'}
+test('Independent artwork lookup checks year, type, ambiguity and exact IMDb identity', () => {
+  assert.equal(mod.imdbQuery(texas),'once upon a time in texas')
+  const result = mod.imdbArtwork(texas,{d:[artwork]})
+  assert.equal(result.poster,'https://m.media-amazon.com/images/M/MV5Babc@._V1_UX480_.jpg')
+  assert.equal(result.id,texas.id)
+  assert.ok(result.posterAlternates[0].startsWith('https://images-na.ssl-images-amazon.com/'))
+  for(const other of [{y:2020},{qid:'tvSeries'},{l:'Death in Texas'},{i:{imageUrl:'https://example.com/a.jpg'}}])
+    assert.equal(mod.imdbArtwork(texas,{d:[{...artwork,...other}]}),undefined)
+  assert.equal(mod.imdbArtwork(texas,{d:[artwork,{...artwork,id:'tt1111111'}]}),undefined)
+  const french = {...texas,title:'Наше спасение',original:'Notre salut',imdbId:'tt41593304'}
+  assert.equal(mod.imdbQuery(french),french.imdbId)
+  assert.equal(mod.imdbArtwork(french,{d:[artwork]}),undefined)
+  assert.ok(mod.imdbArtwork(french,{d:[{...artwork,id:french.imdbId,l:'A Man of His Time'}]}))
+})
+
+test('grid limits downloaded resolution and keeps originals as fallback', () => {
+  const poster = 'https://image.tmdb.org/t/p/original/abc.jpg'
+  const large = 'https://avatars.mds.yandex.net/get-kinopoisk-image/1/test/600x900'
+  const row = {...movie,poster,posterAlternates:[large]}
+  assert.deepEqual([...posterSources(row,230)], [poster.replace('original','w342'),poster,large.replace('600x900','300x450'),large])
+  assert.equal(posterSources(row,455)[0],poster.replace('original','w500'))
+  assert.equal(posterSources(row,620)[0],poster.replace('original','w780'))
+  assert.equal(posterSources(row)[0],poster)
+  assert.equal(posterSources({...row,poster:poster+'?signature=value'},230)[0],poster+'?signature=value')
+})

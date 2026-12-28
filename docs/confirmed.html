@@ -29,7 +29,7 @@ if (query.has('error') || fragment.has('error')) {
   document.querySelector('h1').textContent = 'Ссылка недействительна'
   document.querySelector('p').textContent = 'Запросите новое письмо в NOVA или войдите, если уже подтвердили почту.'
 } else if (/^[a-zA-Z0-9_-]{20,160}$/.test(code || '') || fragment.get('type') === 'signup') {
-  document.querySelector('h1').textContent = 'Почта подтверждена'
+  document.querySelector('h1').textContent = 'Откройте NOVA'
   document.querySelector('p').textContent = 'Если приложение не открылось, нажмите кнопку. На другом устройстве войдите с почтой и паролем.'
   link.href = 'nova-kadr://auth/confirmed' + (/^[a-zA-Z0-9_-]{20,160}$/.test(code || '') ? '?code=' + code : '')
   link.hidden = false

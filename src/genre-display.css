@@ -1,3 +1,4 @@
+.genre-marker { position:absolute; inset:0; pointer-events:none; }
 .genre-setting { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; font-size:14px; font-weight:550; }
 .genre-setting [role=group] { display:flex; padding:3px; border-radius:22px; background:color-mix(in srgb,currentColor 7%,transparent); }
 .genre-setting [role=group] button { padding:8px 13px; min-height:34px; color:inherit; background:transparent; border:0; border-radius:20px; font:inherit; font-size:13px; }
@@ -6,11 +7,12 @@
   position:absolute; z-index:3; inset:8px auto auto 8px; display:flex; flex-direction:column;
   align-items:stretch; max-width:calc(100% - 16px); max-height:calc(100% - 42px);
   overflow:auto; scrollbar-width:none; padding:2px; border-radius:15px;
-  background:#10131cb8; color:#fff; border:1px solid #ffffff30;
-  box-shadow:0 2px 9px #0002; backdrop-filter:blur(14px) saturate(145%);
+  background:#10131cd6; color:#fff; border:1px solid #ffffff30;
+  box-shadow:0 2px 9px #0002, inset 0 1px #ffffff12;
   font-size:12px; font-weight:530; line-height:1.15; text-align:left;
 }
 button.genre-rail[data-rated=true] { top:38px; max-height:calc(100% - 72px); }
+.genre-rail:is([aria-expanded=true],:focus-visible) { backdrop-filter:blur(10px) saturate(130%); }
 .genre-rail > span { display:flex; align-items:center; padding:5px; flex:none; min-height:27px; }
 .genre-rail svg { flex:none; }
 .genre-rail > span > span { display:block; max-width:0; opacity:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
@@ -23,6 +25,9 @@ button.genre-rail[data-rated=true] { top:38px; max-height:calc(100% - 72px); }
   position:relative; inset:auto; flex-direction:row; flex-wrap:wrap; width:fit-content;
   max-height:none; margin-top:4px; background:var(--hover); color:inherit; border:0; box-shadow:none;
 }
+/* A rail and its poster must paint together below the floating chrome.
+   The stacking context must survive the end of a hover transform. */
+.movie-card .poster-wrap, .mobile-grid .mobile-card { isolation: isolate; }
 .mobile-grid .mobile-card { position:relative; }
 .mobile-card button.genre-rail { max-height:calc(100% - 112px); }
 .mobile-card .mobile-card-open { display:grid; gap:4px; border:none; background:transparent; color:inherit; padding:0; text-align:left; min-width:0; }

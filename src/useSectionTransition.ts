@@ -17,9 +17,9 @@ export function useSectionTransition(target: RefObject<HTMLElement | null>, sect
     animation.current = null
     if (!node || reduced || (instant && document.documentElement.dataset.input !== 'pointer') || document.documentElement.dataset.input === 'keyboard' || before === section) return
     const next = node.animate([
-      { opacity: opacity ?? .55 },
+      { opacity: opacity ?? .82 },
       { opacity: 1 },
-    ], { duration: 180, easing: getComputedStyle(node).getPropertyValue('--ease-out').trim() || 'ease-out' })
+    ], { duration: 135, easing: 'cubic-bezier(.2,.75,.3,1)' })
     animation.current = next
     next.finished.then(() => { if (animation.current === next) animation.current = null }).catch(() => {})
   }, [target, section, instant, reduced])

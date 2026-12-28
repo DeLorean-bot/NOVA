@@ -1,3 +1,5 @@
+import { accountKey } from '../../src/accountStorage'
+import { SegmentedControl, Glass, Button as GlassButton } from 'glisse'
 import { GenreRail, useGenreIcons } from '../../src/GenreDisplay'
 import { Welcome } from '../../src/Welcome'
 import { Presence, byTrend, communityPicks, useLive } from '../../src/LiveCommunity'
@@ -6,7 +8,6 @@ import { useBrowseHeader } from '../../src/useBrowseHeader'
 import { Audience, goal } from '../../src/Audience'
 import { AmbientArtwork } from '../../src/AmbientArtwork'
 import { appendCatalogPage } from '../../src/appendCatalogPage'
-import { StartupIntro } from '../../src/StartupIntro'
 import { Channels } from '../../src/Channels'
 import { TabBar } from './TabBar'
 import { HomeGenres, HomeLibrarySheet, HomeResumeShelf, ALL_GENRES } from '../../src/HomeBrowse'
@@ -15,7 +16,7 @@ import { useSectionTransition } from '../../src/useSectionTransition'
 import { quickAccess } from '../../src/quickAccess'
 import { useViewingHistory, ViewingHistory } from '../../src/ViewingHistory'
 import '../../electron/menu-icons.css'
-import { AudioLines, Bookmark, ChevronLeft, ChevronRight, Compass, Download, Film, Layers2, Library, Maximize, Mic, Play, Search, X } from 'lucide-react'
+import { AudioLines, Bookmark, ChevronLeft, ChevronRight, Download, Film, MonitorPlay, ChevronDown, Library, Maximize, Mic, Play, Search, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import '@fontsource-variable/geologica'
@@ -37,12 +38,14 @@ import './mobile.css'
 import './player.css'
 import '../../src/liquid-material.css'
 import '../../src/liquid-navigation.css'
+import '../../src/desktop-lens.css'
 import '../../src/press-response.css'
+import '../../src/glass-buttons.css'
 import { installPressResponse } from '../../src/press-response'
 
 installPressResponse()
 
-applyMobileAccount(readMobileAccount())
+
 const label = (ru: string, en: string) => getLanguage() === 'en' ? en : ru
 const title = (movie: Movie) => getLanguage() === 'en' && movie.original ? movie.original : movie.title
 const key = (movie: Movie) => String(movie.id)
@@ -57,9 +60,9 @@ type Collection = { saved: Movie[]; recent: Movie[]; scores: SyncLibrary['scores
 const emptyTaste = { liked: [], disliked: [], hidden: [], genres: [], blockedGenres: [], seen: [] }
 const initialCollection = (): Collection => {
   try {
-    const data = JSON.parse(localStorage.getItem('nova.mobile.library') || '{}')
+    const data = JSON.parse(localStorage.getItem(accountKey('nova.mobile.library')) || '{}')
     const recent = (Array.isArray(data.recent) ? data.recent as Movie[] : []).map(movie => {
-      const position = Number(localStorage.getItem('nova.mobile.position.' + key(movie)))
+      const position = Number(localStorage.getItem(accountKey('nova.mobile.position.' + key(movie))))
       return movie.type === 'film' && !movie.resumePosition && position > 5 && position <= 200000 ? { ...movie, resumePosition: position } : movie
     })
     return { saved: Array.isArray(data.saved) ? data.saved : [], recent, scores: data.scores || {}, taste: data.taste || emptyTaste }
@@ -91,7 +94,7 @@ function Cards({ movies, open, scores }: { movies: Movie[]; open: (movie: Movie)
   const icons = useGenreIcons()
   return <div className="mobile-grid">{movies.map(movie => <div className="mobile-card" key={movie.id}>
     <button className="mobile-card-open" onClick={() => open(movie)}>
-    <span className="mobile-poster"><MoviePoster movie={movie} decorative/>{movie.rating && <span className="mobile-rating">{movie.rating.toFixed(1)}</span>}</span>
+    <span className="mobile-poster"><MoviePoster movie={movie} thumbnail decorative/>{movie.rating && <span className="mobile-rating">{movie.rating.toFixed(1)}</span>}</span>
     <strong>{title(movie)}</strong><small>{scores?.[movie.id] ? label('Моя оценка', 'My rating') + ' · ' + scores[movie.id].value + '/10'
       : movie.resumeEpisode && !movie.completed ? episodeLabel(movie.resumeEpisode) : movie.year || ''}</small>
       {!icons && movie.genres.length > 0 && <small>{movie.genres.map(genreLabel).join(' · ')}</small>}
@@ -128,12 +131,13 @@ function PlayerControls({ groups }: { groups: TrackGroup[] }) {
   }
   return <div className="player-controls" role="group" aria-label={label('Воспроизведение', 'Playback')}>
     <div className="player-island">{groups.map(group => {
-      const Icon = group.kind === 'audio' ? AudioLines : Layers2
+      const Icon = group.kind === 'audio' ? AudioLines : MonitorPlay
       const selected = group.choices[group.value]?.name || group.name
       return <button key={group.kind} data-kind={group.kind} aria-haspopup="dialog"
         aria-label={group.name + ' · ' + selected} onClick={() => open(group.kind)}>
         <Icon size={20} aria-hidden="true"/>
         <span>{group.kind === 'audio' && !group.value ? group.name : selected}</span>
+        <ChevronDown size={15} aria-hidden="true"/>
       </button>
     })}</div>
     <dialog className="track-sheet" ref={panel} aria-labelledby="track-title"
@@ -173,14 +177,14 @@ function MovieFacts({ movie }: { movie: Movie }) {
 }
 
 function SaveMovie({ saved, toggle }: { saved: boolean; toggle: () => void }) {
-  return <button className="round" aria-label={saved ? label('Удалить из коллекции', 'Remove from collection') : label('Сохранить', 'Save')}
-    aria-pressed={saved} onClick={toggle}><Bookmark size={20} fill={saved ? 'currentColor' : 'none'} aria-hidden="true"/></button>
+  return <GlassButton className="round" aria-label={saved ? label('Удалить из коллекции', 'Remove from collection') : label('Сохранить', 'Save')}
+    aria-pressed={saved} onClick={toggle}><Bookmark size={20} fill={saved ? 'currentColor' : 'none'} aria-hidden="true"/></GlassButton>
 }
 
 const choiceKey = 'nova.mobile.playbackChoices'
 function playbackChoices(): PlaybackChoice[] {
   try {
-    const data = JSON.parse(localStorage.getItem(choiceKey) || '[]')
+    const data = JSON.parse(localStorage.getItem(accountKey(choiceKey)) || '[]')
     return Array.isArray(data) ? data.filter(c => Number.isSafeInteger(c?.id)).slice(0,100) : []
   } catch { return [] }
 }
@@ -246,7 +250,7 @@ function Player({ movie, close, started, position, episode, knownHistory, previo
   const latest = useRef(resume.current)
   const rememberStream = (next: Source, audio: number) => {
     try {
-      localStorage.setItem(choiceKey, JSON.stringify(remember(playbackChoices(), movie.id, next, audio - 1)))
+      localStorage.setItem(accountKey(choiceKey), JSON.stringify(remember(playbackChoices(), movie.id, next, audio - 1)))
     } catch { /* Playback is still available when storage is full. */ }
   }
   const prepareSwitch = () => {
@@ -378,7 +382,7 @@ function Player({ movie, close, started, position, episode, knownHistory, previo
   }, [streamUrl, stream?.embedded, movie.type])
   return <div className="player-page" data-controls={showControls}>
     <header className="player-heading">
-      <button className="round player-action" aria-label={label('Назад', 'Back')} onClick={close}><ChevronLeft size={22} aria-hidden="true"/></button>
+      <GlassButton className="round player-action" aria-label={label('Назад', 'Back')} onClick={close}><ChevronLeft size={22} aria-hidden="true"/></GlassButton>
       <span className="player-art"><MoviePoster movie={movie} decorative lazy={false}/></span>
       <div className="player-copy">
         <div className="player-name"><h1 className="player-title">{title(movie)}</h1>{!!movie.year && <small>{movie.year}</small>}</div>
@@ -386,8 +390,8 @@ function Player({ movie, close, started, position, episode, knownHistory, previo
       </div>
     </header>
     {stream && !error && !finished && document.fullscreenEnabled &&
-      <button className="round player-action player-fullscreen" aria-label={label('Полный экран', 'Full screen')}
-        onClick={() => stage.current?.requestFullscreen().catch(() => undefined)}><Maximize size={20} aria-hidden="true"/></button>}
+      <GlassButton className="round player-action player-fullscreen" aria-label={label('Полный экран', 'Full screen')}
+        onClick={() => stage.current?.requestFullscreen().catch(() => undefined)}><Maximize size={20} aria-hidden="true"/></GlassButton>}
     <div className="mobile-video" ref={stage}>
       {finished ? <div className="player-message">
         <section className="nova-rate">
@@ -396,10 +400,10 @@ function Player({ movie, close, started, position, episode, knownHistory, previo
           <div>{Array.from({ length: 10 }, (_, i) => <button key={i} type="button"
             aria-label={label(`${i + 1} из 10`, `${i + 1} out of 10`)}
             onClick={() => { rate(i + 1); goal('rate'); close() }}>{i + 1}</button>)}</div>
-          <button className="pill" onClick={close}>{label('Позже', 'Later')}</button>
+          <GlassButton className="pill" onClick={close}>{label('Позже', 'Later')}</GlassButton>
         </section>
       </div>
-        : error ? <div className="player-message" role="alert"><p>{error}</p><button className="pill" onClick={() => setRetry(i => i + 1)}>{label('Повторить', 'Retry')}</button></div>
+        : error ? <div className="player-message" role="alert"><p>{error}</p><GlassButton className="pill" onClick={() => setRetry(i => i + 1)}>{label('Повторить', 'Retry')}</GlassButton></div>
         : !stream ? <p className="player-message player-loading" role="status">{label('Открываем видео…', 'Opening video…')}</p>
         : stream.embedded ? <iframe key={streamUrl} onError={advance} ref={frame} src={streamUrl} aria-label={title(movie)}
           sandbox="allow-scripts allow-same-origin allow-presentation" allow="autoplay; fullscreen; encrypted-media" allowFullScreen onLoad={started}/>
@@ -492,8 +496,7 @@ function playStartupCue() {
 function App() {
   const english = useLanguage() === 'en'
   const { account, patchAccount } = useMobileAccount()
-  const [started, setStarted] = useState(false)
-  const finishStartup = useCallback(() => setStarted(true), [])
+  const started = true
   const [position, setPosition] = useState<{ page: Page; movie?: Movie; playing?: boolean; quickLibrary?: boolean }>({ page: 'home' })
   const [format, setFormat] = useState<Format>('films')
   const content = useRef<HTMLElement>(null)
@@ -536,7 +539,7 @@ function App() {
     return () => window.removeEventListener('popstate', back)
   }, [])
   const updates = useAndroidUpdates(openUpdates)
-  useEffect(() => { localStorage.setItem('nova.mobile.library', JSON.stringify(library)) }, [library])
+  useEffect(() => { localStorage.setItem(accountKey('nova.mobile.library'), JSON.stringify(library)) }, [library])
   useEffect(() => {
     if (!feedback) return
     const timer = window.setTimeout(() => setFeedback(current => current?.id === feedback.id ? undefined : current), 5200)
@@ -580,7 +583,7 @@ function App() {
   const resumeAt = progress && !progress.completed ? progress.resumePosition ?? 0 : 0
   const resumeEpisode = progress && !progress.completed ? episodeCoordinates(progress.resumeEpisode) : undefined
   const recordPosition = (item: Movie, time: number, watched: number, completed: boolean, episode?: Episode, media?: ResumeMedia) => {
-    localStorage.removeItem('nova.mobile.position.' + key(item))
+    localStorage.removeItem(accountKey('nova.mobile.position.' + key(item)))
     setLibrary(previous => {
       const old = previous.recent.find(entry => entry.id === item.id)
       const current = { ...item, ...old, resumePosition: time, resumeEpisode: episode, completed: completed || old?.completed,
@@ -601,9 +604,9 @@ function App() {
     setFeedback({ movie: original, previousIndex, id: ++feedbackId.current })
   }
   const nav = [
-    {page:'home', icon: Compass, name: label('Главная', 'Home')},
-    {page:'library', icon: Library, name: label('Медиатека', 'Library')},
-    {page:'search', icon: Search, name: label('Поиск', 'Search')},
+    {page:'home', name: label('Главная', 'Home')},
+    {page:'library', name: label('Медиатека', 'Library')},
+    {page:'search', name: label('Поиск', 'Search')},
   ] as const
   const matches = useMemo(() => activeQuery ? mergeSearchResults(
     [...films.movies, ...series.movies, ...library.saved, ...library.recent], search.movies, activeQuery,
@@ -685,7 +688,7 @@ function App() {
         })
         setFeedback(undefined)
       }}>{label('Отменить', 'Undo')}</button>
-      <button className="round" aria-label={label('Закрыть уведомление', 'Dismiss notification')} onClick={() => setFeedback(undefined)}><X size={16}/></button>
+      <GlassButton className="round" aria-label={label('Закрыть уведомление', 'Dismiss notification')} onClick={() => setFeedback(undefined)}><X size={16}/></GlassButton>
     </div>}
   </div>
   if (movie && position.playing) return <><Presence platform="android" movie={progress}/><Player key={movie.id} movie={movie} close={() => history.back()} started={() => mark(movie)} position={resumeAt}
@@ -705,29 +708,27 @@ function App() {
       : isSearchPage && matches.length ? matches.slice(0, 12)
       : homeMovies.slice(0, 12)}/>
     <Presence platform="android"/>
-    {started && <Welcome/>}
-    {!started && <StartupIntro mobile playCue={playStartupCue} ready={!!feed.movies.length || !!feed.error || !feed.loading} onDone={finishStartup}/>}
     <div className="mobile-chrome" data-home={home} data-search={position.page === 'search' && !movie}>
     <header className="mobile-bar" data-home={position.page === 'home' && !movie} data-search={position.page === 'search' && !movie}>
-      {(movie || isPersonalPage) && <button className="round" aria-label={label('Назад', 'Back')} onClick={() => history.back()}><ChevronLeft/></button>}
-      {!movie && position.page === 'home' && <div className="segments" role="group" aria-label={label('Каталог', 'Catalog')}>
-        <button aria-pressed={format === 'films'} onClick={() => { setHomeGenre(ALL_GENRES); setFormat('films') }}>{label('Фильмы', 'Movies')}</button>
-        <button aria-pressed={format === 'series'} onClick={() => { setHomeGenre(ALL_GENRES); setFormat('series') }}>{label('Сериалы', 'TV shows')}</button>
-      </div>}
+      {(movie || isPersonalPage) && <GlassButton className="round" aria-label={label('Назад', 'Back')} onClick={() => history.back()}><ChevronLeft/></GlassButton>}
+      {!movie && position.page === 'home' && <SegmentedControl className="nova-mobile-formats"
+        aria-label={label('Каталог','Catalog')} value={format}
+        items={[{value:'films',label:label('Фильмы','Movies')},{value:'series',label:label('Сериалы','TV shows')}]}
+        onValueChange={value => { setHomeGenre(ALL_GENRES); setFormat(value === 'films' ? 'films' : 'series') }}/>}
       {isSearchPage && <><form className="mobile-search" role="search" onSubmit={event => {
           event.preventDefault()
           if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur()
         }}>
-          <button type="submit" className="round mobile-search-submit" aria-label={label('Поиск', 'Search')} disabled={!query.trim()}><Search size={19} aria-hidden="true"/></button>
+          <GlassButton type="submit" className="round mobile-search-submit" aria-label={label('Поиск', 'Search')} disabled={!query.trim()}><Search size={19} aria-hidden="true"/></GlassButton>
           <input ref={searchInput} type="search" enterKeyHint="search" aria-label={label('Поиск в каталоге', 'Search the catalog')}
             value={query} maxLength={500} onChange={event => changeQuery(event.target.value)}
             placeholder={label('Название или сюжет', 'Title or plot')}/>
-          <button className="round search-clear" hidden={!query} type="button" aria-label={label('Очистить', 'Clear')} onClick={() => { changeQuery(''); searchInput.current?.focus() }}><X size={18}/></button>
+          <GlassButton className="round search-clear" hidden={!query} type="button" aria-label={label('Очистить', 'Clear')} onClick={() => { changeQuery(''); searchInput.current?.focus() }}><X size={18}/></GlassButton>
         </form>
-        <button type="button" className="round mobile-voice" aria-label={label('Голосовой поиск', 'Voice search')} disabled={voiceStatus === 'pending'} onClick={() => {
+        <GlassButton type="button" className="round mobile-voice" aria-label={label('Голосовой поиск', 'Voice search')} disabled={voiceStatus === 'pending'} onClick={() => {
           searchInput.current?.blur()
           setVoiceStatus(mobileCommand(english ? 'voice-search-en' : 'voice-search-ru') ? 'pending' : 'unavailable')
-        }}><Mic size={19} aria-hidden="true"/></button>
+        }}><Mic size={19} aria-hidden="true"/></GlassButton>
       </>}
       {!movie && position.page === 'library' && <h1>{label('Медиатека', 'Library')}</h1>}
       <AccountMenu account={account} historyCount={library.recent.length} ratingsCount={Object.keys(library.scores).length} open={page => {
@@ -735,8 +736,8 @@ function App() {
       }}/>
     </header>
     {home && <div className="home-tools mobile-home-tools">
-      <button type="button" className="home-tool" aria-haspopup="dialog" aria-label={label('Мой просмотр', 'My viewing')}
-        onClick={openQuickLibrary}><Library size={19} aria-hidden="true"/></button>
+      <GlassButton type="button" className="home-tool" aria-haspopup="dialog" aria-label={label('Мой просмотр', 'My viewing')}
+        onClick={openQuickLibrary}><Library size={19} aria-hidden="true"/></GlassButton>
       <HomeGenres genres={homeGenres} selected={homeGenre} select={value => { setHomeGenre(value); window.scrollTo(0, 0) }}/>
     </div>}
     </div>
@@ -745,12 +746,12 @@ function App() {
       watch={item=>navigate({page:'home',movie:item,playing:true})}/>}
     <main ref={content}>
       {position.page !== 'updates' && !movie && (updates.status.phase === 'ready' || updates.status.phase === 'available') &&
-        <button className="mobile-update-banner" onClick={openUpdates}><Download size={19}/>
+        <GlassButton className="mobile-update-banner" onClick={openUpdates}><Download size={19}/>
           <span>{updates.status.phase === 'ready' ? label('Обновление готово', 'Update ready') : label('Доступно обновление', 'Update available')}</span>
           <ChevronRight size={17} aria-hidden="true"/>
-        </button>}
+        </GlassButton>}
       {movie ? <article className="movie-detail-mobile">
-        <div className="detail-lead">
+        <Glass className="detail-lead">
           {movie.cover && <img className="detail-backdrop" src={movie.cover} alt="" decoding="async"/>}
           <div className="mobile-poster detail-poster"><MoviePoster movie={movie} lazy={false} decorative/></div>
           <div className="detail-heading">
@@ -766,13 +767,13 @@ function App() {
           <div className="detail-playback">
             <DetailProgress movie={progress}/>
             <div className="detail-actions">
-              <button className="primary" onClick={() => navigate({ ...position, playing: true })}><Play size={18} aria-hidden="true"/>
-                {progress?.completed ? label('Смотреть снова', 'Watch again') : resumeCaption(progress) ? label('Продолжить', 'Resume') : label('Смотреть', 'Watch')}</button>
+              <GlassButton variant="filled" className="primary" onClick={() => navigate({ ...position, playing: true })}><Play size={18} aria-hidden="true"/>
+                {progress?.completed ? label('Смотреть снова', 'Watch again') : resumeCaption(progress) ? label('Продолжить', 'Resume') : label('Смотреть', 'Watch')}</GlassButton>
               {movie.trailer?.startsWith('https://') && <a className="pill trailer-link" href={movie.trailer} aria-label={label('Трейлер', 'Trailer')}><Film size={19} aria-hidden="true"/><span>{label('Трейлер', 'Trailer')}</span></a>}
               <SaveMovie saved={isSaved} toggle={() => toggleSaved(movie)}/>
             </div>
           </div>
-        </div>
+        </Glass>
         <div className="detail-info">
           {movie.description && <h2>{aboutLabel(movie)}</h2>}
           <MovieFacts movie={movie}/>
@@ -817,8 +818,8 @@ function App() {
         {canSearch && <>
           {!!matches.length && <Cards movies={matches} open={open}/>}
           {!matches.length && search.status === 'done' && <p>{label('Ничего не найдено.', 'No results found.')}</p>}
-          {search.status === 'error' && <><p role="alert">{network()}</p><button className="pill" onClick={search.retry}>{label('Повторить', 'Retry')}</button></>}
-          {search.loadMore && search.status === 'done' && <button className="pill" onClick={search.loadMore}>{label('Ещё результаты', 'More results')}</button>}
+          {search.status === 'error' && <><p role="alert">{network()}</p><GlassButton className="pill" onClick={search.retry}>{label('Повторить', 'Retry')}</GlassButton></>}
+          {search.loadMore && search.status === 'done' && <GlassButton className="pill" onClick={search.loadMore}>{label('Ещё результаты', 'More results')}</GlassButton>}
         </>}
       </> : <div className="home-feed">
         {hero && <div className="hero-feature">
@@ -846,7 +847,7 @@ function App() {
         <Cards movies={homeMovies} open={open}/>
         {feed.loading && <p role="status">{label('Загружаем каталог…', 'Loading catalog…')}</p>}
         {feed.error && <p role="alert">{network()}</p>}
-        {feed.error && !feed.loading && <button className="pill" onClick={feed.load}>{label('Повторить', 'Retry')}</button>}
+        {feed.error && !feed.loading && <GlassButton className="pill" onClick={feed.load}>{label('Повторить', 'Retry')}</GlassButton>}
         <div ref={nextPage} aria-hidden="true"/>
       </div>}
     </main>
@@ -871,4 +872,4 @@ function App() {
   </div>
 }
 
-createRoot(document.getElementById('root')!).render(<PosterLookup.Provider value={lookupPosterMetadata}><Audience platform="android"/><App/></PosterLookup.Provider>)
+createRoot(document.getElementById('root')!).render(<Welcome mobile playCue={playStartupCue}><PosterLookup.Provider value={lookupPosterMetadata}><Audience platform="android"/><App/></PosterLookup.Provider></Welcome>)

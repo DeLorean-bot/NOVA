@@ -22,8 +22,9 @@
 .settings-version img { width: 42px; height: 28px; object-fit: contain; }
 .settings-version strong, .settings-version small { display: block; }
 .settings-version small { margin-top: 4px; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
-.settings-update-status { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; min-height: 52px; border-top: 1px solid var(--edge); padding-top: 12px; }
+.settings-update-status { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; padding-block: 12px; border-block: 1px solid var(--edge); }
 .settings-update-status p { flex: 1 1 220px; margin: 0; }
+.settings-update-status > button { margin-inline-start: auto; }
 .settings-update-status .update-progress { flex: 1 0 100%; }
 .settings-update-status[data-phase='ready'] p { color: var(--fg); }
 .settings-panel > p[role='alert'] { margin: 12px 0 0; }
@@ -53,9 +54,15 @@
   :root:not([data-motion='off']) .settings-sections button[data-section='updates']:is(:hover, :focus-visible) .material-symbol { animation: settings-refresh 380ms var(--ease-out); }
 }
 @keyframes settings-refresh { to { rotate: 1turn; } }
-.settings-release-notes { margin-top: 20px; border-top: 1px solid var(--edge); padding-top: 14px; }
+.settings-release-notes { margin-top: 20px; }
 .settings-release-notes h3 { margin: 0 0 10px; }
-.settings-release-text { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--muted); line-height: 1.65; margin-bottom: 12px; }
+.settings-release-text { overflow-wrap: anywhere; color: var(--secondary); line-height: 1.55; max-width: 78ch; }
+.settings-release-text ul { padding-inline-start: 18px; margin: 0 0 16px; list-style: disc; }
+.settings-release-text li { padding-inline-start: 4px; }
+.settings-release-text li + li { margin-top: 8px; }
+.settings-release-text li::marker { color: var(--muted); }
+.settings-release-text strong { color: var(--fg); font-weight: 600; }
+.settings-release-text p { max-width: none; margin-bottom: 12px; }
 
 .settings-page .settings-sections {
   padding:6px; background:color-mix(in srgb,currentColor 4%,transparent);

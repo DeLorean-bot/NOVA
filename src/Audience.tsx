@@ -1,3 +1,4 @@
+import { Switch } from 'glisse'
 import { useEffect, useRef, useSyncExternalStore } from 'react'
 import { t } from './i18n'
 const key = 'nova.audience.users.enabled'
@@ -23,9 +24,9 @@ function enabled() {
 }
 export function AudienceSetting() {
   const checked = useSyncExternalStore(subscribe,enabled)
-  return <label className="nova-option"><input role="switch" type="checkbox" checked={checked} onChange={event => {
-    localStorage.setItem(key,event.target.checked ? '1' : '0')
-    if (!event.target.checked) localStorage.removeItem(audienceIdKey)
+  return <label className="nova-option"><Switch checked={checked} onCheckedChange={enabled => {
+    localStorage.setItem(key,enabled ? '1' : '0')
+    if (!enabled) localStorage.removeItem(audienceIdKey)
     window.dispatchEvent(new Event(change))
   }}/> {t('Статистика аудитории в Яндекс Метрике (случайный ID установки)')}</label>
 }

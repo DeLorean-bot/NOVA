@@ -42,13 +42,22 @@ async function verify() {
     assert.ok(report.startup.logo < report.startup.reveal && report.startup.reveal < report.startup.done);
     assert.equal(await page.locator('.intro-burst,.header-help,.settings-help').count(), 0);
 
-    await page.locator('.welcome-guest').click();
-    const nav = page.locator('.primary-navigation');
+    await require('./test-session.cjs')(page);
+    const nav = page.locator('.primary-navigation:not([inert])');
     const tabs = nav.locator('button');
-    await checkHighlight(page, nav, tabs.nth(2), async () => {
-      const a = await tabs.nth(2).boundingBox(), b = await tabs.nth(3).boundingBox();
-      await page.mouse.move((a.x + a.width + b.x) / 2, a.y + a.height / 2);
+    const current = await nav.locator('[aria-selected=true]').innerText();
+    await tabs.nth(2).hover();
+    assert.equal(await nav.locator('[aria-selected=true]').innerText(), current);
+    await page.mouse.down();
+    await nav.evaluate(el => {
+      if (!el.hasAttribute('data-preview') || el.hasAttribute('data-lifted')) throw Error('Premature mouse lift');
     });
+    await page.waitForSelector('.primary-navigation:not([inert])[data-lifted]', {timeout: 1500});
+    await page.mouse.move(12, 200);
+    await page.mouse.up();
+    await page.waitForTimeout(400);
+    assert.equal(await nav.locator('[aria-selected=true]').innerText(), current);
+    assert.equal(await nav.getAttribute('data-lifted'), null);
     await page.locator('.header-profile').click();
     const menu = page.locator('.header-menu:popover-open');
     await checkHighlight(page, menu, menu.locator('[data-selection-key=Star]'), () => menu.locator('[role=separator]').last().hover());

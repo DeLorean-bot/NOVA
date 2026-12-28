@@ -46,6 +46,12 @@ internal class CatalogGateway {
                     response(200, JSONObject().put("data", players).toString())
                 }
             }
+            "/mobile-api/imdb-posters" -> {
+                val query = uri.getQueryParameter("query").orEmpty()
+                if (query.length !in 1..200 || query.first() !in "abcdefghijklmnopqrstuvwxyz0123456789" ||
+                    query.any { it.isISOControl() || it == '/' || it == '\\' }) response(400)
+                else response(200, fetch("https://v3.sg.media-imdb.com/suggestion/" + query.first() + "/" + Uri.encode(query) + ".json"))
+            }
             "/mobile-api/metadata" -> metadata(uri)
             "/mobile-api/vibix" -> vibix(uri)
             "/mobile-api/catalog-restrictions" -> response(200, JSONObject().put("ids", JSONArray(blacklist().toList())).toString())

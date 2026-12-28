@@ -44,9 +44,15 @@
   .poster-wrap:hover .poster-liquid-action,
   .poster-button:focus-visible .poster-liquid-action { backdrop-filter: blur(10px) saturate(1.2); }
 }
-.catalog-results > .movie-grid .poster-wrap { content-visibility: auto; }
+.catalog-scene > .catalog-content { isolation: isolate; }
+.catalog-results > .movie-grid .poster-wrap, .home-feed > .movie-grid .poster-wrap { content-visibility: auto; }
 /* Keep glass live. Only suppress the lift on the card passing under the pointer. */
-.catalog-content.is-scrolling .movie-card:hover .poster-wrap { transform: none; transition: none; }
+.catalog-content.is-scrolling .movie-card .poster-wrap { transform: none; transition: none; }
+.catalog-content.is-scrolling .poster-wrap:hover .poster-hover { opacity: 0; transition: none; }
+.catalog-content.is-scrolling .poster-wrap:hover .poster-liquid-action { backdrop-filter: none; transition: none; }
+.catalog-content.is-scrolling .genre-rail:not([aria-expanded=true]):not(:focus-visible) > span > span {
+  max-width: 0; opacity: 0; padding-left: 0; transition: none;
+}
 .poster-liquid-action .material-symbol { --icon-weight: 400; }
 .kadr-topnav .movie-detail-page { background: transparent; border: 0; box-shadow: none; }
 .header-menu { width: 268px; border-radius:24px; }
@@ -205,13 +211,13 @@
 /* Follow the action indicated by each glyph. Keep hit areas stationary. */
 .app .select-trigger > .material-symbol:last-child { transform: none; }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  :root:not([data-motion=off]) :is(.hero-pagination button,.page-back,.detail-save,.save-button,.poster-save,.detail-links .text-button,.taste-opinion-group button,.catalog-tools .select-trigger) > .material-symbol,
+  :root:not([data-motion=off]) :is(.hero-pagination button,.page-back,.save-button,.poster-save,.detail-links .text-button,.taste-opinion-group button,.catalog-tools .select-trigger) > .material-symbol,
   :root:not([data-motion=off]) :is(.catalog-layout-icon,.taste-score svg) {
     transition: translate 175ms var(--ease-out), rotate 215ms var(--ease-out), scale 175ms var(--ease-out), transform 180ms var(--ease-out);
   }
   :root:not([data-motion=off]) :is(.hero-pagination button:first-child,.page-back):is(:hover,:focus-visible) > .material-symbol { translate: -3px 0; }
   :root:not([data-motion=off]) .hero-pagination button:last-child:is(:hover,:focus-visible) > .material-symbol { translate: 3px 0; }
-  :root:not([data-motion=off]) :is(.detail-save,.save-button,.poster-save):is(:hover,:focus-visible) > .material-symbol { translate: 0 -2px; scale: 1.08; }
+  :root:not([data-motion=off]) :is(.save-button,.poster-save):is(:hover,:focus-visible) > .material-symbol { translate: 0 -2px; scale: 1.08; }
   :root:not([data-motion=off]) .detail-links button:is(:hover,:focus-visible) > .material-symbol:last-child { translate: 2px -2px; }
   :root:not([data-motion=off]) .taste-opinion-group button:is(:hover,:focus-visible) > .material-symbol { rotate: 90deg; }
   :root:not([data-motion=off]) .taste-score:is(:hover,:focus-visible) svg { rotate: 15deg; scale: 1.12; }

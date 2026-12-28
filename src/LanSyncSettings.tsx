@@ -1,3 +1,4 @@
+import { Button as GlassButton } from 'glisse'
 import { useEffect, useState } from 'react'
 import { getLanguage } from './i18n'
 import { Select } from './Select'
@@ -31,6 +32,7 @@ export function LanSyncSettings() {
   }
   return <section className="settings-panel" aria-labelledby="lan-sync-title">
     <h2 id="lan-sync-title">{text('Синхронизация', 'Device sync')}</h2>
+    <strong>{text('По локальной сети','Local network')}</strong>
     <p>{text('Подключи ПК и телефон к одной сети. На телефоне открой «Профиль → Настройки → Синхронизация».', 'Connect both devices to the same network. On your phone, open Profile → Settings → Device sync.')}</p>
     {status && <p role="status">{status.lastSync
       ? text('Последний обмен · ', 'Last synced · ') + new Date(status.lastSync).toLocaleTimeString()
@@ -44,18 +46,18 @@ export function LanSyncSettings() {
         onChange={value => { setHost(value); setInvite(undefined) }}/>
     </div>}
     <div className="lan-sync-actions">
-      <button className="primary-button" disabled={busy || !host} onClick={() => void run(async () => setInvite(await api.lanSyncInvite(host)))}>
+      <GlassButton variant="filled" className="primary-button" disabled={busy || !host} onClick={() => void run(async () => setInvite(await api.lanSyncInvite(host)))}>
         {text('Показать QR-код', 'Show QR code')}
-      </button>
-      {status?.enabled && <button className="quiet-button" disabled={busy} onClick={() => void run(async () => {
+      </GlassButton>
+      {status?.enabled && <GlassButton className="quiet-button" disabled={busy} onClick={() => void run(async () => {
         await api.lanSyncDisconnect(); setInvite(undefined)
-      })}>{text('Отключить', 'Disconnect')}</button>}
+      })}>{text('Отключить', 'Disconnect')}</GlassButton>}
     </div>
     {invite && <div className="lan-sync-invite">
       <img src={invite.qr} width={190} height={190} alt={text('QR-код привязки телефона', 'Phone pairing QR code')}/>
-      <button className="quiet-button" onClick={() => void run(async () => {
+      <GlassButton className="quiet-button" onClick={() => void run(async () => {
         await api.lanSyncCopy(invite.code); setCopied(true)
-      })}>{copied ? text('Код скопирован', 'Code copied') : text('Скопировать код', 'Copy pairing code')}</button>
+      })}>{copied ? text('Код скопирован', 'Code copied') : text('Скопировать код', 'Copy pairing code')}</GlassButton>
     </div>}
     {error && <p role="alert">{text('Синхронизация недоступна. Проверь подключение к локальной сети.', 'Device sync is unavailable. Check the local network connection.')}</p>}
   </section>

@@ -1,0 +1,9 @@
+{
+  "name": "glisse",
+  "version": "1.0.2-nova.1",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "exports": "./src/index.ts",
+  "peerDependencies": { "react": ">=18", "react-dom": ">=18" }
+}

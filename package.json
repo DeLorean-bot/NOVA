@@ -1,7 +1,7 @@
 {
   "name": "kadr-desktop",
   "productName": "NOVA",
-  "version": "0.8.46",
+  "version": "0.8.47",
   "description": "Фильмы и сериалы в одном окне",
   "author": "NOVA",
   "private": true,
@@ -39,6 +39,7 @@
     "@vitejs/plugin-react": "^4.7.0",
     "electron": "45.2.1",
     "electron-builder": "26.18.0",
+    "glisse": "file:packages/glisse",
     "playwright": "^1.56.0",
     "postcss": "^8.5.6",
     "typescript": "^5.9.3",

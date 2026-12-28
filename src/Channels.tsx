@@ -1,3 +1,5 @@
+import { accountKey } from './accountStorage'
+import { Button as GlassButton } from 'glisse'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Tv, X, Play, Upload, ExternalLink } from 'lucide-react'
 import { useLanguage } from './i18n'
@@ -13,7 +15,7 @@ const windowsCatalogue = parseM3U(builtIn.replace(/^#NOVA-ANDROID\r?\n#EXTINF:.*
 type Picker = { command:(cmd:string)=>boolean; subscribe:(fn:(e:{event:string;data?:unknown})=>void)=>()=>void }
 const key = 'nova.tv.local'
 function read() {
-  try { return parseM3U(localStorage.getItem(key) || '') } catch { return [] }
+  try { return parseM3U(localStorage.getItem(accountKey(key)) || '') } catch { return [] }
 }
 
 export function Channels({native}: {native?:Picker}) {
@@ -39,7 +41,7 @@ export function Channels({native}: {native?:Picker}) {
     try {
       const next = parseM3U(text)
       if (!next.length) { setError(invalid); return }
-      localStorage.setItem(key,text)
+      localStorage.setItem(accountKey(key),text)
       setPersonal(next); setMine(true); select(undefined); setFilter(''); setSports(false); setError('')
     } catch (e) {
       setError(e instanceof Error && e.message === 'stream' ? (en ? 'Select a channel list, not a single HLS stream.' : 'Это один поток HLS. Выберите список каналов.') : invalid)
@@ -60,10 +62,10 @@ export function Channels({native}: {native?:Picker}) {
       line.toLowerCase().includes(query)
   })
   return <>
-    <button className="section-extra tv-open" onClick={()=>{setOpened(true);setPersonal(read());setMine(false);setSports(false);setFilter('');setError('');dialog.current?.showModal()}}><Tv size={17}/>{title}</button>
+    <GlassButton className="section-extra tv-open" onClick={()=>{setOpened(true);setPersonal(read());setMine(false);setSports(false);setFilter('');setError('');dialog.current?.showModal()}}><Tv size={17}/>{title}</GlassButton>
     <dialog ref={dialog} className="tv-dialog" aria-label={title} onClose={()=>{setOpened(false);select(undefined);setPersonal([])}}>
       <header><strong>{selected?.name || title}{!selected && <small className="tv-count"> {new Set([...visible, ...sites].map(c=>c.name)).size}</small>}</strong>
-        <button aria-label={en?'Close':'Закрыть'} onClick={()=>selected?select(undefined):dialog.current?.close()}><X size={18}/></button>
+        <GlassButton aria-label={en?'Close':'Закрыть'} onClick={()=>selected?select(undefined):dialog.current?.close()}><X size={18}/></GlassButton>
       </header>
       {selected ? (!native && !/\.(mp4|webm|ogv)(?:[?#]|$)/i.test(selected.url)
         ? <iframe title={selected.name} sandbox="allow-scripts" allow="autoplay; fullscreen" allowFullScreen src={(en?'./tv.html?en#':'./tv.html#')+encodeURIComponent(selected.url)}/>
@@ -76,9 +78,9 @@ export function Channels({native}: {native?:Picker}) {
           try {save(await f.text())} catch {setError(invalid)}
         }}/>
         <div className="tv-actions">
-          <button onClick={()=>{if(!native)file.current?.click();else if(!native.command('tv-import'))setError(invalid)}}><Upload size={16}/> {en?'Import M3U':'Импорт M3U'}</button>
-          {personal.length>0 && <button aria-pressed={mine} onClick={()=>{setMine(!mine);setFilter('');setSports(false)}}>{en?'My list':'Мой список'}</button>}
-          {channels.length>0 && <button aria-pressed={sports} onClick={()=>setSports(!sports)}>{en?'Sports':'Спорт'}</button>}
+          <GlassButton onClick={()=>{if(!native)file.current?.click();else if(!native.command('tv-import'))setError(invalid)}}><Upload size={16}/> {en?'Import M3U':'Импорт M3U'}</GlassButton>
+          {personal.length>0 && <GlassButton aria-pressed={mine} onClick={()=>{setMine(!mine);setFilter('');setSports(false)}}>{en?'My list':'Мой список'}</GlassButton>}
+          {channels.length>0 && <GlassButton aria-pressed={sports} onClick={()=>setSports(!sports)}>{en?'Sports':'Спорт'}</GlassButton>}
         </div>
           <input type="search" aria-label={title} placeholder={en?'Channel or group':'Канал или группа'} value={filter} onChange={e=>setFilter(e.target.value)}/>
           <div className="tv-list" key={String(mine)+String(sports)+filter}>
@@ -95,7 +97,7 @@ export function Channels({native}: {native?:Picker}) {
             </>}
           </div>
           {!visible.length && !sites.length && <p>{en?'No matches':'Каналы не найдены'}</p>}
-          {mine && <button onClick={()=>{localStorage.removeItem(key);setPersonal([]);setMine(false);setFilter('');setSports(false);setError('')}}>{en?'Remove my playlist':'Убрать мой плейлист'}</button>}
+          {mine && <button onClick={()=>{localStorage.removeItem(accountKey(key));setPersonal([]);setMine(false);setFilter('');setSports(false);setError('')}}>{en?'Remove my playlist':'Убрать мой плейлист'}</button>}
       </>}
       {error && <p role="alert">{error}</p>}
     </dialog>

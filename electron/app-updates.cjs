@@ -32,7 +32,7 @@ function createAppUpdates({ updater, lookup, openExternal, publish, announce = (
 
   if (updater) {
     updater.autoDownload = true;
-    updater.autoInstallOnAppQuit = false;
+    updater.autoInstallOnAppQuit = true;
     updater.disableWebInstaller = true;
     updater.allowPrerelease = false;
     updater.on('update-not-available', () => report('current'));

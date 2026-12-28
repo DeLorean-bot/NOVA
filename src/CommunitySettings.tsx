@@ -1,3 +1,4 @@
+import { Button as GlassButton } from 'glisse'
 import { useEffect, useRef, useState } from 'react'
 import { Copy } from 'lucide-react'
 import { Check } from './icons'
@@ -43,19 +44,19 @@ export function CommunitySettings({ preferences, focus, onChange }: {
       {code ? <>
         <p>{t('Введите этот код на GitHub, чтобы подтвердить вход.')}</p>
         <div className="github-code-row">
-          <button className="github-code" type="button" aria-label={t('Скопировать код {0}', code)} onClick={() => void copyCode(code)}>
+          <GlassButton className="github-code" type="button" aria-label={t('Скопировать код {0}', code)} onClick={() => void copyCode(code)}>
             <code>{code}</code>{copiedCode === code ? <Check size={17}/> : <Copy size={16} aria-hidden="true"/>}
-          </button>
+          </GlassButton>
           <span className="github-code-feedback" role="status">{copiedCode === code ? t('Скопировано') : ''}</span>
         </div>
       </> : <p>{t('Запрашиваем код входа GitHub…')}</p>}
       <div className="community-setting-actions">
-        {login?.code && <button className="primary-button" type="button" onClick={() => void window.kadr?.openCommunityGithub().catch(() => setFailed(true))}>{t('Открыть GitHub')}</button>}
-        <button className="quiet-button" type="button" onClick={() => void window.kadr?.cancelCommunityGithub()}>{t('Отмена')}</button>
+        {login?.code && <GlassButton variant="filled" className="primary-button" type="button" onClick={() => void window.kadr?.openCommunityGithub().catch(() => setFailed(true))}>{t('Открыть GitHub')}</GlassButton>}
+        <GlassButton className="quiet-button" type="button" onClick={() => void window.kadr?.cancelCommunityGithub()}>{t('Отмена')}</GlassButton>
       </div>
     </div> : preferences.consent ? <>
       <p role="status">{github?.signedIn === false ? t('Подключите GitHub, чтобы синхронизировать оценки.') : preferences.pending ? t('Оценки ждут синхронизации.') : t('Вы делитесь своими оценками.')}</p>
-      <button className="quiet-button" type="button" disabled={busy} onClick={() => void change(false)}>{t('Отключить и удалить оценки из общего рейтинга')}</button>
+      <GlassButton className="quiet-button" type="button" disabled={busy} onClick={() => void change(false)}>{t('Отключить и удалить оценки из общего рейтинга')}</GlassButton>
     </> : <>
       {preferences.pending && <p role="status">{t(github ? 'Оценки ждут удаления из общего рейтинга.' : 'Удалим опубликованные оценки, когда появится связь с сервером.')}</p>}
       {confirming ? <>
@@ -63,16 +64,16 @@ export function CommunitySettings({ preferences, focus, onChange }: {
           ? 'Поделиться уже поставленными и будущими оценками? Баллы и ID тайтлов будут зашифрованы. В Gist будет видно имя вашего аккаунта GitHub. История просмотров останется в NOVA.'
           : 'Поделиться уже поставленными и будущими оценками? На сервер отправятся оценки, ID фильмов и случайный ключ установки. Имя, аватар и история просмотров останутся в приложении.')}</p>
         <div className="community-setting-actions">
-          <button className="primary-button" type="button" disabled={busy} onClick={() => void change(true)}>{t(github && !github.signedIn ? 'Войти через GitHub и поделиться' : 'Да, поделиться оценками')}</button>
-          <button className="quiet-button" type="button" disabled={busy} onClick={() => {
+          <GlassButton variant="filled" className="primary-button" type="button" disabled={busy} onClick={() => void change(true)}>{t(github && !github.signedIn ? 'Войти через GitHub и поделиться' : 'Да, поделиться оценками')}</GlassButton>
+          <GlassButton className="quiet-button" type="button" disabled={busy} onClick={() => {
             if (preferences.consent === null) void change(false)
             else { setConfirming(false); setFailed(false) }
-          }}>{t('Пока нет')}</button>
+          }}>{t('Пока нет')}</GlassButton>
         </div>
-      </> : <button className="primary-button" type="button" onClick={() => setConfirming(true)}>{t('Поделиться оценками')}</button>}
+      </> : <GlassButton variant="filled" className="primary-button" type="button" onClick={() => setConfirming(true)}>{t('Поделиться оценками')}</GlassButton>}
     </>}
     {reconnect &&
-      <button className="primary-button" type="button" onClick={() => void window.kadr?.reconnectCommunityGithub()}>{t('Войти в GitHub снова')}</button>}
+      <GlassButton variant="filled" className="primary-button" type="button" onClick={() => void window.kadr?.reconnectCommunityGithub()}>{t('Войти в GitHub снова')}</GlassButton>}
     {login?.failed && <p role="alert">{t('Не удалось войти в GitHub. Попробуйте ещё раз с тем же аккаунтом.')}</p>}
     {failed && <p role="alert">{t('Не удалось сохранить выбор. Попробуйте ещё раз.')}</p>}
   </section>

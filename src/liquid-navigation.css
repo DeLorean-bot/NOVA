@@ -1,48 +1,212 @@
-/* Geometry stays with each bar. The material only paints its background. */
-@media not (prefers-reduced-transparency: reduce) {
-  @supports (backdrop-filter: blur(1px)) {
-    nav[data-liquid] {
-      isolation: isolate;
-      --glass-diffusion: 18px;
-      --glass-surface: var(--nova-toolbar-glass, var(--glass-tint));
-      --glass-edge-light: var(--nova-glass-rim, var(--glass-edge));
-      --glass-light: transparent;
-    }
-    nav[data-liquid=dock] {
-      --glass-surface: var(--nova-dock-fill, var(--glass-tint));
-      --glass-diffusion: 16px;
-    }
-    .app .app-header .header-navigation [data-liquid=toolbar]::before {
-      content: '';
-      position: absolute;
-      inset: 0;
-      z-index: -1;
-      border-radius: inherit;
-      pointer-events: none;
-    }
-    .app .app-header .header-navigation [data-liquid=toolbar]::before,
-    .mobile-shell [data-liquid=dock]::after,
-    .mobile-shell [data-liquid=dock] button[data-tab=search] {
-      background: radial-gradient(ellipse 90px 36px at var(--light-x,50%) 0, var(--glass-light), transparent), var(--glass-surface);
-      backdrop-filter: blur(var(--glass-diffusion)) saturate(148%);
-      box-shadow: inset 0 1px 1px var(--glass-edge-light), inset 0 -1px 1px #0002,
-        inset 1px 0 1px #ffffff0c, inset -1px 0 1px #ffffff0c, 0 4px 14px #0002;
-    }
-    @media (hover:hover) and (prefers-reduced-motion:no-preference) {
-      :root:not([data-motion=off]) nav[data-liquid]:hover { --glass-light: var(--glass-edge-light); }
-    }
-    [data-liquid=dock][data-tracking]::before {
-      background: radial-gradient(ellipse 52% 85% at var(--glint,50%) -22%, #fff8, transparent),
-        linear-gradient(165deg, var(--glass-sheen),transparent 62%), var(--lens);
-      box-shadow: inset 0 1px 1px #fff7, inset 0 -1px 1px #fff3, 0 4px 9px #0003;
-    }
-  }
+/* Keep the selection footprint fixed while Glisse animates refraction and light. */
+:is(.primary-navigation,.nova-dock).lg-tab-bar {
+  --lg-lens-grow-x: 0px;
+  --lg-lens-grow-y: 0px;
 }
-@media (forced-colors:active) {
-  nav[data-liquid]::before, nav[data-liquid]::after, nav[data-liquid] button[data-tab=search] {
-    backdrop-filter: none !important;
-    box-shadow: none !important;
-    background: Canvas !important;
+/* The desktop header already diffuses the artwork. Use a single tint here. */
+@media (forced-colors:none) and (prefers-reduced-transparency:no-preference) {
+  .app .primary-navigation.lg-tab-bar > .lg-tab-bar-glass.lg-glass {
+    background: var(--control-fill);
+    box-shadow: none;
+    backdrop-filter: none;
   }
+  .app .primary-navigation > .lg-tab-bar-glass::before,
+  .app .primary-navigation > .lg-tab-bar-glass::after { content: none; }
+}
+.app .app-header-row {
+  --header-size: 42px;
+  --header-gap: 8px;
+  gap: var(--header-gap);
+  height: var(--header-size);
+  grid-template-columns: auto minmax(0,1fr) auto;
+}
+.app .app-header .primary-navigation.lg-tab-bar {
+  --lg-tab-selected: var(--fg);
+  --lg-tab-well: var(--control-hover);
+  --lg-tab-selection: transparent;
+  padding: var(--lg-tab-inset);
+}
+.app .app-header .primary-navigation .lg-tab-face { color:var(--secondary); }
+.app .app-header .primary-navigation .lg-tab:is(:hover,[data-selected]) > .lg-tab-face { color:var(--fg); }
+.app .app-header-row :is(.header-navigation,.header-actions,.header-find) { gap:var(--header-gap); }
+.app .app-header-row button.lg-button:is(.nav-round,.header-profile,.header-players) {
+  height:var(--header-size);
+  min-height:var(--header-size);
+  font-size:13px; font-weight:560; line-height:1.3;
+  border:0;
+}
+.app .app-header-row button.lg-button:is(.nav-round:not(.header-search),.header-players) {
+  width:var(--header-size);
+}
+.app .app-header-row .header-find { max-width:clamp(360px,36vw,520px); justify-self:center; }
+.app .app-header-row .header-search-label, .app .app-header-row .header-search kbd { color:var(--secondary); }
+.app .app-header-row .primary-navigation .lg-tab[data-selected] > .lg-tab-face { --detail-ink:currentColor; }
+@media (max-width:1100px) {
+  .app .app-header-row .header-actions button.lg-button.header-profile { width:var(--header-size); padding:0; }
 }
 
+/* Glisse measures both the visible tabs and their refracted copies. */
+.app .primary-navigation.lg-tab-bar {
+  --lg-tab-width: 95px;
+  --lg-tab-height: calc(var(--header-size) - 2 * var(--lg-tab-inset));
+  height: auto;
+  gap: 0;
+  flex: none;
+  -webkit-app-region: no-drag;
+}
+.app .primary-navigation.lg-tab-bar :is(.lg-tab,.lg-tab-copy) {
+  flex-direction: row;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 560;
+  white-space: nowrap;
+}
+.app .primary-navigation .lg-tab-icon svg { width: 18px; height: 18px; }
+.app[data-nav-style=both] .primary-navigation.lg-tab-bar { --lg-tab-width: 120px; }
+.app[data-nav-style=text] .primary-navigation .lg-tab-icon { display: none; }
+.app[data-nav-style=icons] .primary-navigation.lg-tab-bar { --lg-tab-width: 56px; }
+.app[data-nav-style=icons] .primary-navigation .lg-tab-label { position:absolute; clip-path: inset(50%); }
+.app .primary-navigation .lg-tab-icon { display:flex; }
+@media (max-width: 1080px) {
+  .app[data-nav-style] .primary-navigation.lg-tab-bar { --lg-tab-width: 56px; }
+  .app[data-nav-style] .primary-navigation .lg-tab-icon { display: flex; }
+  .app .primary-navigation .lg-tab-label { position: absolute; clip-path: inset(50%); }
+}
+@media (max-width: 1250px) {
+  .app[data-nav-style=both] .header-profile :is(.profile-label,.header-profile-chevron) { display:none; }
+  .app[data-nav-style=both] .header-actions button.header-profile { width:var(--header-size); padding:0; }
+}
+.settings-panel .nav-style-setting { flex-wrap:wrap; }
+.nav-style-options { display:flex; align-items:center; gap:3px; padding:3px; border-radius:14px; background:var(--control-fill); }
+.nav-style-options label {
+  position:relative; display:flex; gap:6px; align-items:center; min-height:34px;
+  padding:0 11px; border-radius:11px; cursor:pointer; font-size:13px; color:var(--secondary);
+}
+.nav-style-options input { position:absolute; inset:0; width:100%; height:100%; margin:0; opacity:0; cursor:pointer; }
+.nav-style-options label:hover { color:var(--fg); }
+.nav-style-options label:has(:checked) { color:var(--fg); background:var(--control-hover); }
+.nav-style-options label:has(:focus-visible) { outline:2px solid var(--control-focus); }
+.nav-style-options svg { width:16px; height:16px; }
+.mobile-shell .nova-dock.lg-tab-bar {
+  position: fixed;
+  z-index: 2;
+  inset: auto max(16px,var(--safe-right)) calc(14px + var(--safe-bottom)) max(16px,var(--safe-left));
+  margin-inline: auto;
+  width: max-content;
+  --lg-tab-width: min(118px,calc((100vw - 8px - max(16px,var(--safe-right)) - max(16px,var(--safe-left))) / var(--lg-tabs)));
+  --lg-tab-height: 57px;
+}
+.mobile-shell .nova-dock.lg-tab-bar :is(.lg-tab,.lg-tab-copy) {
+  font-size: 11.5px;
+  font-weight: 550;
+  gap: 4px;
+}
+.mobile-shell .nova-dock[data-compact=true]:not(:has(:focus-visible)) {
+  --lg-tab-width: 64px;
+  --lg-tab-height: 46px;
+}
+.nova-dock[data-compact=true]:not(:has(:focus-visible)) .lg-tab-label {
+  position: absolute;
+  clip-path: inset(50%);
+}
+:is(.nova-dock,.primary-navigation) .lg-tab-copy { --detail-ink: var(--nova-signal); }
+@media (prefers-reduced-transparency:reduce), (forced-colors:active) {
+  .lg-tab-bar .lg-tab-bar-glass { background: Canvas; backdrop-filter: none; }
+  .lg-tab-bar [aria-selected=true] { outline: 2px solid Highlight; outline-offset: -3px; }
+}
+
+:root[data-motion=off] .lg-tab-bar :is(.lg-tab-tint,.lg-tab-lens,.lg-tab-lensed) {
+  display: none;
+}
+:root[data-motion=off] .lg-tab-bar .lg-tab[data-selected] {
+  background: var(--lg-selection);
+}
+:root[data-motion=off] .lg-tab-bar .lg-tab[data-selected] .lg-tab-face {
+  color: var(--lg-foreground);
+}
+.docs-search .nova-search-formats { --lg-tab-width: 84px; }
+.mobile-bar .nova-mobile-formats { --lg-tab-width: min(112px,calc(50vw - 52px)); --lg-tab-height: 40px; }
+.nova-auth-mode { container-type: inline-size; margin-bottom: 22px; }
+.nova-auth-mode .lg-segmented { --lg-tab-width: 50cqi; --lg-tab-height: 42px; }
+.nova-auth-mode .lg-segmented :is(.lg-tab,.lg-tab-copy) { font-size: 14px; font-weight: 550; }
+:is(.mobile-shell,.app,.nova-welcome,.docs-search) .lg-segmented {
+  flex: none;
+}
+.lg-segmented .lg-tab-labels .lg-tab { padding: 0; white-space: nowrap; }
+:is(.app,.mobile-shell,.nova-welcome,.docs-search) .lg-button:is(.round,.icon-button,.nav-round,.welcome-close,.docs-search-close,.docs-search-voice,.profile-edit-action):not(.header-search) {
+  padding: 0;
+}
+.app .header-search.lg-button { justify-content: flex-start; }
+.app .header-actions .lg-button.header-profile { padding-inline: 4px 12px; }
+:root .lg-glass:is(.docs-search-panel,.account-rows,.mobile-profile-card,.profile-banner,.profile-destinations,.control-menu,.header-menu-surface,.detail-lead,.mobile-account-menu) {
+  --lg-blur: 16px;
+  background-color: var(--lg-surface);
+  background-image: var(--lg-rim,none);
+  background-size: 100% 100%;
+}
+:root[data-motion=off] :is(.lg-button,.lg-switch,.lg-segmented,.lg-tab-bar) { transition: none; }
+:root[data-motion=off] .lg-segmented :is(.lg-tab-lens,.lg-tab-lensed,.lg-tab-tint,.lg-segmented-thumb) { display: none; }
+:root[data-motion=off] .lg-segmented [aria-checked=true] { background: var(--lg-selection); }
+@media (forced-colors:active), (prefers-reduced-transparency:reduce) {
+  :root body .lg-glass:not(.lg-tab-lens) { background: Canvas; color: CanvasText; backdrop-filter: none; }
+  .lg-segmented [aria-checked=true] { outline: 2px solid Highlight; outline-offset: -3px; }
+}
+
+.genre-setting .nova-genres { --lg-tab-width: 70px; --lg-tab-height: 38px; }
+.report-week .nova-report-filter { --lg-tab-width: 100px; }
+.nova-welcome .lg-input {
+  width: 100%;
+  height: 48px;
+  border-radius: 19px;
+  color: inherit;
+  background-color: var(--wash);
+}
+.nova-welcome .lg-input input {
+  background: transparent;
+  height: 100%;
+  padding: 0;
+  border: none;
+  outline: none;
+}
+.nova-welcome .lg-input:focus-within { outline: 2px solid #528aff; outline-offset: 1px; }
+.nova-welcome button.auth-reveal { color: var(--muted-auth); font-size: 13px; }
+.settings-page .settings-sections.lg-glass {
+  background-image: var(--lg-rim,none);
+  background-size: 100% 100%;
+  background-color: var(--lg-field-glass);
+}
+/* Shared optical materials. The focus ring remains visible independently
+   of selection and never changes a tab's size. */
+:root {
+  --nova-signal: #ff743d;
+}
+:is(.lg-tab-bar,.lg-segmented) .lg-tab:focus-visible {
+  outline: 2px solid var(--lg-fill);
+  outline-offset: -3px;
+}
+:is(.lg-tab-bar,.lg-segmented) .lg-tab-icon { flex-shrink: 0; }
+
+.kadr-topnav .tabbar.open-tabs {
+  align-items:center; gap:6px; pointer-events:auto; overflow:visible; padding:0; margin:0;
+}
+.open-track {
+  display:flex; flex:1; min-width:0; gap:6px; overflow-x:auto; scrollbar-width:none;
+  container-type:inline-size; scroll-snap-type:x mandatory;
+}
+.open-track > div {
+  display:flex; align-items:center; min-width:0; scroll-snap-align:start;
+  --slots:max(1,round(down,(100cqi + 6px) / 168px,1));
+  flex:0 0 clamp(0px,calc((100cqi + 6px) / var(--slots) - 6px),210px);
+  background:var(--control-fill); color:var(--secondary); border-radius:11px; padding-right:3px;
+}
+.open-track > div.active { background:var(--control-down); color:var(--fg); }
+.open-tabs button { display:flex; align-items:center; justify-content:center; height:34px; border-radius:10px; }
+.open-tabs > button { flex:none; min-width:34px; background:var(--control-fill); }
+.open-tabs button:enabled:hover { background:var(--control-hover); }
+.open-tabs button:focus-visible { outline:2px solid var(--control-focus); outline-offset:-2px; }
+.open-tabs button:disabled { opacity:.4; }
+.open-tabs .open-title { flex:1; min-width:0; padding:0 8px 0 12px; gap:8px; justify-content:flex-start; font-size:12px; }
+.open-title svg { flex:none; }
+.open-title span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.open-tabs .open-close { width:28px; height:28px; }
+.open-tabs .open-count { gap:5px; padding-inline:10px; }

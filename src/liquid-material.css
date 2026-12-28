@@ -73,9 +73,9 @@
     }
     :root:is([data-theme=light],[data-mobile-theme=light]) .nova-ambient-art { opacity: .43; }
 
-    .app :is(.settings-update,.profile-banner,.profile-destinations,.playback-choices,.community-invitation,.resume-entry,.player-preview),
+    .app :is(.settings-update,.profile-banner,.profile-destinations,.resume-entry,.player-preview),
     .app .catalog-content .section-navigation,
-    .app .catalog-content .filterbar :is(.select-trigger,.format-tabs,.catalog-layout),
+    .app .catalog-content .filterbar :is(.format-tabs,.catalog-layout),
     .app .catalog-scene > .home-library,
     .docs-search .docs-search-panel,
     .header-menu .header-menu-surface,
@@ -85,7 +85,7 @@
     .support-dialog,
     .mobile-shell :is(.mobile-account-menu,.account-rows,.detail-lead,.mobile-update-banner),
     .mobile-shell .home-library-sheet,
-    .player-page :is(.track-sheet,.player-island) {
+    .player-page .track-sheet {
       background: var(--nova-glass-fill);
       border-color: var(--nova-glass-rim);
       box-shadow: var(--nova-glass-shadow);
@@ -163,18 +163,7 @@
       -webkit-backdrop-filter: none;
       backdrop-filter: none;
     }
-    .app .app-header .header-navigation .header-brand::before {
-      content: '';
-      position: absolute;
-      inset: 0;
-      z-index: -1;
-      border-radius: inherit;
-      pointer-events: none;
-      background: var(--nova-toolbar-glass);
-      box-shadow: var(--nova-toolbar-shadow);
-      -webkit-backdrop-filter: blur(17px) saturate(145%);
-      backdrop-filter: blur(17px) saturate(145%);
-    }
+
     .app .primary-navigation > .selection-highlight {
       background: linear-gradient(165deg,var(--nova-glass-sheen),transparent 67%),
         color-mix(in srgb,var(--fg) 10%,transparent);
@@ -203,13 +192,6 @@
       box-shadow: 0 12px 28px #0003;
     }
 
-    .app .catalog-content .filterbar .select-trigger {
-      background: var(--nova-glass-fill) !important;
-      border-color: transparent !important;
-    }
-    .app .catalog-content .filterbar .select-trigger:is(:hover,[aria-expanded=true]) {
-      background: color-mix(in srgb,var(--nova-glass-ink) 16%,var(--nova-glass-tint)) !important;
-    }
     .app .home-tools .home-tool:hover {
       background: color-mix(in srgb, currentColor 13%, transparent);
     }

@@ -185,9 +185,7 @@ body:has(.docs-search[open]) .header-find { opacity: 0; }
   text-align: start;
 }
 .app .player-preview-close { display: grid; place-items: center; padding: 0; border-radius: 12px; color: var(--secondary); }
-.app .player-preview > button { z-index: 1; }
-.app .player-preview > button:is(:hover, :focus-visible) { color: var(--fg); }
-.app .player-preview > button:hover > .material-symbol { transform: none; }
+@media (hover:hover) and (prefers-reduced-motion:no-preference) {
 @property --preview-flow {
   syntax: '<number>';
   inherits: false;
@@ -236,8 +234,23 @@ body:has(.docs-search[open]) .header-find { opacity: 0; }
 @starting-style {
   .player-preview:has(> button:hover)::before { opacity: 0; }
 }
-:root[data-input=keyboard] .player-preview::before { display: none; transition: none; }
-.app .player-preview > button:focus-visible { background: var(--selection); }
+:root:not([data-motion=off]) .app .player-preview > button:hover:not(:active,:focus-visible) { background:transparent; }
+:root:is([data-input=keyboard],[data-motion=off]) .player-preview::before { display:none; transition:none; }
+}
+.app .player-preview > button {
+  z-index:1;
+  position: relative;
+  height: auto;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  transition: background-color 130ms ease-out;
+}
+.app .player-preview > button:is(:hover, :focus-visible) { background: var(--selection); }
+.app .player-preview > button:focus-visible { outline: 2px solid var(--control-focus); outline-offset: -2px; }
+.app .player-preview > button:active { background: var(--control-down); }
+.app .player-preview .player-preview-close { align-self: center; height: 36px; color: var(--secondary); }
+.app .player-preview .player-preview-close:hover { color: var(--fg); }
 .player-preview-art { display: grid; place-items: center; width: 40px; height: 58px; overflow: hidden; border-radius: 8px; background: var(--raised); color: var(--secondary); }
 .player-preview-art img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .player-preview-art .poster-unavailable { padding: 0; }

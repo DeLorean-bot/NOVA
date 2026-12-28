@@ -94,6 +94,7 @@ export type API = {
   recommendations(refresh?: boolean): Promise<{ movies: Movie[]; added: number; hasMore: boolean; seen: number[] }>;
   rateMovie(movie: Movie, action: FilmOpinion): Promise<void>;
   undoFeedback(token:string): Promise<void>;
+  imdbPosters(query:string):Promise<import("./poster-sources").ImdbSuggestions>;
   posterTitle(title:string):Promise<Movie[]>;
   posterStatus(id:number,size:'small'|'large'):Promise<{missing:boolean}>;
   onFeedback(listener:(notice:FeedbackNotice)=>void):()=>void;
@@ -129,6 +130,7 @@ export type API = {
   motion(enabled: boolean): Promise<void>;
   glassBackground(enabled: boolean): Promise<void>;
   sidebar(collapsed?: boolean): Promise<void>;
+  accountLibrary(id: string | null, consent?: boolean): Promise<boolean>;
   window(action: string): Promise<void>; onState(listener: (state: AppState) => void): () => void;
   onFocusSearch(listener: () => void): () => void;
   onShowReleases(listener: () => void): () => void;
