@@ -223,5 +223,12 @@
     "installer": 137,
     "zip": 64,
     "apk": 60
+  },
+  {
+    "date": "2026-12-29",
+    "stars": 3,
+    "installer": 146,
+    "zip": 67,
+    "apk": 67
   }
 ]
