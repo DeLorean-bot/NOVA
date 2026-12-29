@@ -60,6 +60,38 @@ async function videoFacts(wc) {
   return facts;
 }
 
+// Reuse the video selected by the playback probe. Only a small, local colour
+// sample leaves the provider frame. Never capture the desktop or player UI.
+async function sceneColors(facts, previousTime) {
+  const target = targets.get(facts);
+  if (!target || !facts.width || facts.ended || facts.error || facts.ready < 2) return null;
+  const {frame,id,document:origin} = target;
+  if (!Number.isSafeInteger(id) || !Number.isFinite(origin)) return null;
+  const result = await frame.executeJavaScript(`(() => {
+    const probe = window.__novaVideoProbe;
+    if (probe?.document !== ${origin}) return null;
+    const v = [...document.querySelectorAll('video')].find(el => probe.ids.get(el) === ${id});
+    if (!v || v.mediaKeys || v.readyState < 2 || v.ended || v.seeking || !v.videoWidth) return null;
+    const time = v.currentTime;
+    if (time === ${Number.isFinite(previousTime) ? previousTime : -1}) return {time};
+    const canvas = probe.lightCanvas ??= document.createElement('canvas');
+    if (canvas.width !== 32 || canvas.height !== 18) {canvas.width = 32; canvas.height = 18}
+    const ctx = canvas.getContext('2d', {willReadFrequently:true});
+    if (!ctx) return null;
+    try {
+      ctx.drawImage(v,0,0,32,18);
+      return {time, pixels:Array.from(ctx.getImageData(0,0,32,18).data)};
+    } catch {
+      probe.lightCanvas = null;
+      return null;
+    }
+  })()`);
+  if (!Number.isFinite(result?.time)) return null;
+  if (result.time === previousTime) return {time:previousTime};
+  if (!Array.isArray(result.pixels) || result.pixels.length !== 32*18*4) return null;
+  return {time:result.time,pixels:result.pixels};
+}
+
 function episodeCue(cues) {
   for (const cue of cues) {
     try { const episode = episodeCoordinates(JSON.parse(cue)?.episode); if (episode) return episode; } catch {}
@@ -149,4 +181,4 @@ function seriesEpisodeEnded(item, facts) {
   return item?.type === 'series' && facts?.ended === true && facts.duration > 600 && item.watchedSeconds >= 120;
 }
 
-module.exports = { episodeLabel, reachedFinale, seekIntro, VIDEO_PROBE, videoFacts, restorePosition, playedDelta, watchProgress, finalEpisodeCue, seriesEpisodeEnded };
+module.exports = { sceneColors, episodeLabel, reachedFinale, seekIntro, VIDEO_PROBE, videoFacts, restorePosition, playedDelta, watchProgress, finalEpisodeCue, seriesEpisodeEnded };

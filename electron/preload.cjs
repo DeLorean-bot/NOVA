@@ -134,6 +134,7 @@ contextBridge.exposeInMainWorld('kadr', {
   glassBackground: enabled => invoke('glass-background', enabled),
   sidebar: collapsed => invoke('sidebar', collapsed),
   window: action => invoke('window', action),
+  sceneColors: (id, provider, translation, previousTime) => invoke('scene-colors',id,provider,translation,previousTime),
   onTab: listener => {
     const fn = (_, tab) => listener(tab);
     ipcRenderer.on('kadr:tab', fn);

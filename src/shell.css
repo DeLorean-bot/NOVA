@@ -81,15 +81,15 @@ img { -webkit-user-drag: none; user-select: none; }
 .hero-copy > p { font-size: 14px; line-height: 20px; margin: 16px 0 24px; }
 .hero .primary-button { min-height: 44px; padding: 8px 16px; }
 .hero .save-button { border-radius: 12px; background: #18181880; backdrop-filter: none; }
-.hero-pagination { right: 16px; bottom: 16px; border-radius: 16px; padding: 4px; gap: 8px; background: #181818d9; backdrop-filter: none; }
+
 .section-heading h2,.app .catalog-heading h2 { font-size: 24px; line-height: 32px; font-weight: 500; }
 .section-heading p,.catalog-heading p { font-size: 12px; line-height: 16px; }
 .recommendations { margin-top: 32px; }
 .recommendation-error { margin: 0 0 16px; font-size: 12px; line-height: 20px; color: var(--secondary); }
 .recommendation-strip .movie-grid { gap: 16px; }
 .movie-grid { gap: 24px 16px; }
-.poster-wrap { border-radius: 16px; box-shadow: none; transition: transform var(--duration-move) var(--ease-out); }
-.movie-card:hover .poster-wrap { transform: translateY(-4px); }
+.poster-wrap { border-radius: 16px; box-shadow: none; }
+
 .poster-hover { transition: opacity var(--duration-fade) var(--ease-out); }
 .poster-hover > span { border-radius: 16px; background: #181818e6; backdrop-filter: none; }
 .poster-save { border-radius: 12px; background: #181818d9; backdrop-filter: none; }

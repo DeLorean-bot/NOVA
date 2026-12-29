@@ -19,7 +19,7 @@ export function installPressResponse() {
     active = { button, id, x, y }
     const show = () => { button.dataset.contact = 'down' }
     // A scrolling thumb should not make a whole row of posters pulse.
-    if (touch && button.matches('.mobile-card,.poster-button,.resume-open,.mobile-hero,.home-genre-items button'))
+    if (touch && button.matches('.mobile-card,.mobile-card-open,.card-badge,.poster-button,.resume-open,.mobile-hero,.home-genre-items button'))
       timer = window.setTimeout(show, 55)
     else show()
   }

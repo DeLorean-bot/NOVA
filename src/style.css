@@ -107,7 +107,13 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .poster-save { position: absolute; top: 5px; right: 5px; display: grid; place-items: center; width: 30px; height: 32px; border-radius: 5px; opacity: 0; color: white !important; background: #101115b3 !important; }
 .poster-wrap:hover .poster-save, .poster-save.is-saved, .poster-save:focus-visible { opacity: 1; }
 .poster-save.is-saved { color: var(--accent) !important; }
-.series-label { position: absolute; bottom: 9px; left: 9px; font-size: 9px; color: #fff; background: #101113e8; padding: 4px 6px; border-radius: 4px; pointer-events: none; }
+.series-label {
+  position:absolute; bottom:8px; left:8px; display:inline-flex; align-items:center;
+  padding:0 8px; height:24px; border-radius:9px; color:#fff;
+  background:rgba(13,16,23,.58); backdrop-filter:blur(13px) saturate(125%);
+  -webkit-backdrop-filter:blur(13px) saturate(125%); box-shadow:0 1px 5px #0002;
+  font-size:11px; font-weight:550; line-height:16px; pointer-events:none;
+}
 .movie-title { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; text-align: left; font-size: 12px; font-weight: 500; line-height: 1.5; padding: 0; margin-top: 12px; color: #dadce3 !important; }
 .movie-title:hover { color: var(--accent) !important; }
 .movie-meta { margin: 4px 0 0; color: #767b88; font-size: 12px; line-height: 1.5; }

@@ -283,7 +283,7 @@
   background: #13131962;
 }
 .catalog-results .home-promos .hero .hero-details { gap: 8px; padding-inline: 17px; font-size: 13px; }
-.catalog-results .home-promos .hero .hero-pagination,
+
 .catalog-results .home-promos .hero .hero-actions :is(.save-button,.home-hero-info) {
   background:rgb(19 20 26 / 58%); box-shadow:none; border:0 !important; color:white !important;
 }
@@ -455,4 +455,32 @@
       backdrop-filter: blur(20px) saturate(155%);
     }
   }
+}
+
+/* Keep the controls on the same baseline as the primary action. */
+.home-promos .hero-pagination {
+  position:absolute; z-index:2; right:16px; bottom:clamp(16px, 2vw, 28px);
+  display:flex; align-items:center; padding:2px; border-radius:20px;
+  background:rgb(14 17 23 / 40%); color:white;
+  backdrop-filter:blur(18px) saturate(135%);
+  box-shadow:0 2px 8px #0002;
+}
+.app .home-promos .hero-pagination button {
+  display:grid; place-items:center; width:34px; height:34px;
+  padding:0; color:inherit; border:0; border-radius:50%;
+  background:transparent; box-shadow:none; transform:none;
+  transition:background-color 120ms ease-out;
+}
+.app .home-promos .hero-pagination button:hover { background:#ffffff20; }
+.app .home-promos .hero-pagination button:active { background:#ffffff38; }
+.app .home-promos .hero-pagination button:focus-visible { outline:2px solid white; outline-offset:-2px; }
+.hero-position {
+  display:flex; align-items:center; justify-content:center; gap:4px;
+  min-width:34px; font-size:12px; font-weight:500; line-height:16px;
+  font-variant-numeric:tabular-nums; color:#ffffffd9; user-select:none;
+}
+.hero-position b { color:white; font-weight:650; }
+.hero-position span { color:#ffffff90; }
+@media (prefers-reduced-transparency:reduce) {
+  .home-promos .hero-pagination { background:#21232a; backdrop-filter:none; }
 }

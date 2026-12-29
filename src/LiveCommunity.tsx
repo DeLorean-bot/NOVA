@@ -163,7 +163,7 @@ export function NovaAccount() {
 export function byTrend(movies: Movie[], trending: number[] = []) {
   if (!trending.length) return movies
   const rank = new Map(trending.map((id,index) => [id,index]))
-  return [...movies].sort((a,b) => (rank.get(a.id) ?? trending.length) - (rank.get(b.id) ?? trending.length))
+  return movies.slice(0,20).sort((a,b) => (rank.get(a.id) ?? trending.length) - (rank.get(b.id) ?? trending.length)).concat(movies.slice(20))
 }
 
 export function communityPicks(catalog: Movie[], rated: Movie[], trending: number[]) {

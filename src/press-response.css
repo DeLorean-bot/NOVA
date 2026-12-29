@@ -1,4 +1,4 @@
 /* Feedback must not resize a hit target or its contents. */
-:is(.app,.mobile-shell) button[data-contact]:not(.poster-button,.mobile-card,.lg-tab,.lg-button,.lg-switch) {
+:is(.app,.mobile-shell) button[data-contact]:not(.poster-button,.mobile-card,.mobile-card-open,.card-badge,.lg-tab,.lg-button,.lg-switch) {
   opacity: .8;
 }

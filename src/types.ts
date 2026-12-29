@@ -65,6 +65,7 @@ export type Catalog = { movies: Movie[]; total: number; hasMore: boolean }
 export type SearchPhase = 'catalog' | 'description' | 'reviews' | 'matching'
 export type CastCredit = { name: string; titles: { id: number; title: string }[] }
 export type API = {
+  sceneColors?(id:string, provider:number, translation:number, previousTime:number):Promise<{time:number; pixels?:number[]}|null>;
   onTab?(listener:(tab:RemoteTab)=>void):()=>void;
   onMenuAction?(listener:(id:string,value:string)=>void):()=>void;
   openMenu?(model:NativeMenuModel):Promise<{value?:string;keyboard:boolean}>;updateMenu?(model:NativeMenuModel):Promise<void>;closeMenu?(id:string):Promise<void>;focusMenu?(id:string,edge:'first'|'last'):Promise<void>;

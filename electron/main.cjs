@@ -24,7 +24,7 @@ const adblock = require('./adblock.cjs');
 const { metadataEndpoint, metadataPage, catalogParams, filterCatalogPage, externalTitle } = require('./library-source.cjs');
 const { plotWords, findPlotMovies } = require('./plot-search.cjs');
 const { chromiumFetch } = require('./network.cjs');
-const { seekIntro, videoFacts, restorePosition, playedDelta, watchProgress, reachedFinale, seriesEpisodeEnded } = require('./playback.cjs');
+const { sceneColors, seekIntro, videoFacts, restorePosition, playedDelta, watchProgress, reachedFinale, seriesEpisodeEnded } = require('./playback.cjs');
 const { createPlaybackWarning } = require('./playback-warning.cjs');
 const { castQuery, castCredits } = require('./cast-credits.cjs');
 const { createUpcoming } = require('./upcoming.cjs');
@@ -1371,6 +1371,16 @@ function registerHandlers() {
     const next = normalViewBounds(rect);
     if (!next) return;
     viewRect = next; layout();
+  });
+  handle('scene-colors', async (id, provider, translation, previousTime) => {
+    const tab = tabs.get(active);
+    if (!tab || tab.kind !== 'player' || tab.id !== id || (tab.provider ?? 0) !== provider ||
+        (tab.translation ?? -1) !== translation || concealed || immersive() ||
+        !win.isVisible() || win.isMinimized() || tab.view.webContents.isDestroyed()) return null;
+    const view = tab.view, url = tab.targetUrl;
+    const sample = await sceneColors(tab.playback, previousTime).catch(() => null);
+    if (tabs.get(active) !== tab || view !== tab.view || tab.targetUrl !== url || concealed || immersive()) return null;
+    return sample;
   });
   handle('conceal', async value => {
     if(value)nativeMenus?.close(null,false);

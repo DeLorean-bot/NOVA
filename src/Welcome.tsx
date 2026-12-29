@@ -23,18 +23,17 @@ window.kadr?.onConfirmation?.(confirm)
 window.addEventListener('nova:confirmation', event => void confirm((event as CustomEvent).detail))
 
 import { useEffect, useState, useRef, type ReactNode } from 'react'
-import { Eye, EyeOff, LockKeyhole, Mail, Minus, QrCode, Square, X, ArrowLeft, Check } from 'lucide-react'
+import { Eye, EyeOff, LockKeyhole, Mail, Minus, QrCode, Square, X, ArrowLeft } from 'lucide-react'
 import { AuthFire } from './AuthFire'
-import { StartupIntro } from './StartupIntro'
 import { openLibrary } from './accountStorage'
 import { PairLogin, pairingEnabled } from './AccountSecurity'
 import mark from './assets/nova-mark.png'
 import type { Session } from '@supabase/supabase-js'
 
-type Mode = 'login'|'register'|'forgot'|'qr'|'mfa'|'password'|'import'|'loading'|'offline'|'success'|'ready'
+type Mode = 'login'|'register'|'forgot'|'qr'|'mfa'|'password'|'import'|'loading'|'offline'|'ready'
 const redirectTo='https://delorean-bot.github.io/NOVA/confirmed.html'
 const l=label
-export function Welcome({children,mobile=false,playCue}:{children:ReactNode;mobile?:boolean;playCue?:()=>()=>void}) {
+export function Welcome({children,mobile=false}:{children:ReactNode;mobile?:boolean}) {
   const [mode,setMode]=useState<Mode>('loading')
   const [invalid,setInvalid]=useState(false)
   const [busy,setBusy]=useState(false)
@@ -45,7 +44,6 @@ export function Welcome({children,mobile=false,playCue}:{children:ReactNode;mobi
   const [session,setSession]=useState<Session|null>()
   const [attempt,retry]=useState(0)
   const [owner,setOwner]=useState('')
-  const entered=useRef(false)
   const ready=useRef('')
   function go(next:Mode,msg=''){
     setInvalid(false);setShow(false); setMessage(msg); setMode(next)
@@ -58,7 +56,6 @@ export function Welcome({children,mobile=false,playCue}:{children:ReactNode;mobi
         ready.current=''
         setOwner('')
         setEmail('')
-        entered.current=true
         go('login',pendingLogin)
         pendingLogin=''
         if(event==='SIGNED_OUT'){
@@ -101,16 +98,11 @@ export function Welcome({children,mobile=false,playCue}:{children:ReactNode;mobi
       if(!ok){go('import');return}
       ready.current=user.id
       setOwner(user.id)
-      go(entered.current?'success':'ready')
+      go('ready')
     }
     void unlock().catch(()=>{if(active)go('offline')})
     return ()=>{active=false}
   },[session,attempt])
-  useEffect(()=>{
-    if(mode!=='success')return
-    const id=setTimeout(()=>go('ready'),matchMedia('(prefers-reduced-motion: reduce)').matches?0:760)
-    return ()=>clearTimeout(id)
-  },[mode])
   async function run(action:()=>Promise<void>){
     if(busy)return
     setInvalid(false);setBusy(true);setMessage('')
@@ -161,17 +153,17 @@ export function Welcome({children,mobile=false,playCue}:{children:ReactNode;mobi
     forgot:l('Сброс пароля','Reset password'),password:l('Новый пароль','New password'),
     mfa:l('Подтвердите вход','Verify sign-in'),qr:l('Вход по QR-коду','QR sign-in'),
     import:l('Ваша медиатека','Your library'),loading:l('Открываем NOVA…','Opening NOVA…'),
-    offline:l('Не удалось войти','Could not sign in'),success:l('Добро пожаловать','Welcome'),ready:''
+    offline:l('Не удалось войти','Could not sign in'),ready:''
   }
   const action=login?l('Войти','Sign in'):register?l('Зарегистрироваться','Sign up'):forgot?l('Отправить ссылку','Send reset link'):mode==='import'?l('Привязать медиатеку','Link library'):mode==='password'?l('Сохранить пароль','Save password'):l('Подтвердить','Verify')
-  return <><StartupIntro mobile={mobile} playCue={playCue}/>
+  return <>
     {mode==='ready'&&owner&&session?.user.id===owner?<div style={{display:"contents"}} key={owner}>{children}</div>:
     <div className="nova-entry ym-hide-content" data-mode={mode} data-invalid={invalid}>
       <AuthFire scene={mode} invalid={invalid}/>
       {window.kadr&&<div className="entry-caption">{['minimize','maximize','close'].map((key,i)=><button key={key} aria-label={[l('Свернуть','Minimize'),l('Развернуть','Maximize'),l('Закрыть','Close')][i]} onClick={()=>window.kadr?.window(key)}>{[<Minus/>,<Square/>,<X/>][i]}</button>)}</div>}
-      <div className="entry-scroll"><div className="entry-sheet">
+      {mode==='loading'?<span role="status" aria-label={titles.loading}/>:<div className="entry-scroll"><div className="entry-sheet">
       <section aria-labelledby="entry-title">
-        <div className="entry-logo">{mode==='success'?<Check/>:<img src={mark} alt="NOVA"/>}</div>
+        <div className="entry-logo"><img src={mark} alt="NOVA"/></div>
         <h1 id="entry-title">{titles[mode]}</h1>
         {(login||register)&&<div className="entry-switch">
           <button disabled={busy} aria-pressed={login} onClick={()=>!login&&go('login')}>{l('Вход','Sign in')}</button>
@@ -180,7 +172,6 @@ export function Welcome({children,mobile=false,playCue}:{children:ReactNode;mobi
         {forgot&&<p>{l('Пришлём ссылку на почту, с которой вы зарегистрировались.','Enter your account email for a reset link.')}</p>}
         {mode==='import'&&<p>{l('На устройстве есть локальные данные. Сохранить их для','Link the data on this device to')} <b>{email}</b>? {l('Перед привязкой сохраним резервную копию на этом устройстве.','We’ll keep a local backup on this device.')}</p>}
         {mode==='mfa'&&<p>{l('Введите код из Google Authenticator.','Enter your Google Authenticator code.')}</p>}
-        {mode==='loading'&&<i className='entry-loading' aria-hidden='true'/>}
         {mode==='offline'&&<><p>{l('Проверьте сеть и доступ к локальному хранилищу.','Check network and storage access.')}</p><button className="entry-primary" onClick={()=>location.reload()}>{l('Повторить','Retry')}</button></>}
         {mode==='qr'&&client&&<PairLogin client={client}/>}
         {(login||register||forgot||mode==='password'||mode==='import'||mode==='mfa')&&<form key={mode} onSubmit={e=>{e.preventDefault();const form=e.currentTarget;void run(()=>submit(form))}}>
@@ -196,7 +187,7 @@ export function Welcome({children,mobile=false,playCue}:{children:ReactNode;mobi
         {session&&['offline','mfa','import','password'].includes(mode)&&<button className="entry-back" disabled={busy} onClick={()=>void run(async()=>{if((await client!.auth.signOut({scope:'local'})).error)throw Error()})}>{l('Войти в другой аккаунт','Switch account')}</button>}
       </section>
       {forgot&&<aside><QrCode/><strong>{l('Пароль можно забыть. Место, где вы остановились, — нет.','Forget your password. Never lose your place.')}</strong><p>{l('Скоро вы сможете войти на компьютере без пароля. Для этого понадобится телефон с открытым профилем NOVA и QR-код на экране компьютера.','Coming soon: sign in on a computer by scanning a QR code from your NOVA profile on your phone.')}</p></aside>}
-      </div></div>
+      </div></div>}
     </div>}
   </>
 }

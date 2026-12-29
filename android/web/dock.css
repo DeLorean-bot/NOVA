@@ -1,0 +1,41 @@
+/* Keep card badges and transient section animations below both navigation bars. */
+.mobile-shell > main { isolation:isolate; padding-bottom:calc(var(--safe-bottom) + 108px); }
+.mobile-shell .phone-dock {
+  position:fixed; z-index:3; isolation:isolate; box-sizing:border-box;
+  inset:auto max(14px,var(--safe-right)) calc(10px + var(--safe-bottom)) max(14px,var(--safe-left));
+  margin-inline:auto; max-width:354px; display:grid;
+  grid-template-columns:repeat(var(--tab-count),minmax(0,1fr));
+  padding:4px; border-radius:32px;
+  background:color-mix(in srgb,var(--surface) 78%, transparent);
+  backdrop-filter:blur(24px) saturate(145%);
+  box-shadow:0 5px 22px #0003,inset 0 1px #ffffff17;
+}
+.phone-selection {
+  position:absolute; inset:4px auto 4px 4px;
+  width:calc((100% - 8px) / var(--tab-count)); border-radius:28px;
+  background:color-mix(in srgb,var(--glass-label) 12%,transparent);
+  transform:translateX(calc(100% * var(--tab-index))); pointer-events:none;
+}
+.mobile-shell .phone-dock button {
+  position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center;
+  gap:3px; min-height:54px; min-width:0; padding:4px 0; color:var(--glass-label);
+  font-size:11.5px; line-height:15px; font-weight:550; border:0; border-radius:28px;
+  background:transparent; touch-action:manipulation; -webkit-tap-highlight-color:transparent;
+}
+.phone-dock button svg { width:22px; height:22px; }
+.mobile-shell .phone-dock button[aria-current] { color:var(--nav-ink); }
+.mobile-shell .phone-dock button:active { background:color-mix(in srgb,currentColor 8%,transparent); }
+.phone-dock button:focus-visible { outline:2px solid currentColor; outline-offset:-3px; }
+@media (prefers-reduced-motion:no-preference) {
+  :root:not([data-motion=off]) .phone-selection { transition:transform 205ms cubic-bezier(.2,.8,.25,1); }
+  :root:not([data-motion=off]) .phone-dock button { transition:color 120ms ease-out; }
+}
+@media (max-height:470px) {
+  .mobile-shell .phone-dock { bottom:calc(4px + var(--safe-bottom)); max-width:400px; }
+  .mobile-shell .phone-dock button { min-height:44px; flex-direction:row; gap:6px; }
+  .mobile-shell > main { padding-bottom:calc(72px + var(--safe-bottom)); }
+}
+@media (prefers-reduced-transparency:reduce),(forced-colors:active) {
+  .mobile-shell .phone-dock { background:var(--surface); backdrop-filter:none; }
+  .phone-dock button[aria-current] { outline:1px solid currentColor; }
+}

@@ -1,11 +1,11 @@
-import { Share2 } from 'lucide-react'
+import { Share2, X } from 'lucide-react'
 import { t } from './i18n'
 import { useReducedMotion } from './kit/reduced-motion'
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { ArrowLeft, ArrowRight, RotateCw } from './icons'
 
-export function RecommendationShelf({ children, description, share, refresh, loading = false, error = '', empty, community = false }: {
-  share?: () => void; children: ReactNode; description: string; refresh: () => void; loading?: boolean; error?: string; empty?: string; community?: boolean
+export function RecommendationShelf({ children, description, refresh, loading = false, error = '', empty, community = false }: {
+  children: ReactNode; description: string; refresh: () => void; loading?: boolean; error?: string; empty?: string; community?: boolean
 }) {
   const reduced = useReducedMotion()
   const headingId = useId()
@@ -39,10 +39,6 @@ export function RecommendationShelf({ children, description, share, refresh, loa
         <p className="caption-5" aria-live="polite">{message}</p>
       </div>
       <div className="shelf-controls">
-        {share && <button type="button" className="shelf-share" onClick={share}
-          aria-label={t('Поделиться оценками')} title={t('Поделиться оценками')}>
-          <Share2 size={16} aria-hidden="true"/><span>{t('Поделиться оценками')}</span>
-        </button>}
         {children && !(edges.start && edges.end) && <div className="shelf-directions">
           <button className="icon-button" data-icon="RotateCw" aria-label={t(community ? 'Предыдущие в рейтинге' : 'Предыдущие рекомендации')} disabled={edges.start} onClick={() => move(-1)}><ArrowLeft size={18}/></button>
           <button className="icon-button" aria-label={t(community ? 'Следующие в рейтинге' : 'Следующие рекомендации')} disabled={edges.end} onClick={() => move(1)}><ArrowRight size={18}/></button>
@@ -54,4 +50,19 @@ export function RecommendationShelf({ children, description, share, refresh, loa
     {error && <p className="recommendation-error" role="status">{error}</p>}
     {children && <div ref={rail} className="recommendation-strip" onScroll={measure}>{children}</div>}
   </section>
+}
+
+export function RatingsPrompt({open}:{open:()=>void}) {
+  const key='nova:ratings-invite-dismissed'
+  const [closed,setClosed]=useState(()=>{
+    try { return localStorage.getItem(key)==='1' } catch { return false }
+  })
+  if(closed) return null
+  return <aside className="ratings-invite">
+    <button onClick={open}><Share2 size={16}/>{t('Поделиться оценками')}</button>
+    <button aria-label={t('Закрыть')} onClick={()=>{
+      setClosed(true)
+      try { localStorage.setItem(key,'1') } catch {}
+    }}><X size={15}/></button>
+  </aside>
 }

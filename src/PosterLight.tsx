@@ -13,10 +13,13 @@ function observeArtwork(canvas: HTMLCanvasElement) {
   if (!root || !output) return
 
   // Downsample once per source. No pixel reads or extra requests for external artwork.
-  const tiles = new Map<string, HTMLCanvasElement>()
+  const tiles = new Map<string, {glow:HTMLCanvasElement; preview:HTMLCanvasElement}>()
+  type Region = {preview:HTMLCanvasElement;x:number;y:number;w:number;h:number}
+  let previous:Region[] = []
+  let held = false
   const visible = new Set<HTMLImageElement>()
 
-  // Only two colour samples survive per poster. Canvas compositing also works
+  // The live field uses two colours per poster. Canvas compositing also works
   // with cross-origin images, without reading pixels or requesting them again.
   const scratch = document.createElement('canvas')
   scratch.width = scratch.height = 16
@@ -54,8 +57,12 @@ function observeArtwork(canvas: HTMLCanvasElement) {
     brush.globalCompositeOperation = 'destination-in'
     brush.drawImage(mask,0,0)
     if (tiles.size >= 96) tiles.delete(tiles.keys().next().value!)
-    tiles.set(key,glow)
-    return glow
+    const preview = document.createElement('canvas')
+    preview.width = preview.height = 16
+    preview.getContext('2d')!.drawImage(scratch,0,0)
+    const tile = {glow,preview}
+    tiles.set(key,tile)
+    return tile
   }
 
   const blurred = document.createElement('canvas')
@@ -63,7 +70,45 @@ function observeArtwork(canvas: HTMLCanvasElement) {
   const reduce = matchMedia('(prefers-reduced-motion: reduce)')
   let raf = 0, dirty = false, last = 0, lastPaint = 0, settle = 0
 
+  // The catalogue unmounts on entry. Only retain its tiny artwork samples,
+  // never the text, account details or actual window contents.
+  function holdBackground() {
+    if (held || !canvas.hasAttribute('data-ready')) return
+    held = true
+    changes.disconnect()
+    intersection.disconnect()
+    resize.disconnect()
+    visible.clear()
+    cancelAnimationFrame(raf)
+    raf = settle = 0
+    if (!previous.length) return
+    const scene = document.createElement('canvas')
+    const {width,height} = canvas
+    scene.width = width
+    scene.height = height
+    const ctx = scene.getContext('2d')!
+    for (const {preview,x,y,w,h} of previous) {
+      ctx.drawImage(preview,x*width,y*height,w*width,h*height)
+    }
+    output!.save()
+    output!.globalCompositeOperation = 'source-over'
+    output!.globalAlpha = .76
+    output!.filter = 'blur(4px)'
+    output!.drawImage(scene,0,0)
+    output!.restore()
+  }
+
   function schedule() {
+    if (canvas.hasAttribute('data-hold') && canvas.hasAttribute('data-ready')) {
+      holdBackground()
+      return
+    }
+    if (held) {
+      held = false
+      changes.observe(root!,{childList:true,subtree:true})
+      resize.observe(canvas)
+      track(root!,true)
+    }
     dirty = true
     if (!raf && !document.hidden) raf = requestAnimationFrame(update)
   }
@@ -78,6 +123,7 @@ function observeArtwork(canvas: HTMLCanvasElement) {
       canvas.height = blurred.height = h
     }
     const lights = []
+    const regions:Region[] = []
     const page = root!.querySelector('.page-frame')
     for (const image of visible) {
       if (!image.complete || !image.naturalWidth || (page && !page.contains(image))) continue
@@ -85,17 +131,21 @@ function observeArtwork(canvas: HTMLCanvasElement) {
       const dx = Math.min(box.right,rect.right)-Math.max(box.left,rect.left)
       const dy = Math.min(box.bottom,rect.bottom)-Math.max(box.top,rect.top)
       if (dx <= 0 || dy <= 0) continue
+      const {preview,glow} = palette(image)
+      regions.push({preview,x:(box.left-rect.left)/rect.width,y:(box.top-rect.top)/rect.height,
+        w:box.width/rect.width,h:box.height/rect.height})
       lights.push({
-        glow:palette(image),
+        glow,
         x:(box.left + box.width/2 - rect.left)/rect.width,
         y:(box.top + box.height/2 - rect.top)/rect.height,
         weight:Math.sqrt(dx*dy/(rect.width*rect.height))
       })
     }
+    previous = regions
     if (!lights.length) {
       const seed = canvas.parentElement?.querySelector<HTMLImageElement>('.ambient-seed')
       if (!seed?.complete || !seed.naturalWidth) return false
-      lights.push({glow:palette(seed),x:.42,y:.38,weight:1})
+      lights.push({glow:palette(seed).glow,x:.42,y:.38,weight:1})
     }
     // One shared wash, then overlapping pools. Additive mixing keeps each
     // contribution independent of the order posters finish loading in.
@@ -115,7 +165,7 @@ function observeArtwork(canvas: HTMLCanvasElement) {
 
   function update(time:number) {
     raf = 0
-    if (document.hidden) return
+    if (document.hidden || held) return
     if (dirty && (!lastPaint || time-lastPaint >= 90)) {
       dirty = false
       lastPaint = time
@@ -136,6 +186,10 @@ function observeArtwork(canvas: HTMLCanvasElement) {
       output!.globalAlpha = 1
       last = time
       if (snap) settle = 0
+    }
+    if (canvas.hasAttribute('data-hold') && canvas.hasAttribute('data-ready')) {
+      holdBackground()
+      return
     }
     if (dirty || settle) raf = requestAnimationFrame(update)
   }
@@ -166,7 +220,10 @@ function observeArtwork(canvas: HTMLCanvasElement) {
     if (node.matches('.page-frame,.catalog-scene,.catalog-content')) schedule()
   }
   track(root,true)
+  const mode = new MutationObserver(schedule)
+  mode.observe(canvas,{attributes:true,attributeFilter:['data-hold']})
   const changes = new MutationObserver(records=>{
+    if (held) return
     for (const change of records) {
       change.removedNodes.forEach(node=>track(node,false))
       change.addedNodes.forEach(node=>track(node,true))
@@ -186,6 +243,7 @@ function observeArtwork(canvas: HTMLCanvasElement) {
   document.addEventListener('visibilitychange',schedule)
   return ()=>{
     cancelAnimationFrame(raf)
+    mode.disconnect()
     changes.disconnect()
     resize.disconnect()
     intersection.disconnect()
@@ -197,7 +255,7 @@ function observeArtwork(canvas: HTMLCanvasElement) {
   }
 }
 
-export function PosterLight() {
+export function PosterLight({hold=false}:{hold?:boolean}) {
   const ref = useRef<HTMLCanvasElement>(null)
   useEffect(()=>{
     const allowed = matchMedia('(prefers-reduced-transparency: no-preference) and (forced-colors: none)')
@@ -210,5 +268,5 @@ export function PosterLight() {
     allowed.addEventListener('change',sync)
     return ()=>{allowed.removeEventListener('change',sync);stop?.()}
   },[])
-  return <canvas ref={ref} className="nova-poster-light"/>
+  return <canvas ref={ref} className="nova-poster-light" data-hold={hold ? "" : undefined}/>
 }

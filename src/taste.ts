@@ -17,11 +17,11 @@ export function allowedSuggestion(movie: Movie, taste: Taste=EMPTY_TASTE, exclud
 export function tasteModel(history: Movie[], favorites: Movie[], taste: Taste = EMPTY_TASTE, scores: Readonly<Record<number, TitleScore>> = {}) {
   const weights = new Map<string, number>()
   const negatives = new Map<string, number>()
-  const references: { movie: Movie; weight: number; kind: 'watched' | 'liked' | 'saved' }[] = []
+  const references: { keys: string[]; movie: Movie; weight: number; kind: 'watched' | 'liked' | 'saved' }[] = []
   const opinions = new Set([...taste.liked, ...taste.disliked, ...taste.hidden].map(movie => movie.id))
   const hasOpinion = (movie: Movie) => opinions.has(movie.id) || scores[movie.id] !== undefined
   const add = (movie: Movie, weight: number, kind: typeof references[number]['kind']) => {
-    references.push({ movie, weight, kind })
+    references.push({ movie, weight, kind, keys: [...new Set(movie.genres.map(genreKey))] })
     movie.genres.forEach((genre, index) => {
       const key = genreKey(genre)
       const factor = index === 0 ? 1.35 : 1
@@ -56,10 +56,10 @@ export function tasteModel(history: Movie[], favorites: Movie[], taste: Taste = 
     affinity: (movie: Movie) => {
       const keys = new Set(movie.genres.map(genreKey))
       const genres = [...keys].reduce((score, key) => score + (weights.get(key) || 0) - (negatives.get(key) || 0), 0) / Math.sqrt(Math.max(1, keys.size))
+      const primaryKey = genreKey(movie.genres[0] || '')
       const similar = references.reduce((best, reference) => {
-        const shared = reference.movie.genres.filter(genre => keys.has(genreKey(genre))).length
-        const primary = reference.movie.genres[0] && keys.has(genreKey(reference.movie.genres[0])) &&
-          genreKey(reference.movie.genres[0]) === genreKey(movie.genres[0] || '') ? reference.weight * .5 : 0
+        const shared = reference.keys.filter(key => keys.has(key)).length
+        const primary = reference.keys[0] && reference.keys[0] === primaryKey ? reference.weight * .5 : 0
         const overlap = shared >= 2 ? reference.weight * shared / Math.max(keys.size, reference.movie.genres.length) : 0
         return Math.max(best, primary + overlap)
       }, 0)
@@ -69,7 +69,7 @@ export function tasteModel(history: Movie[], favorites: Movie[], taste: Taste = 
     reason: (movie: Movie) => {
       const keys = new Set(movie.genres.map(genreKey))
       const match = references.map(reference => ({
-        ...reference, score: reference.weight * reference.movie.genres.filter(genre => keys.has(genreKey(genre))).length / Math.max(1, reference.movie.genres.length),
+        ...reference, score: reference.weight * reference.keys.filter(key => keys.has(key)).length / Math.max(1, reference.movie.genres.length),
       })).sort((a, b) => b.score - a.score)[0]
       if (!match || match.score <= 0) return 'По вашим просмотрам'
       const reason = { liked: 'Вам понравился', saved: 'В вашей коллекции', watched: 'Вы смотрели' }[match.kind]

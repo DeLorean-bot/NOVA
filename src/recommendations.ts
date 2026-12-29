@@ -14,16 +14,33 @@ export function recommendations(pool: Movie[], history: Movie[], favorites: Movi
   })
   const unseen = matching.filter(movie => !recent.has(movie.id))
   const candidates = unseen.length >= 12 ? unseen : matching
-  const variety = new Map<string, number>()
+  const watchedIds = new Set(watched.map(movie=>movie.id))
+  const fresh = candidates.filter(movie=>!watchedIds.has(movie.id))
+  const choices = (fresh.length >= 12 ? fresh : candidates).map(movie=>{
+    const genres = [...new Set(movie.genres.map(genre))]
+    const family = movie.title.toLowerCase().split(/[:：]|\s+[-–—]\s+/)[0].replace(/\s+(?:\d+|ii|iii|iv|v)$/,'').trim()
+    const relevance = affinity.get(movie.id)!
+    const jitter = Math.sin(movie.id*12.9898+seed*78.233)*43758.5453
+    const base = relevance + (movie.rating||5)/3 + (jitter-Math.floor(jitter))*.65
+      - (recent.has(movie.id)?8:0) - (watchedIds.has(movie.id)?4:0)
+    return {movie, genres, family, base, penalty:0}
+  })
   const result: Movie[] = []
-  const watchedIds=new Set(watched.map(m=>m.id)),bases=new Map<number,number>(),penalties=new Map<number,number>()
-  for(const m of candidates){const personalScore = affinity.get(m.id)!;bases.set(m.id,personalScore+(m.rating||5)/3+((Math.sin(m.id*12.9898+seed*78.233)*43758.5453)%1+1)/2-(recent.has(m.id)?8:0)-(watchedIds.has(m.id)?4:0));penalties.set(m.id,personalScore>0?.7:2)}
-  const score=(m:Movie)=>bases.get(m.id)!-(variety.get(genre(m.genres[0]||''))||0)*penalties.get(m.id)!
-  while (candidates.length && result.length < 24) {
-    let best=0;for(let i=1;i<candidates.length;i++){const difference=score(candidates[i])-score(candidates[best]);if(difference>0||(difference===0&&candidates[i].id<candidates[best].id))best=i}
-    const movie = candidates.splice(best,1)[0]; result.push(movie)
-    const primary = genre(movie.genres[0] || '')
-    variety.set(primary, (variety.get(primary) || 0) + 1)
+  while (choices.length && result.length < 24) {
+    let best=0
+    for(let i=1;i<choices.length;i++) {
+      const a=choices[i], b=choices[best]
+      const diff=(a.base-a.penalty)-(b.base-b.penalty)
+      if(diff>0 || (diff===0 && a.movie.id<b.movie.id)) best=i
+    }
+    const selected=choices.splice(best,1)[0]
+    result.push(selected.movie)
+    for(const candidate of choices) {
+      if(selected.family && candidate.family===selected.family) candidate.penalty+=12
+      const overlap=candidate.genres.reduce((count,g)=>count+Number(selected.genres.includes(g)),0)
+      const union=candidate.genres.length+selected.genres.length-overlap
+      if(overlap) candidate.penalty+=(model.hasProfile?1.25:2)*overlap/union
+    }
   }
   return result
 }

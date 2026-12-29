@@ -228,3 +228,15 @@
     backdrop-filter: var(--nova-glass-effect, none);
   }
 }
+
+/* Player ambience lives behind the toolbar, outside the embedded video. */
+.nova-scene-light {
+  position:absolute; inset:0; width:100%; height:100%;
+  pointer-events:none; opacity:0;
+}
+.nova-scene-light[data-ready] { opacity:.46; }
+:root[data-theme=light] .nova-scene-light[data-ready] { opacity:.32; }
+.nova-ambient:has(.nova-scene-light[data-ready]) .nova-poster-light { opacity:0; }
+@media (prefers-reduced-motion:no-preference) {
+  :root:not([data-motion=off]) .nova-scene-light { transition:opacity 400ms ease-out; }
+}

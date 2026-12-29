@@ -9,7 +9,7 @@ import { HomeGenres, HomeLibrary, ALL_GENRES } from './HomeBrowse'
 import { ResumeShelf } from './ResumeShelf'
 import { quickAccess } from './quickAccess'
 import { useViewingHistory, ViewingHistory } from './ViewingHistory'
-import { ChevronLeft, Copy, Minus, Menu, Square } from 'lucide-react'
+import { ChevronLeft, ChevronRight as NextSlide, Copy, Minus, Menu, Square } from 'lucide-react'
 import { genreLabel, getLanguage, setLanguage, t, useLanguage, type LanguageMode } from './i18n'
 import { MoviePoster } from './MoviePoster'
 import { excludesCountry, matchesRegions } from './catalog-regions'
@@ -36,7 +36,7 @@ import { SupportDialog } from './SupportDialog'
 import { SearchDialog } from './SearchDialog'
 import { SearchProgress } from './SearchProgress'
 import { UpcomingPage } from './UpcomingPage'
-import { RecommendationShelf } from './RecommendationShelf'
+import { RecommendationShelf, RatingsPrompt } from './RecommendationShelf'
 import { WatchFinale } from './WatchFinale'
 import { FeedbackToast } from './FeedbackToast'
 import { PlayerMenu } from './PlayerMenu'
@@ -443,10 +443,10 @@ export default function App() {
     return()=>{clearTimeout(timer);document.removeEventListener('visibilitychange',mark);window.removeEventListener('focus',mark)}
   },[startupDone,exposure,remote?.id,section,query,overlay,picks.loading,picks.movies.length])
   useEffect(() => {
-    if (!forYou || filter !== 'all' || genre !== ALL_GENRES || !startupDone || !state.motion || heroPaused || searchOpen || detail || remote || section !== 'home' || query || heroMovies.length < 2 || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    if (!forYou || filter !== 'all' || genre !== ALL_GENRES || !startupDone || !state.motion || heroPaused || searchOpen || pageActive || remote || section !== 'home' || query || heroMovies.length < 2 || matchMedia('(prefers-reduced-motion: reduce)').matches) return
     const timer = setInterval(() => { if (!document.hidden && (document.querySelector('.hero-image')?.getBoundingClientRect().bottom ?? 0) > 100) setHeroIndex(i => i + 1) }, 10000)
     return () => clearInterval(timer)
-  }, [startupDone, state.motion, heroPaused, searchOpen, detail, remote?.id, section, query, genre, forYou, filter, heroMovies.length])
+  }, [startupDone, state.motion, heroPaused, searchOpen, pageActive, remote?.id, section, query, genre, forYou, filter, heroMovies.length])
   const popularSection = section === 'home' || section === 'trending'
   const isCatalog = ['home', 'trending', 'new', 'films', 'series'].includes(section) || Boolean(query.trim())
   const searchingCatalog = section === 'search' && Boolean(query.trim())
@@ -643,7 +643,8 @@ export default function App() {
       </div>}
     </div>
     <div className="app-backdrop" inert={!startupDone}>
-    <AmbientArtwork className="reference-backdrop" movies={ambientMovies}/>
+    <AmbientArtwork className="reference-backdrop" movies={remote?.kind === 'player' && !pageActive ? [remote.movie] : ambientMovies} hold={settingsOpen || profileOpen}
+      player={remote?.kind === 'player' && !pageActive && !state.immersive ? remote : undefined}/>
     <AppNavigation suggest={()=>setSuggesting(true)} support={() => setSupportOpen(true)} state={state} group={panel||remote?null:group} pageKey={`${panel||''}:${detail?.id||''}:${section}:${remote?.id||''}`} instant={navigationInstant} navigate={goGroup} search={() => openSearch()} voiceSearch={() => openSearch(true)} searchAnchor={searchAnchor} settings={openSettings} updateTitle={updateTitle ?? undefined} updateVersion={availableUpdate?.version} openUpdates={openUpdates} taste={openTaste} editProfile={openProfile} history={()=>go('history')} theme={origin=>toggleTheme(origin, !remote || pageActive)} details={showDetails} readNotices={id=>perform(()=>api!.readReleases(id))} dismissNotices={ids=>perform(()=>api!.dismissReleaseNotices(ids))} activateTab={activateTab}/>
     {preview && !overlay && <div className="player-preview">
       <button type="button" className="player-preview-resume"
@@ -695,7 +696,17 @@ export default function App() {
             <img key={hero.id} className="hero-image" src={hero.cover} alt="" onLoad={e => { if (e.currentTarget.naturalWidth / e.currentTarget.naturalHeight < 1.3) setBadCovers(p => new Set([...p, hero.id])) }} onError={() => setBadCovers(p => new Set([...p, hero.id]))} />
             <div className="hero-shade" />
           <div className="hero-copy"><h2 key={hero.id} className="heading-2">{hero.title}</h2><div key={`meta-${hero.id}`} className="hero-meta">{hero.rating && <span className="rating-text">{hero.rating.toFixed(1)} {t("КП")}</span>}<span>{hero.year}</span><span>{hero.genres.slice(0, 2).map(genreLabel).join(', ')}</span>{hero.age && <span className="age">{hero.age}+</span>}</div>{hero.original && <p>{hero.original}</p>}<div className="hero-actions"><button className="hero-details" disabled={watching !== null} aria-busy={watching === hero.id} onClick={() => requestWatch(hero)}>{watching === hero.id ? <i className="watch-spinner" aria-hidden="true"/> : <svg className="hero-play" width="13" height="14" viewBox="0 0 15 16" fill="currentColor" aria-hidden="true"><path d="M1 2Q1 0 3 1L14 7Q15.5 8 14 9L3 15Q1 16 1 14Z"/></svg>}{t("Смотреть")}</button><button className="home-hero-info" title={t("Подробнее")} aria-label={t("Подробнее")} onClick={() => showDetails(hero)}><Info size={18}/></button><button title={favoriteIds.has(hero.id) ? t("Убрать из коллекции") : t("В коллекцию")} aria-pressed={favoriteIds.has(hero.id)} className={`save-button ${favoriteIds.has(hero.id) ? 'saved' : ''}`} aria-label={favoriteIds.has(hero.id) ? t("Убрать из коллекции") : t("В коллекцию")} onClick={() => toggleFavorite(hero)}><Bookmark size={20} fill={favoriteIds.has(hero.id) ? 'currentColor' : 'none'} /></button></div></div>
-            {heroMovies.length > 1 && <div className="hero-pagination"><button className="icon-button" aria-label={t("Предыдущая рекомендация")} onClick={() => setHeroIndex(i => (i - 1 + heroMovies.length) % heroMovies.length)}><ArrowLeft size={18} /></button><span className="caption-5">{heroIndex % heroMovies.length + 1} / {heroMovies.length}</span><button className="icon-button" aria-label={t("Следующая рекомендация")} onClick={() => setHeroIndex(i => i + 1)}><ArrowRight size={18} /></button></div>}
+            {heroMovies.length > 1 && <div className="hero-pagination" role="group" aria-label={getLanguage()==='en' ? 'Recommendations' : 'Рекомендации'}>
+              <button type="button" aria-label={t("Предыдущая рекомендация")} onClick={() => setHeroIndex(i => (i - 1 + heroMovies.length) % heroMovies.length)}>
+                <ChevronLeft size={18} strokeWidth={2.2} aria-hidden/>
+              </button>
+              <span className="hero-position" aria-atomic="true" aria-live={heroPaused ? 'polite' : 'off'}>
+                <b>{heroIndex % heroMovies.length + 1}</b><span>/</span>{heroMovies.length}
+              </span>
+              <button type="button" aria-label={t("Следующая рекомендация")} onClick={() => setHeroIndex(i => (i + 1) % heroMovies.length)}>
+                <NextSlide size={18} strokeWidth={2.2} aria-hidden/>
+              </button>
+            </div>}
           </section>{heroMovies.length > 1 && (() => {
             const next = heroMovies[(heroIndex + 1) % heroMovies.length]
             return <button type="button" className="home-secondary" title={next.title} onClick={()=>showDetails(next)}>
@@ -713,7 +724,6 @@ export default function App() {
           {shelfMovies.length > 0 && <MovieGrid eager={!startupDone} movies={shelfMovies} favorites={favoriteIds} favorite={toggleFavorite} detail={showDetails}/>}
         </RecommendationShelf>}
         {showHero && (state.community?.configured || communityMovies.length > 0) && <RecommendationShelf community
-          share={state.community?.configured && (state.community.consent !== true || state.community.github?.signedIn === false) ? openCommunity : undefined}
           description={t('По оценкам и просмотрам зрителей NOVA')}
           loading={community.status === 'loading'}
           error={!communityMovies.length && community.status === 'error' ? t('Не удалось загрузить рейтинг сообщества. Можно повторить.') : ''}
@@ -756,6 +766,10 @@ export default function App() {
       <div className="watch-copy">{pendingMovie.title}<span>{getLanguage()==='en' ? 'Finding a player…' : 'Ищем плеер…'}</span></div>
       <i className="watch-spinner" aria-hidden="true"/>
     </div>}
+    {showHero && !remote && !overlay && !preview && !notification && !selectOpen && !state.immersive &&
+      availableUpdate?.phase !== 'external' && state.community?.configured &&
+      (state.community.consent !== true || state.community.github?.signedIn === false) &&
+      <RatingsPrompt open={openCommunity}/>}
     {startupDone && notification && <FeedbackToast key={notification.id} notice={notification.feedback} message={notification.message} action={notification.action}
       close={() => setNotification(current => current?.id === notification.id ? null : current)}
       undo={notification.feedback?.undoToken ? () => api!.undoFeedback(notification.feedback!.undoToken!) : undefined}/>}

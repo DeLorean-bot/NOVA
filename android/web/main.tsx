@@ -94,7 +94,7 @@ function Cards({ movies, open, scores }: { movies: Movie[]; open: (movie: Movie)
   const icons = useGenreIcons()
   return <div className="mobile-grid">{movies.map(movie => <div className="mobile-card" key={movie.id}>
     <button className="mobile-card-open" onClick={() => open(movie)}>
-      <span className="mobile-poster"><MoviePoster movie={movie} thumbnail decorative/></span>
+      <span className="mobile-poster"><MoviePoster movie={movie} thumbnail decorative/>{movie.type==="series" && <span className="phone-series">{label("Сериал","Series")}</span>}</span>
       <strong>{title(movie)}</strong>
       <small>{scores?.[movie.id] ? label('Моя оценка', 'My rating') + ' · ' + scores[movie.id].value + '/10'
         : movie.resumeEpisode && !movie.completed ? episodeLabel(movie.resumeEpisode) : movie.year || ''}</small>
@@ -486,14 +486,6 @@ function useMovieSearch(query: string, active: boolean) {
   }
 }
 
-function playStartupCue() {
-  const start = performance.now()
-  return subscribeMobileEvents(({event}) => {
-    if (event === 'platform-ready' && performance.now() - start < 500)
-      mobileCommand('startup-cue:' + Math.round(performance.now() - start))
-  })
-}
-
 function App() {
   const english = useLanguage() === 'en'
   const { account, patchAccount } = useMobileAccount()
@@ -642,7 +634,10 @@ function App() {
   }, [ratedIds,catalogMovies,audience])
   const homeMovies = useMemo(() => homeGenre === ALL_GENRES ? byTrend(catalogMovies,audience?.trending)
     : catalogMovies.filter(item => item.genres.includes(homeGenre)), [homeGenre, catalogMovies,audience])
-  const homeArtwork = catalogMovies.find(item => item.cover)
+  const slides = useMemo(()=>catalogMovies.filter(item=>item.cover).slice(0,8),[catalogMovies])
+  const [slide,setSlide]=useState(0)
+  const currentSlide=slide % Math.max(1,slides.length)
+  const homeArtwork = slides[currentSlide]
   const hero = homeGenre === ALL_GENRES ? homeArtwork : undefined
   const searchSuggestions = useMemo(() => quickAccess(
     [library.recent, library.saved, films.movies, series.movies], viewing.excluded,
@@ -704,7 +699,7 @@ function App() {
     setPosition(next)
   }
   return <div className="mobile-shell">
-    <AmbientArtwork movies={movie ? [movie]
+    <AmbientArtwork hold={!movie && ['profile','settings','sync','updates'].includes(position.page)} movies={movie ? [movie]
       : position.page === 'library' && library.saved.length ? library.saved.slice(0, 12)
       : isSearchPage && matches.length ? matches.slice(0, 12)
       : homeMovies.slice(0, 12)}/>
@@ -715,7 +710,7 @@ function App() {
       {!movie && position.page === 'home' && <SegmentedControl className="nova-mobile-formats"
         aria-label={label('Каталог','Catalog')} value={format}
         items={[{value:'films',label:label('Фильмы','Movies')},{value:'series',label:label('Сериалы','TV shows')}]}
-        onValueChange={value => { setHomeGenre(ALL_GENRES); setFormat(value === 'films' ? 'films' : 'series') }}/>}
+        onValueChange={value => { setHomeGenre(ALL_GENRES); window.scrollTo(0,0); setFormat(value === 'films' ? 'films' : 'series') }}/>}
       {isSearchPage && <><form className="mobile-search" role="search" onSubmit={event => {
           event.preventDefault()
           if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur()
@@ -832,6 +827,11 @@ function App() {
               <small>{label('Подробнее', 'Details')}<ChevronRight size={16} aria-hidden="true"/></small>
             </span>
           </button>
+          {slides.length>1 && <div className="phone-slides">
+            <button aria-label={label('Назад','Previous')} onClick={()=>setSlide((currentSlide+slides.length-1)%slides.length)}><ChevronLeft size={17}/></button>
+            <span aria-live="polite">{currentSlide+1} / {slides.length}</span>
+            <button aria-label={label('Далее','Next')} onClick={()=>setSlide((currentSlide+1)%slides.length)}><ChevronRight size={17}/></button>
+          </div>}
           <SaveMovie saved={library.saved.some(entry => entry.id === hero.id)} toggle={() => toggleSaved(hero)}/>
         </div>}
         <HomeResumeShelf history={library.recent} choices={playbackChoices()}
@@ -854,7 +854,7 @@ function App() {
     </main>
     <TabBar tabs={nav} label={label('Навигация', 'Navigation')}
       active={isPersonalPage ? 'library' : position.page}
-      minimize={!movie && (position.page === 'home' || position.page === 'library')}
+
       select={page => {
         if (position.page === 'search' && page === 'search' && !movie) {
           searchInput.current?.focus()
@@ -873,4 +873,4 @@ function App() {
   </div>
 }
 
-createRoot(document.getElementById('root')!).render(<Welcome mobile playCue={playStartupCue}><PosterLookup.Provider value={lookupPosterMetadata}><Audience platform="android"/><App/></PosterLookup.Provider></Welcome>)
+createRoot(document.getElementById('root')!).render(<Welcome mobile><PosterLookup.Provider value={lookupPosterMetadata}><Audience platform="android"/><App/></PosterLookup.Provider></Welcome>)

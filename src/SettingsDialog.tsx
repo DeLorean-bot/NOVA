@@ -7,7 +7,7 @@ import { NavigationIcon } from "./NavigationIcon"
 import { t, getLanguage, type LanguageMode } from './i18n'
 import { Select } from './Select'
 import { version } from '../package.json'
-import { useEffect, useRef, useState, type RefObject } from 'react'
+import { useDeferredValue, useEffect, useRef, useState, type RefObject } from 'react'
 import { GlassToggle } from './GlassToggle'
 import { Keyboard, Palette, RotateCw, TrendingUp } from './icons'
 import type { AppState, UpdateStatus } from './types'
@@ -38,7 +38,8 @@ export default function SettingsDialog({ navStyle, changeNavStyle, state, change
   const heading = useRef<HTMLHeadingElement>(null)
   const updatesHeading = useRef<HTMLHeadingElement>(null)
   const suggested = communityFocus ? 'community' : updateFocus ? 'updates' : 'interface'
-  const [section, selectSection] = useState<SettingsSection>(suggested)
+  const [selected, selectSection] = useState<SettingsSection>(suggested)
+  const section = useDeferredValue(selected)
   useEffect(() => {
     selectSection(suggested)
     if (suggested === 'interface') heading.current?.focus({ preventScroll: true })
@@ -61,7 +62,21 @@ export default function SettingsDialog({ navStyle, changeNavStyle, state, change
     <header className="settings-heading"><h1 ref={heading} id="settings-title" tabIndex={-1}>{t('Настройки')}</h1></header>
     <div className="settings-grid">
       <nav className="settings-sections" aria-label={t('Разделы настроек')}>
-        {sections.map(({ id, label, icon: Icon }) => <button key={id} type="button" data-section={id} aria-pressed={section === id} onClick={() => selectSection(id)}><Icon size={18}/><span>{label}</span></button>)}
+        {sections.map(({ id, label, icon: Icon }) => <button key={id} type="button" data-section={id} aria-pressed={selected === id}
+          onClick={() => selectSection(id)}
+          onKeyDown={event => {
+            const step = event.key === 'ArrowDown' || event.key === 'ArrowRight' ? 1 :
+              event.key === 'ArrowUp' || event.key === 'ArrowLeft' ? -1 : 0
+            if (!step || event.altKey || event.ctrlKey || event.metaKey) return
+            event.preventDefault()
+            const index = sections.findIndex(item => item.id === id)
+            const next = sections[index + step]
+            if (!next) return
+            const target = event.currentTarget.parentElement?.querySelectorAll('button')[index + step]
+            target?.focus({preventScroll:true})
+            target?.scrollIntoView({block:'nearest', inline:'nearest', behavior:'instant'})
+            selectSection(next.id)
+          }}><Icon size={18}/><span>{label}</span></button>)}
       </nav>
       <div className="settings-panels">
         {section === 'account' && <section className="settings-panel">
@@ -105,6 +120,17 @@ export default function SettingsDialog({ navStyle, changeNavStyle, state, change
   </section>
 }
 
+let notesCache: {version:string; request:Promise<string|null>} | undefined
+function releaseNotes(version:string) {
+  if (notesCache?.version === version) return notesCache.request
+  const request = window.kadr!.updateNotes(version).catch(()=>null)
+  notesCache = {version,request}
+  void request.then(text => {
+    if (!text && notesCache?.request === request) notesCache = undefined
+  })
+  return request
+}
+
 function UpdatePanel({ update, heading }: { update: UpdateStatus; heading: RefObject<HTMLHeadingElement | null> }) {
   const [actionFailed, setActionFailed] = useState(false)
   const status = update.phase
@@ -112,7 +138,7 @@ function UpdatePanel({ update, heading }: { update: UpdateStatus; heading: RefOb
   const [notes, setNotes] = useState<{version: string; text: string | null}>()
   useEffect(() => {
     let active = true
-    window.kadr?.updateNotes(notesVersion).then(text => {
+    releaseNotes(notesVersion).then(text => {
       if (active) setNotes({version:notesVersion,text})
     }).catch(() => { if (active) setNotes({version:notesVersion,text:null}) })
     return () => { active = false }

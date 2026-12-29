@@ -51,9 +51,9 @@
 @keyframes search-enter { from { opacity: 0; } to { opacity: 1; } }
 .catalog-topbar .search-launch:active:not(:disabled),.catalog-topbar .search-launch:hover > .material-symbol { transform: none; }
 .select-menu { animation: menu-enter 180ms var(--ease-out); transform-origin: top center; }
-.poster-wrap { transition: transform 220ms var(--ease-out); }
-@media(hover:hover) { .movie-card:hover .poster-wrap { transform: translateY(-3px); } }
-.movie-card:focus-within .poster-wrap { transform: translateY(-3px); }
+
+
+
 [data-surface-exiting] { pointer-events: none !important; }
 @keyframes surface-enter { from { opacity: 0; translate: 0 10px; } to { opacity: 1; translate: 0 0; } }
 @keyframes menu-enter { from { opacity: 0; translate: 0 -4px; } to { opacity: 1; translate: 0 0; } }
