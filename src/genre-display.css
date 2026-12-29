@@ -46,3 +46,10 @@
 @container (max-width:145px) {
   .card-score + .genre-symbols svg:nth-child(2) { display:none; }
 }
+
+/* During wheel gestures avoid a separate backdrop pass for each badge. */
+.catalog-content.is-scrolling .poster-wrap :is(.card-badge,.series-label) {
+  background-color:rgba(13,16,23,.72);
+  -webkit-backdrop-filter:none;
+  backdrop-filter:none;
+}

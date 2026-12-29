@@ -117,20 +117,26 @@
 .app .catalog-local-navigation:has(.library-bar) { height:auto; container-type:inline-size; }
 .app .library-bar {
   display:flex; flex-wrap:wrap; align-items:center; gap:8px 18px;
-  padding-bottom:10px; border-bottom:1px solid var(--edge);
+  padding-bottom:4px;
 }
-.app .library-bar .section-navigation-row,
-.app .library-bar :is(.nova-sections,.nova-premieres) { gap:18px; }
+.app .library-bar :is(.section-navigation-row,.nova-sections,.nova-premieres) { gap:4px; }
+.app .library-bar :is(.nova-sections,.nova-premieres) { position:relative; }
 :root body .app .library-bar :is(.nova-sections button,.nova-premieres button,button.section-extra) {
-  position:relative; padding:0; height:38px; min-height:38px; font-size:14px;
-  border:0; border-radius:5px; background:transparent !important; color:var(--secondary) !important;
-  transition:color 140ms ease-out;
+  position:relative; height:36px; min-height:36px; padding:0 12px; border-radius:12px;
+  gap:7px; font-size:13px; border:0; box-shadow:none;
+  background:transparent !important; color:var(--secondary) !important;
+  transition:background-color 150ms ease-out,color 150ms ease-out;
 }
 :root body .app .library-bar :is(.nova-sections button,.nova-premieres button,button.section-extra):is(:hover,[aria-pressed=true],:focus-visible) {
   color:var(--fg) !important;
 }
-.library-bar :is(.nova-sections,.nova-premieres) button[aria-pressed=true]::after {
-  content:''; position:absolute; inset:auto 0 -11px; height:2px; border-radius:2px; background:currentColor;
+:root body .app .library-bar :is(.nova-sections button,.nova-premieres button,button.section-extra):hover:not([aria-pressed=true]) {
+  background:color-mix(in srgb,var(--fg) 7%,transparent) !important;
+}
+.app .library-bar .library-outline {
+  position:absolute; top:0; left:0; width:120px; height:36px; transform-origin:0 0;
+  pointer-events:none; fill:none; stroke:var(--fg); stroke-linecap:round; stroke-width:1.5;
+  opacity:.85; stroke-dasharray:100px 100px; stroke-dashoffset:0;
 }
 .app .library-tools { margin-inline-start:auto; display:flex; align-items:center; gap:8px; }
 .app .library-tools :is(.select-trigger,.library-toggle,.quiet-button) {
@@ -140,7 +146,6 @@
 .app .library-toggle[aria-expanded=true] { background:var(--control-down); }
 @container (max-width: 790px) {
   .app .library-tools { margin-inline-start:0; }
-  .library-bar :is(.nova-sections,.nova-premieres) button[aria-pressed=true]::after { bottom:0; }
 }
 .app .filterbar .select-trigger { flex:0 0 auto; width:max-content; max-width:min(300px,100%); }
 .app .library-tools .catalog-filter-actions { gap:8px; }

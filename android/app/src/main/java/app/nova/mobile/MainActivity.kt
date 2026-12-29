@@ -82,6 +82,8 @@ class MainActivity : Activity() {
             if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
                 val controls = applicationAssets.open("vibix-controls.js").bufferedReader().use { it.readText() }
                 WebViewCompat.addDocumentStartJavaScript(this, controls, setOf("https://*.kinescopecdn.net"))
+                val progress = applicationAssets.open("video-progress.js").bufferedReader().use { it.readText() }
+                WebViewCompat.addDocumentStartJavaScript(this, progress, setOf("*"))
             }
             settings.domStorageEnabled = true
             settings.allowFileAccess = false

@@ -2,7 +2,7 @@ const {createNativeMenus}=require('./native-menu.cjs');
 const { createAppearanceStore } = require('./appearance.cjs');
 const { readProfile, patchProfile } = require('./profile.cjs');
 const { normalViewBounds, shouldShowEmbeddedView, isPlayerDoubleClick } = require('./view-layout.cjs');
-const { app, BrowserWindow, WebContentsView, ipcMain, session, shell, Menu, webFrameMain, globalShortcut, Notification, screen, nativeImage, nativeTheme, net, safeStorage, clipboard } = require('electron');
+const { app, BrowserWindow, WebContentsView, ipcMain, session, shell, Menu, Tray, webFrameMain, globalShortcut, Notification, screen, nativeImage, nativeTheme, net, safeStorage, clipboard } = require('electron');
 const englishMessages = require('./locales/en.json');
 const { resolveLanguage } = require('./language.cjs');
 const { checkForUpdate, readReleaseNotes } = require('./releases-update.cjs');
@@ -61,7 +61,7 @@ let state = { profile: readProfile(null, nativeImage.createFromDataURL), favorit
 let language = 'ru';
 let languageMode = 'system';
 let languageWrite = Promise.resolve();
-let appUpdates, desktopUpdateNotice, community, gistCommunity, communityTimer, communityDiscovery;
+let finishUpdateLog, appUpdates, desktopUpdateNotice, community, gistCommunity, communityTimer, communityDiscovery;
 let lanSync, syncRecords, syncWriter = randomBytes(16).toString('hex');
 let playerSessionReady;
 const uiText = (message, ...values) => {
@@ -135,6 +135,19 @@ async function combineCatalogs(primary, extra) {
   return { movies, nextPage: existing.nextPage || extra?.nextPage };
 }
 
+// Resolve a single title without going through the current search or tab.
+const pendingTitles = new Map();
+function resolveTitle(id) {
+  id = movieId(id);
+  let pending = pendingTitles.get(id);
+  if (!pending) {
+    pending = lookupCatalogId({kp:String(id)},1)
+      .then(result=>result.movies.find(movie=>movie.id===id))
+      .finally(()=>pendingTitles.delete(id));
+    pendingTitles.set(id,pending);
+  }
+  return pending;
+}
 async function sourceSearch(query, page = 1) {
   if (typeof query !== 'string' || (!/^[1-9]\d{0,11}$/.test(query.trim()) && query.trim().length < 2) || query.length > 250 || !Number.isInteger(page) || page < 1 || page > 1000) throw new Error('Введите название, ID или ссылку на фильм');
   const text = query.trim();
@@ -167,7 +180,7 @@ const titleKey = value => (value || '').toLowerCase().replaceAll('ё', 'е').rep
 
 async function matchPlotTitle({ id, imdb, tmdb, type, title, year }) {
   if (id) {
-    const movie = knownMovies.get(id) || (await sourceSearch(String(id)).catch(() => null))?.movies.find(movie => movie.id === id);
+    const movie = knownMovies.get(id) || await resolveTitle(id).catch(() => null);
     if (movie) return movie;
   }
   for (const external of [imdb && { imdb }, tmdb && { tmdb, type }].filter(Boolean)) {
@@ -320,12 +333,14 @@ async function activateLibrary(id, consent) {
       if (!Number.isInteger(score?.value) || score.value < 1 || score.value > 10) return [];
       try { const movie = cleanMovie(score.movie); return [[movie.id, { movie, value: score.value }]]; } catch { return []; }
     }));
+    state.creditTimes=creditMemory.restore(saved.creditTimes);
+    state.autoNext=saved.autoNext!==false;
     state.intros = saved.intros && typeof saved.intros === 'object' ? saved.intros : {};
     state.sidebarCollapsed = saved.sidebarCollapsed === true;
     state.playbackChoices = Array.isArray(saved.playbackChoices) ? saved.playbackChoices.filter(c => Number.isSafeInteger(c?.id)).slice(0,100) : [];
     state.preferredProvider = typeof saved.preferredProvider === 'string' ? saved.preferredProvider.slice(0, 100) : '';
     state.favorites = (saved.favorites || []).flatMap(m => { try { return [cleanMovie(m)]; } catch { return []; } });
-    state.history = (saved.history || []).flatMap(m => { try { return [{ ...cleanMovie(m), openedAt: String(m.openedAt || ''), watchedSeconds: Math.max(0, Math.min(1e8, Number(m.watchedSeconds) || 0)), lastWatchedAt: String(m.lastWatchedAt || ''), watchedDuration: Number(m.watchedDuration) > 600 && Number(m.watchedDuration) < 200000 ? Number(m.watchedDuration) : undefined, watchedRanges: (Array.isArray(m.watchedRanges) ? m.watchedRanges : []).filter(r => Array.isArray(r) && r.length === 2 && r.every(Number.isFinite) && r[0] >= 0 && r[1] > r[0] && r[1] < 200000).slice(-300), completed: m.completed === true }]; } catch { return []; } }).slice(0, 80);
+    state.history = (saved.history || []).flatMap(m => { try { return [{ ...cleanMovie(m), openedAt: String(m.openedAt || ''), watchedSeconds: Math.max(0, Math.min(1e8, Number(m.watchedSeconds) || 0)), lastWatchedAt: String(m.lastWatchedAt || ''), watchedDuration: Number(m.watchedDuration) > 600 && Number(m.watchedDuration) < 200000 ? Number(m.watchedDuration) : undefined, episodeWatch:Object.fromEntries(Object.entries(m.episodeWatch || {}).filter(([key,n])=>/^\d{1,5}:\d{1,5}$/.test(key)&&Number.isFinite(n)&&n>0).slice(-100)), watchedRanges: (Array.isArray(m.watchedRanges) ? m.watchedRanges : []).filter(r => Array.isArray(r) && r.length === 2 && r.every(Number.isFinite) && r[0] >= 0 && r[1] > r[0] && r[1] < 200000).slice(-300), completed: m.completed === true }]; } catch { return []; } }).slice(0, 80);
     for (const item of state.history) {
       const savedItem = saved.history.find(movie => Number(movie.id) === item.id);
       const position = savedItem?.resumePosition;
@@ -528,7 +543,7 @@ function endPlaybackWarning(tab) {
 function maybeShowPlaybackWarning(tab, facts) {
   if (facts?.paused) return endPlaybackWarning(tab);
   if (tab.warningStarted || !facts?.played || !facts.width || facts.ready < 2 ||
-      (!tab.movie.age && !tab.movie.contentWarnings.length)) return;
+      (!tab.movie.age && !tab.movie.contentWarnings?.length)) return;
   tab.warningStarted = Date.now();
   tab.warningUntil = tab.warningStarted + 5500;
   tab.warningTimer = setTimeout(() => endPlaybackWarning(tab), 5500);
@@ -538,7 +553,7 @@ function maybeShowPlaybackWarning(tab, facts) {
 
 function scheduleWarningProbe(tab) {
   if (tab?.kind !== 'player' || tab.id !== active || concealed || tab.warningStarted ||
-      (!tab.movie.age && !tab.movie.contentWarnings.length)) return;
+      (!tab.movie.age && !tab.movie.contentWarnings?.length)) return;
   const revision = ++warningRevision;
   clearTimeout(warningProbeTimer);
   const view = tab.view;
@@ -564,6 +579,30 @@ function introEpisode(tab,facts) {
   const {season,episode} = facts.episode;
   return [tab.movie.id,season,episode].join('/');
 }
+const autoNext=require('./next-episode.cjs');
+const creditMemory=require('./credit-memory.cjs');
+const { detectRoll }=require('./credit-roll.cjs');
+function checkSeason(tab,item,facts) {
+  if (!facts.episode || item?.type!=='series' || tab.seasonLookup) return;
+  tab.seasonLookup=true;
+  const json=async url=>{
+    const response=await chromiumFetch(url,{signal:AbortSignal.timeout(7500)});
+    if(!response.ok)throw Error();
+    return response.json();
+  };
+  void (async()=>{
+    const imdb=item.imdbId || knownMovies.get(item.id)?.imdbId ||
+      (await resolveTitle(item.id))?.imdbId;
+    if(!/^tt[0-9]{7,10}$/.test(imdb) || tabs.get(tab.id)!==tab)return;
+    const show=await json('https://api.tvmaze.com/lookup/shows?imdb='+imdb);
+    if(!Number.isSafeInteger(show.id))return;
+    const episodes=await json('https://api.tvmaze.com/shows/'+show.id+'/episodes');
+    const ends=new Map();
+    for(const entry of episodes) if(entry.season>0 && entry.number>0) ends.set(entry.season,Math.max(ends.get(entry.season)||0,entry.number));
+    const available=new Set(episodes.filter(e=>e.airstamp && Date.parse(e.airstamp)<=Date.now()).map(e=>e.season+':'+e.number));
+    tab.seasonInfo={ends,available,last:Math.max(...ends.keys()),ended:show.status==='Ended'};
+  })().catch(()=>{});
+}
 async function pollPlayback() {
   if (pollingPlayback) return;
   const tab = tabs.get(active);
@@ -574,6 +613,7 @@ async function pollPlayback() {
     const view = tab.view, targetUrl = tab.targetUrl;
     const facts = await videoFacts(view.webContents);
     if (tabs.get(tab.id) !== tab || tab.view !== view || active !== tab.id || tab.targetUrl !== targetUrl) return;
+    if(tab.nextOffer && !autoNext.valid(tab.nextOffer,facts))autoNext.cancel(tab);
     if (tab.resume && (now > tab.resume.expires || facts?.played || facts?.time > 2)) tab.resume = undefined;
     if (tab.resume && (!tab.resume.episode || facts?.episode) && facts?.duration > 600 && facts.ready >= 2 && facts.width) {
       const resume = tab.resume;
@@ -604,11 +644,75 @@ async function pollPlayback() {
       }
       if (item && now - lastProgressSave > 15000) { lastProgressSave = now; await save(); emit(); }
     }
-    const finished = !tab.finishOffered && reachedFinale(item, facts, delta);
-    if (finished && active === tab.id) {
-      tab.finishOffered = true;
-      item.completed = true;
-      if (win && !win.isDestroyed()) win.webContents.send('kadr:watch-finished', item);
+    if (!item || !facts || tabs.get(active)!==tab || tab.view!==view || tab.targetUrl!==targetUrl) return;
+    const episode = facts.episode;
+    const season = item.type==='series' && episode?.season;
+    if (season && facts.time>facts.duration*.7) checkSeason(tab,item,facts);
+    const info=tab.seasonInfo;
+    if(season && info?.ends.has(season)){
+      facts.seasonFinale=info.ends.get(season)===episode.episode && (info.ended || season<info.last || facts.seasonFinale);
+      facts.finalEpisode=info.ended && season===info.last && facts.seasonFinale;
+    }
+    const keyForRoll=[view.webContents.id,Math.round(facts.duration),season,episode?.episode].join('/');
+    const tail=facts.duration-facts.time;
+    const edition=creditMemory.edition(item,facts,tab.providers?.[tab.provider]?.name);
+    const rows=state.creditTimes||[];
+    const start=creditMemory.prediction(rows,edition);
+    const suppressed=creditMemory.rejected(rows,edition,facts.time);
+    const predicted=!concealed && !suppressed && !tab.finishOffered && creditMemory.due(start,facts,delta);
+    tab.closeToCredits=!tab.finishOffered && !facts.paused && (tail<10 || (start!=null && start-facts.time<9 && facts.time<start+3));
+    // Consume a visual match only after continuous playback on the same stream.
+    // A seek, pause or provider change invalidates the pending match.
+    const detected=!suppressed && delta>0 && tab.roll?.key===keyForRoll && facts.time>tab.roll.time && facts.time-tab.roll.time<12;
+    facts.credits=detected || predicted;
+    const creditAt=detected ? tab.roll.start : start;
+    if(detected && edition){
+      const updated=creditMemory.remember(rows,edition,creditAt);
+      if(updated!==rows){state.creditTimes=updated;void save().catch(()=>{});}
+    }
+    tab.roll=undefined;
+    const scanTail = facts.duration>600 && tail>0 && tail<=Math.min(1500,facts.duration*.30);
+    tab.scanTail=scanTail && !facts.paused && !tab.finishOffered;
+    if (!tab.scanTail || !delta || tab.creditContext?.key!==keyForRoll) {
+      tab.creditContext={key:keyForRoll,history:[[],[]]};
+    }
+    if (tab.scanTail && !suppressed && !concealed && !facts.encrypted && !facts.seeking && facts.width && !facts.credits &&
+        !tab.scanningRoll && !tab.creditContext.matched && now-(tab.lastCreditScan||0)>=1550 &&
+        view.getVisible() && win?.isVisible() && !win.isMinimized()) {
+      tab.lastCreditScan=now;
+      tab.scanningRoll=true;
+      const context=tab.creditContext;
+      const current=()=>win?.isVisible() && !win.isMinimized() && view.getVisible() && tab.creditContext===context && tabs.get(active)===tab && tab.view===view && !concealed && tab.targetUrl===targetUrl &&
+        !view.webContents.isDestroyed() && !tab.playback?.paused && !tab.playback?.seeking &&
+        tab.playback?.time>=facts.time && tab.playback.time-facts.time<6;
+      void detectRoll(view.webContents,current,{history:context.history,time:facts.time,movie:item,cache:context}).then(found=>{
+        if(found && current()){
+          const onset=creditMemory.onset(context.history,facts.time);
+          tab.roll={key:keyForRoll,time:facts.time,start:onset};
+          // Re-read the clock to check for a seek before moving the player.
+          setTimeout(pollPlayback,180);
+        }
+      }).catch(error=>console.warn('Credits scan unavailable',error.message))
+        .finally(()=>{tab.scanningRoll=false});
+    }
+    if(detected)tab.creditContext.matched=true;
+    const played = season ? item.episodeWatch?.[season+':'+episode.episode] || 0 : 0;
+    const nearEnd = facts.duration>600 && !facts.seeking && delta>0 &&
+      (facts.ended || facts.credits || (delta>0 && facts.time>=facts.duration-3));
+    if(season && nearEnd && (played>=120 || facts.credits) && state.autoNext!==false && !concealed){
+      const current=()=>tabs.get(active)===tab && tab.view===view && tab.targetUrl===targetUrl &&
+        !concealed && state.autoNext!==false && !win?.isMinimized();
+      void autoNext.offer(tab,facts,current,language==='en',state.motion!==false,loadRemote).catch(()=>{});
+    }
+    const seasonEnd = season && nearEnd && (played>=120 || facts.credits) && (facts.seasonFinale || facts.finalEpisode);
+    const finished = !tab.finishOffered && reachedFinale(item, facts, delta) && (!season || played>=120 || facts.credits);
+    if (active === tab.id && (finished || (seasonEnd && !tab.offeredSeasons?.has(season)))) {
+      tab.creditOffer=facts.credits && edition ? {edition,start:creditAt,season,wasDone:item.completed===true} : null;
+      if (finished) { tab.finishOffered = true; item.completed = true; }
+      if (seasonEnd) (tab.offeredSeasons ??= new Set()).add(season);
+      if ((seasonEnd || !state.scores[item.id]) && !concealed && win && !win.isDestroyed()) {
+        win.webContents.send('kadr:watch-finished', item, seasonEnd ? season : undefined, Boolean(finished), Boolean(state.scores[item.id]), Boolean(tab.creditOffer));
+      }
       await save(); emit();
     }
   } catch {} finally { pollingPlayback = false; }
@@ -629,7 +733,7 @@ async function checkLibrary(account) {
     try {
       let next;
       if (movie.type === 'series') {
-        const imdb = movie.imdbId || (await sourceSearch(String(movie.id))).movies.find(m => m.id === movie.id)?.imdbId;
+        const imdb = movie.imdbId || (await resolveTitle(movie.id))?.imdbId;
         if (current() && imdb) next = await following.latestEpisode(imdb, json);
       } else next = {available:Boolean(movie.vibixId || knownMovies.get(movie.id)?.vibixId) ||
         (movie.id < VIBIX_ID_BASE && (await playersFor(movie.id,true)).length > 0)};
@@ -736,17 +840,33 @@ async function loadCatalogPage(type, page, key) {
   return result;
 }
 
+let miniOwner = null, resizeTimer, resizeStart
+function animatePlayer(tab) {
+  clearInterval(resizeTimer)
+  resizeStart = null
+  if (!tab || state.motion === false || !tab.view.getVisible()) return
+  resizeStart = { id:tab.id, rect:tab.view.getBounds(), time:performance.now() }
+  resizeTimer = setInterval(() => {
+    if (!win || win.isDestroyed() || !resizeStart || active!==tab.id || performance.now()-resizeStart.time>=340) {
+      clearInterval(resizeTimer)
+      resizeStart=null
+    }
+    layout()
+  },16)
+}
+
 function layout() {
   if (!win || win.isDestroyed()) return;
   const { width, height } = win.getContentBounds();
   const fullscreen = immersive();
   for (const tab of tabs.values()) {
     const view = tab.view;
+    const mini = tab.id === active && miniOwner === active && concealed && tab.kind === "player"
     const visible = tab.preview
       ? Boolean(concealed && tab.previewOwner === active && tab.previewRect?.width && tab.previewRect?.height)
-      : shouldShowEmbeddedView(tab.id, active, concealed);
+      : mini || shouldShowEmbeddedView(tab.id, active, concealed);
     if (visible) {
-      const radius = tab.preview ? 14 : fullscreen ? 0 : 16;
+      const radius = mini || tab.preview ? 14 : fullscreen ? 0 : 16;
       if (tab.radiusView !== view || tab.radius !== radius) {
         view.setBorderRadius(radius);
         tab.radiusView = view;
@@ -758,6 +878,16 @@ function layout() {
         width: Math.max(1, Math.min(rect.width, width - rect.x)),
         height: Math.max(1, Math.min(rect.height, height - rect.y)),
       };
+      if (mini) {
+        const w=Math.round(Math.min(340,width*.28,height*.42))
+        const h=Math.round(w*9/16)
+        Object.assign(next,{x:width-w-20,y:height-h-20,width:w,height:h})
+      }
+      if (resizeStart?.id===tab.id) {
+        const t=Math.min(1,(performance.now()-resizeStart.time)/340)
+        const eased=t*t*(3-2*t)
+        for(const key of ['x','y','width','height']) next[key]=Math.round(resizeStart.rect[key]*(1-eased)+next[key]*eased)
+      }
       const before = view.getBounds();
       if (next.x !== before.x || next.y !== before.y || next.width !== before.width || next.height !== before.height) view.setBounds(next);
     }
@@ -767,7 +897,7 @@ function layout() {
 }
 
 function activate(id) {
-  if (active !== id) discord.clear();
+  if (active !== id) { autoNext.cancel(tabs.get(active)); discord.clear(); miniOwner=null; }
   if (immersive() && tabs.get(id)?.kind !== 'player') exitFullscreen();
   if (active !== id) closeTrailerPreview();
   if (active !== id && tabs.get(active)?.kind === 'player') {
@@ -800,6 +930,7 @@ function remoteTab({ title, url, kind = 'site', movie = null, providers = [], tr
 }
 
 function switchPlayback(t, provider, translation, manual) {
+  autoNext.cancel(t);
   if (active === t.id) discord.clear();
   const p = t.providers[provider];
   clearWarningProbe(t);
@@ -1037,6 +1168,7 @@ function closeTab(id) {
   if (active === id) discord.clear();
   const t = tabs.get(id);
   if (!t) return;
+  autoNext.cancel(t);
   if (t.kind === 'player') void save().catch(()=>{});
   clearWarningProbe(t);
   clearTimeout(t.warningTimer);
@@ -1183,6 +1315,23 @@ function registerHandlers() {
     const item = state.history.find(movie => movie.id === tab.movie?.id);
     return seriesEpisodeEnded(item, facts);
   });
+  handle('reject-credits',async input=>{
+    const tab=tabs.get(active), offer=tab?.creditOffer;
+    const item=state.history.find(m=>m.id===movieId(input));
+    if(!offer || !item || item.id!==offer.edition.id)return;
+    state.creditTimes=creditMemory.remember(state.creditTimes||[],offer.edition,offer.start,true);
+    tab.creditOffer=null;tab.finishOffered=false;tab.creditContext=null;
+    tab.offeredSeasons?.delete(offer.season);
+    item.completed=offer.wasDone;
+    await save();emit();
+  });
+  handle('mark-watched', async (input,done) => {
+    const id=movieId(input);
+    const item=state.history.find(m=>m.id===id);
+    if(!item || typeof done!=='boolean')return;
+    item.completed=done;
+    await save(); emit();
+  });
   handle('finish-series', async input => {
     const id = movieId(input);
     const tab = tabs.get(active);
@@ -1235,22 +1384,16 @@ function registerHandlers() {
     if(JSON.stringify(next)===JSON.stringify(state.taste.seen))return;
     state.taste.seen=next;await save();emit();
   });
-  handle('film-menu', input => {
-    const movie=cleanMovie(input),taste=state.taste;
-    const menu=Menu.buildFromTemplate([
-      {label:uiText('Нравится'),type:'checkbox',checked:taste.liked.some(m=>m.id===movie.id),click:()=>rate(movie,'like').catch(()=>{})},
-      {label:uiText('Не нравится'),type:'checkbox',checked:taste.disliked.some(m=>m.id===movie.id),click:()=>rate(movie,'dislike').catch(()=>{})},
-      {label:uiText('Больше не предлагать'),type:'checkbox',checked:taste.hidden.some(m=>m.id===movie.id),click:()=>rate(movie,'hide').catch(()=>{})},
-      {type:'separator'},
-      {label:uiText('Сбросить оценку'),enabled:[...taste.liked,...taste.disliked,...taste.hidden].some(m=>m.id===movie.id),click:()=>rate(movie,'reset').catch(()=>{})}
-    ]);menu.popup({window:win});
-  });
   handle('details', async input => {
     const movie = cleanMovie(input);
     // Warm only the selected title. No video, history writes or tabs until Watch.
     if (movie.id < VIBIX_ID_BASE) void playersFor(movie.id).catch(() => {});
-    if (movie.id >= VIBIX_ID_BASE && movie.vibixId) return movie;
-    let result;try { result = (await sourceSearch(String(movie.id))).movies[0]; } catch(error) { if(movie.description)return movie;throw error; }
+    let result;
+    try { result = await resolveTitle(movie.id); }
+    catch(error) {
+      result=knownMovies.get(movie.id);
+      if(!result && !movie.description && !movie.vibixId)throw error;
+    }
     if (!result) return movie;
     return { ...movie, ...result, ...mergePosterArtwork(result, movie),
       cover: result.cover || movie.cover || knownMovies.get(movie.id)?.cover || '' };
@@ -1262,7 +1405,7 @@ function registerHandlers() {
     const blocked = await restrictions();
     const entries = await Promise.all(ratings.filter(({ id }) => !blocked.has(id)).map(async rating => {
       const movie = knownMovies.get(rating.id) || state.scores[rating.id]?.movie ||
-        (await sourceSearch(String(rating.id)).catch(() => null))?.movies.find(movie => movie.id === rating.id);
+        await resolveTitle(rating.id).catch(()=>null);
       return movie ? { movie, rating } : null;
     }));
     return entries.filter(Boolean);
@@ -1292,11 +1435,12 @@ function registerHandlers() {
   handle('community-dismiss-invitation', () => community.dismissInvitation());
   handle('community-reconnect', connectCommunity);
   handle('score-title', async (value, score) => {
-    const id = movieId(value);
+    const supplied = value && typeof value === 'object' ? cleanMovie(value) : null;
+    const id = supplied?.id ?? movieId(value);
     if (score === null) delete state.scores[id];
     else {
       if (!Number.isInteger(score) || score < 1 || score > 10) throw new Error('Оценка должна быть от 1 до 10');
-      const movie = state.scores[id]?.movie || state.history.find(movie => movie.id === id && movie.completed);
+      const movie = state.scores[id]?.movie || state.history.find(movie => movie.id === id && (movie.completed || movie.watchedSeconds > 0)) || supplied;
       if (!movie) throw new Error(uiText('Оценить можно после просмотра.'));
       state.scores[id] = { movie: cleanMovie(movie), value: score };
     }
@@ -1314,8 +1458,7 @@ function registerHandlers() {
     const known = knownMovies.get(movie.id);
     if (known) movie = { ...movie, ...known };
     if (!movie.trailer) {
-      const result = await sourceSearch(String(movie.id));
-      movie = { ...movie, ...result.movies[0] };
+      movie = { ...movie, ...await resolveTitle(movie.id) };
     }
     if (revision !== previewRevision || owner.id !== active) return null;
     const destination = trailerDestination(movie);
@@ -1335,6 +1478,7 @@ function registerHandlers() {
     let movie={...(typeof input==='object'?cleanMovie(input):knownMovies.get(id)||{id,title:`Фильм ${id}`,type:'film'})};
     // Metadata may already be available, so opening a trailer need not wait for another search.
     const known=knownMovies.get(id);if(known)movie={...movie,...known};
+    if(!movie.trailer)movie={...movie,...await resolveTitle(id).catch(()=>null)};
     const destination=trailerDestination(movie);
     await preparePlayerSession();
     const existing = [...tabs.values()].find(t => t.kind === 'trailer');
@@ -1383,12 +1527,16 @@ function registerHandlers() {
     return sample;
   });
   handle('conceal', async value => {
+    if(value)autoNext.cancel(tabs.get(active));
     if(value)nativeMenus?.close(null,false);
     const revision = ++concealRevision;
     let poster = null;
     const current = tabs.get(active);
-    if (value && current && !concealed) { try { poster = (await current.view.webContents.capturePage()).toDataURL(); } catch {} }
+    if (value === true && current && !concealed) { try { poster = (await current.view.webContents.capturePage()).toDataURL(); } catch {} }
     if (revision !== concealRevision) return null;
+    const mini=value==='finale' && current?.kind==='player' && active===current.id
+    if (mini || (miniOwner===active && !value)) animatePlayer(current)
+    miniOwner = mini ? active : null
     concealed = Boolean(value);
     if (concealed) clearWarningProbe(tabs.get(active));
     else scheduleWarningProbe(tabs.get(active));
@@ -1421,13 +1569,13 @@ function registerHandlers() {
     if (known) movie = { ...movie, ...known, ...mergePosterArtwork(known, movie), cover: known.cover || movie.cover, age: known.age || movie.age,
       contentWarnings: known.contentWarnings?.length ? known.contentWarnings : movie.contentWarnings };
     const primaryId = movie.id < VIBIX_ID_BASE;
-    const needsInfo = primaryId && (!movie.poster || /^Кинопоиск · |^Фильм \d+$/.test(movie.title));
+    const needsInfo = !movie.genres.length || (!movie.poster || /^Кинопоиск · |^Фильм \d+$/.test(movie.title));
     const [primary, details] = await Promise.all([
       primaryId ? playersFor(movie.id).catch(() => []) : [],
-      needsInfo ? sourceSearch(String(movie.id)).catch(() => null) : null,
+      needsInfo ? resolveTitle(movie.id).catch(() => null) : null,
       preparePlayerSession(),
     ]);
-    movie = details?.movies.find(item => item.id === movie.id) || movie;
+    if (details) movie = {...movie,...details};
     const vibix = { key: 'vibix', ...vibixSource(movie.id, movie.imdbId, movie.vibixId, movie.type) };
     const providers = [...primary, vibix];
     const previous = [...tabs.values()].find(t => t.kind === 'player');
@@ -1526,7 +1674,7 @@ function registerHandlers() {
     let movie = cleanMovie(input);
     if (state.releases.some(m => m.id === movie.id)) return;
     if (state.releases.length >= 50) throw new Error('В ожидании уже 50 названий');
-    try { movie = { ...movie, ...(await sourceSearch(String(movie.id))).movies[0] }; } catch {}
+    try { movie = { ...movie, ...await resolveTitle(movie.id) }; } catch {}
     state.releases.unshift({ ...movie, addedAt: new Date().toISOString(), available: null, unread: false });
     await save(); emit(); feedback(movie,'Сообщим, когда появится плеер');checkReleases().catch(() => {});
   });
@@ -1561,6 +1709,12 @@ function registerHandlers() {
   handle('glass-background', async enabled => {
     if (typeof enabled !== 'boolean') throw new Error('Некорректная настройка фона');
     await appearanceStore.set('glassBackground', enabled);
+  });
+  handle('auto-next',async enabled=>{
+    if(typeof enabled!=='boolean')return;
+    state.autoNext=enabled;
+    if(!enabled)autoNext.cancel(tabs.get(active));
+    await save();emit();
   });
   handle('sidebar', async (collapsed = !state.sidebarCollapsed) => {
     if (typeof collapsed !== 'boolean') throw new Error('Некорректный режим панели');
@@ -1603,10 +1757,14 @@ async function createWindow() {
   if (process.platform === 'win32') app.setAppUserModelId('local.kadr.desktop');
 
   await fs.mkdir(app.getPath('userData'), { recursive: true });
-  try {
-    const saved = JSON.parse(await fs.readFile(path.join(app.getPath('userData'), 'language.json'), 'utf8'));
-    if (saved === 'ru' || saved === 'en') languageMode = saved;
-  } catch {}
+  appearanceStore = createAppearanceStore(app.getPath('userData'), (appearance, key) => {
+    Object.assign(state, appearance);
+    if (key !== 'theme' || !win || win.isDestroyed()) return;
+    const light = appearance.theme === 'light';
+    const color = light ? '#ffffff' : '#0b0b0d';
+    win.setBackgroundColor(color);
+    if (process.platform !== 'win32') win.setTitleBarOverlay({ color, symbolColor: light ? '#252623' : '#f3f1ed', height: 32 });
+  });
   const communityOrigin = process.env.NOVA_COMMUNITY_URL || require('../package.json').novaCommunityUrl;
   if (!communityOrigin && gistConfig.clientId && safeStorage.isEncryptionAvailable()) {
     const credentialPath = path.join(app.getPath('userData'), 'community-github');
@@ -1620,7 +1778,6 @@ async function createWindow() {
         await fs.rename(credentialPath + '.tmp', credentialPath);
       },
     } });
-    await gistCommunity.load();
   }
   const communityFile = path.join(app.getPath('userData'), gistCommunity ? 'community-gist.json' : 'community.json');
   community = createCommunity({ origin: gistCommunity ? 'https://gist.github.com' : communityOrigin,
@@ -1632,18 +1789,26 @@ async function createWindow() {
       },
     },
   });
-  language = resolveLanguage(languageMode, app.getPreferredSystemLanguages());
-  await Promise.allSettled([
-
-    community.load(),
-    fs.readFile(path.join(app.getPath('userData'), 'restrictions.json'), 'utf8').then(raw => {
-      const cache = JSON.parse(raw);
-      if (Array.isArray(cache.ids) && Number.isFinite(cache.at)) {
-        blacklist = new Set(cache.ids);
-        blacklistTime = cache.at;
-      }
-    }),
+  const [appearance] = await Promise.all([
+    appearanceStore.load(state),
+    gistCommunity?.load(),
+    Promise.allSettled([
+      fs.readFile(path.join(app.getPath('userData'), 'language.json'), 'utf8').then(raw => {
+        const saved = JSON.parse(raw);
+        if (saved === 'ru' || saved === 'en') languageMode = saved;
+      }),
+      community.load(),
+      fs.readFile(path.join(app.getPath('userData'), 'restrictions.json'), 'utf8').then(raw => {
+        const cache = JSON.parse(raw);
+        if (Array.isArray(cache.ids) && Number.isFinite(cache.at)) {
+          blacklist = new Set(cache.ids);
+          blacklistTime = cache.at;
+        }
+      }),
+    ]),
   ]);
+  Object.assign(state, appearance);
+  language = resolveLanguage(languageMode, app.getPreferredSystemLanguages());
   const browserUserAgent = app.userAgentFallback.replace(/\s(?:Electron|Кадр|Kadr|kadr-desktop|NOVA)\/[^\s]+/gi, '');
   // Cross-origin iframe JS uses app.userAgentFallback even when the parent
   // webContents and HTTP session override their UA. Alloha signs its movie
@@ -1652,15 +1817,6 @@ async function createWindow() {
   session.defaultSession.setUserAgent(browserUserAgent);
   // The user currently wants isolated tests on the primary monitor. Set the
   // position before showing the first frame; never move their running app.
-  appearanceStore = createAppearanceStore(app.getPath('userData'), (appearance, key) => {
-    Object.assign(state, appearance);
-    if (key !== 'theme' || !win || win.isDestroyed()) return;
-    const light = appearance.theme === 'light';
-    const color = light ? '#ffffff' : '#0b0b0d';
-    win.setBackgroundColor(color);
-    if (process.platform !== 'win32') win.setTitleBarOverlay({ color, symbolColor: light ? '#252623' : '#f3f1ed', height: 32 });
-  });
-  Object.assign(state, await appearanceStore.load(state));
   const testDisplay=testProfile&&screen.getPrimaryDisplay();
   const testPosition=testDisplay?{x:testDisplay.workArea.x+Math.max(0,Math.floor((testDisplay.workArea.width-1440)/2)),y:testDisplay.workArea.y+Math.max(0,Math.floor((testDisplay.workArea.height-940)/2))}:{};
   win = new BrowserWindow({
@@ -1704,26 +1860,46 @@ async function createWindow() {
   win.on('closed', () => { nativeMenus?.dispose(); playbackWarning?.dispose(); clearWarningProbe(); globalShortcut.unregister('Escape'); globalShortcut.unregister('F11'); for (const t of tabs.values()) if (!t.view.webContents.isDestroyed()) t.view.webContents.close(); tabs.clear(); win = null; });
   if (testProfile) win.showInactive();
   else win.show();
+  const loading = win.loadFile(localPage);
   if (!testProfile) {
     const installed = process.platform === 'win32' && app.isPackaged &&
       existsSync(path.join(path.dirname(process.execPath), 'Uninstall NOVA.exe'));
+    // Keep a small local history of updater events without URLs or user data.
+    let lastPhase = ''
+    const updateLog = path.join(app.getPath('userData'), 'update-events.log')
+    let logQueue = Promise.resolve()
+    finishUpdateLog = () => { recordUpdate("exit-" + appUpdates.state.phase, appUpdates.state.version); return logQueue }
+    function recordUpdate(phase, version = '') {
+      if (phase === lastPhase) return
+      lastPhase = phase
+      const line = [new Date().toISOString(), app.getVersion(), phase, version].join(' ')
+      logQueue = logQueue.then(async () => {
+        const old = await fs.readFile(updateLog, 'utf8').catch(() => '')
+        await fs.writeFile(updateLog, [...old.split('\n').filter(Boolean).slice(-49),line].join('\n')+'\n')
+      }).catch(() => {})
+    }
+    recordUpdate(installed ? 'startup' : 'portable')
     appUpdates = createAppUpdates({
       updater: installed ? require('electron-updater').autoUpdater : null,
       lookup: () => checkForUpdate(chromiumFetch, app.getVersion()),
       isOnline: () => net.isOnline(),
       openExternal: url => shell.openExternal(url),
-      publish: status => { if (win && !win.isDestroyed()) win.webContents.send('kadr:update-status', status); },
+      publish: status => { recordUpdate(status.phase, status.version); if (win && !win.isDestroyed()) win.webContents.send('kadr:update-status', status); },
       announce: announceUpdate,
     });
     appUpdates.start();
   }
-  await win.loadFile(localPage);
+  await loading;
   if (!testProfile && !community.state.configured) {
     communityTimer = setInterval(connectCommunity, 10 * 60 * 1000);
     communityTimer.unref();
     connectCommunity();
   }
-  playbackTimer = setInterval(pollPlayback, 4000); playbackTimer.unref();
+  playbackTimer = setInterval(()=>{
+    const tab=tabs.get(active);
+    if(tab?.kind==='player' && (!tab.probedAt || Date.now()-tab.probedAt>= (tab.closeToCredits && !concealed ? 350 : tab.scanTail && !concealed ? 1750 : 3750))) void pollPlayback();
+  },500);
+  playbackTimer.unref();
   releasesTimer = setInterval(() => checkReleases().catch(() => {}), 30 * 60 * 1000); releasesTimer.unref();
   checkReleases().catch(() => {});
 }
@@ -1767,6 +1943,34 @@ else {
     registerHandlers();
     await createWindow();
   });
-  app.on('window-all-closed', () => app.quit());
-  app.on('before-quit', event => { discord.clear(); clearInterval(playbackTimer); clearInterval(releasesTimer); clearInterval(communityTimer); appUpdates?.dispose(); lanSync?.stop(); community?.close(); gistCommunity?.cancel(); if (writeQueue) { event.preventDefault(); const pending = save(); writeQueue = null; Promise.allSettled([pending, languageWrite, appearanceStore?.flush()]).then(() => app.quit()); } });
+  let exiting = false, updateTray, cancelWait
+  function endUpdateWait() {
+    cancelWait?.()
+    updateTray?.destroy()
+    updateTray = null
+  }
+  app.on('window-all-closed', async () => {
+    if (exiting) return
+    exiting = true
+    const cancelled = new Promise(resolve => { cancelWait = resolve })
+    try {
+      await appUpdates?.finishDownload(percent => {
+        if (!updateTray) {
+          try {
+            updateTray = new Tray(windowIcon())
+            updateTray.setContextMenu(Menu.buildFromTemplate([{
+              label: language === 'en' ? 'Exit now' : 'Выйти сейчас', click: () => cancelWait()
+            }]))
+          } catch { cancelWait(); return }
+        }
+        const text = language === 'en' ? 'Downloading update' : 'Загрузка обновления'
+        updateTray.setToolTip('NOVA · ' + text + (percent == null ? '' : ' ' + percent + '%'))
+      }, cancelled)
+    } finally {
+      endUpdateWait()
+      app.quit()
+    }
+  })
+  app.on('before-quit', () => { exiting = true; endUpdateWait() })
+  app.on('before-quit', event => { discord.clear(); clearInterval(playbackTimer); clearInterval(releasesTimer); clearInterval(communityTimer); appUpdates?.dispose(); lanSync?.stop(); community?.close(); gistCommunity?.cancel(); if (writeQueue) { event.preventDefault(); const pending = save(); writeQueue = null; Promise.allSettled([pending, languageWrite, appearanceStore?.flush(), finishUpdateLog?.()]).then(() => app.quit()); } });
 }

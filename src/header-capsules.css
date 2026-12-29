@@ -151,3 +151,11 @@
 .ratings-invite button+button { width:36px; padding:0; color:#fffc; background:#ffffff0d }
 .ratings-invite button:is(:hover,:focus-visible) { background:#ffffff1a }
 @media(max-width:620px){ .ratings-invite {bottom:98px;right:14px} }
+
+.ratings-invite { --close-width:36px; isolation:isolate; }
+.ratings-invite > button { position:relative; z-index:1 }
+@supports (clip-path:shape(from 0 0,line to 100% 0,close)) {
+  @media (hover:hover) and (prefers-reduced-motion:no-preference) {
+    :root:not([data-motion=off],[data-input=keyboard]) .ratings-invite button:not(:focus-visible) { background:transparent }
+  }
+}

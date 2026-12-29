@@ -1,21 +1,22 @@
-import { Button as GlassButton, Glass } from 'glisse'
+import { Stars, SeasonRating } from './TitleRating'
+import { Maximize2, Star, Bookmark, Check, Clapperboard, Play, X, LoaderCircle } from 'lucide-react'
+import { useLanguage } from './i18n'
 import { useEffect, useRef, useState } from 'react'
-import { Bookmark, Check, Clapperboard, Play, X } from './icons'
 import { t } from './i18n'
 import { MoviePoster } from './MoviePoster'
 import type { Movie } from './types'
 import './watch-finale.css'
 
-export function WatchFinale({ movie, next, still, score, saved, busy, suspended, rate, favorite, watch, close }: {
-  movie: Movie; next?: Movie; still?: string | null; score?: number; saved: boolean; busy: boolean; suspended: boolean;
+export function WatchFinale({ reject, season, final, mini, showMini, movie, next, still, score, saved, busy, suspended, rate, favorite, watch, close }: {
+  reject?:()=>void; season?:number; final?:boolean; mini:boolean; showMini:(show:boolean)=>void; movie: Movie; next?: Movie; still?: string | null; score?: number; saved: boolean; busy: boolean; suspended: boolean;
   rate: (value: number) => void; favorite: (movie: Movie) => void; watch: (movie: Movie) => void; close: () => void;
 }) {
   const slot = useRef<HTMLDivElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
   const ratingHeading = useRef<HTMLHeadingElement>(null)
   const rateButton = useRef<HTMLButtonElement>(null)
-  const [hover, setHover] = useState(0)
-  const [ratingOpen, setRatingOpen] = useState(!score)
+  const en=useLanguage()==='en'
+  const [ratingOpen, setRatingOpen] = useState(!!season || !score)
   const [submitted, setSubmitted] = useState<number | null>(null)
   const [preview, setPreview] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
@@ -23,7 +24,7 @@ export function WatchFinale({ movie, next, still, score, saved, busy, suspended,
   const [unavailableArt, setUnavailableArt] = useState<string[]>([])
   const request = useRef(0)
   const hideTrailer = suspended || ratingOpen
-  const displayScore = hover || score || 0
+  useEffect(()=>showMini(ratingOpen),[showMini,ratingOpen])
 
   useEffect(() => { if (ratingOpen) ratingHeading.current?.focus() }, [ratingOpen])
   useEffect(() => {
@@ -75,18 +76,18 @@ export function WatchFinale({ movie, next, still, score, saved, busy, suspended,
     setPreview(null)
     void window.kadr?.trailerPreview(null).catch(() => {})
   }
-  const closeRating = () => { setRatingOpen(false); setSubmitted(null); setHover(0); requestAnimationFrame(() => rateButton.current?.focus()) }
+  const closeRating = () => { if(season && !final){close();return} setRatingOpen(false); setSubmitted(null); requestAnimationFrame(() => rateButton.current?.focus()) }
   const backdrop = [next?.cover, still, movie.cover, next?.poster, movie.poster].find(src => src && !unavailableArt.includes(src))
   return <section className="watch-finale" aria-label={t('После просмотра')} onKeyDown={event => {
     if (event.key !== 'Escape' || suspended) return
     event.stopPropagation()
-    if (ratingOpen) closeRating()
+    if (ratingOpen) close()
     else if (preview) closeTrailer()
     else close()
   }}>
     {backdrop && <img className="finale-backdrop" src={backdrop} alt="" onError={() => setUnavailableArt(art => [...art, backdrop])} />}
     <div className="finale-stage" inert={ratingOpen}>
-      <GlassButton type="button" className="icon-button finale-dismiss" aria-label={t('Вернуться к плееру')} onClick={close}><X size={20}/></GlassButton>
+      <button type="button" className="finale-control finale-dismiss" title={t('Вернуться к плееру')} aria-label={t('Вернуться к плееру')} onClick={close}><X size={20}/></button>
       {next && <div className="finale-trailer" data-preview={Boolean(preview || loading)} ref={slot} aria-label={t('Трейлер')} />}
       <div className="finale-dock">
         <div className="finale-next">
@@ -95,39 +96,35 @@ export function WatchFinale({ movie, next, still, score, saved, busy, suspended,
           {next && <>
             {error && <p className="finale-error" role="status">{error}</p>}
             <div className="finale-actions">
-              <GlassButton variant="filled" className="primary-button" type="button" disabled={busy} onClick={() => watch(next)}><Play size={17}/>{t('Смотреть')}</GlassButton>
-              <GlassButton className="quiet-button" type="button" disabled={loading} onClick={preview ? closeTrailer : () => void openTrailer()}>
-                <Clapperboard size={17}/>{t(preview ? 'Закрыть трейлер' : loading ? 'Загружаем трейлер…' : 'Смотреть трейлер')}
-              </GlassButton>
-              <GlassButton className="quiet-button finale-bookmark" type="button" aria-pressed={saved} aria-label={t(saved ? 'В коллекции' : 'Буду смотреть')} onClick={() => favorite(next)}>{saved ? <Check size={18}/> : <Bookmark size={18}/>}</GlassButton>
+              <button className="finale-control finale-play" aria-busy={busy} type="button" disabled={busy} onClick={() => watch(next)}>{busy ? <LoaderCircle className="finale-spinner" size={18}/> : <Play size={17} fill="currentColor"/>}{t('Смотреть')}</button>
+              <button className="finale-control finale-preview" type="button" aria-busy={loading} disabled={loading} onClick={preview ? closeTrailer : () => void openTrailer()}>
+                {loading ? <LoaderCircle className="finale-spinner" size={18}/> : preview ? <X size={18}/> : <Clapperboard size={18}/>}{t(preview ? 'Закрыть трейлер' : loading ? 'Загружаем трейлер…' : 'Смотреть трейлер')}
+              </button>
+              <button className="finale-control finale-bookmark" title={t(saved ? 'В коллекции' : 'Буду смотреть')} type="button" aria-pressed={saved} aria-label={t(saved ? 'В коллекции' : 'Буду смотреть')} onClick={() => favorite(next)}>{saved ? <Check size={18}/> : <Bookmark size={18}/>}</button>
             </div>
           </>}
         </div>
-        <GlassButton type="button" className="finale-glass finale-rating" ref={rateButton} aria-label={t('Оцените просмотр')}
-          onClick={() => { setHover(0); setRatingOpen(true) }}>
+        <button type="button" className="finale-control finale-rating" ref={rateButton} aria-label={movie.title+' · '+(score ? t('Ваша оценка · {0} из 10',score) : t('Оцените просмотр'))}
+          onClick={() => { setRatingOpen(true) }}>
           <span className="finale-poster"><MoviePoster movie={movie} lazy={false} decorative /></span>
           <span className="finale-rating-copy">
             <strong>{movie.title}</strong>
             <span>{score ? t('Ваша оценка · {0} из 10', score) : t('Оцените просмотр')}</span>
           </span>
-          <span className="finale-rating-star" aria-hidden="true">★</span>
-        </GlassButton>
+          <Star className="finale-rating-star" size={18} aria-hidden="true" fill={score?'currentColor':'none'}/>
+        </button>
       </div>
     </div>
-    {ratingOpen && <div className="finale-score-view" role="dialog" aria-modal="true" aria-labelledby="finale-score-heading">
-      <Glass className="finale-score-content finale-glass">
-        <div className="finale-score-heading">
-          <div><h2 id="finale-score-heading" tabIndex={-1} ref={ratingHeading}>{t('Оцените просмотр')}</h2><p>{movie.title}</p></div>
-          <button type="button" className="icon-button" aria-label={t('Назад')} onClick={closeRating}><X size={18}/></button>
-        </div>
-        <div className="finale-stars" role="group" aria-label={t('Ваша оценка')} onMouseLeave={() => setHover(0)}>
-          {Array.from({ length: 10 }, (_, i) => i + 1).map(value => <button type="button" key={value}
-            className={displayScore >= value ? 'filled' : ''} aria-label={t('{0} из 10', value)} aria-pressed={score === value}
-            onFocus={() => setHover(value)} onBlur={() => setHover(0)} onMouseEnter={() => setHover(value)}
-            onClick={() => { setSubmitted(value); rate(value) }}>★</button>)}
-        </div>
-        <span className="finale-score-number" aria-hidden="true">{displayScore ? t('{0} из 10', displayScore) : ''}</span>
-      </Glass>
+    {ratingOpen && <div className="credits-vote" role="dialog" aria-modal="true" aria-labelledby="credits-title">
+      <button type="button" className="credits-close" aria-label={t('Вернуться к плееру')} onClick={close}><X size={20}/></button>
+      <div className="credits-main">
+        <p>{movie.title}</p>
+        <h2 id="credits-title" tabIndex={-1} ref={ratingHeading}>{season && !final ? (en?'Rate season ':'Оцените сезон ')+season : movie.type==='series' ? (en?'Rate the series':'Оцените сериал') : (en?'Rate the film':'Оцените фильм')}</h2>
+        {season ? <SeasonRating key={season} movie={movie} season={season} final={final} large overall={score} rate={value=>{setSubmitted(value);rate(value)}} done={closeRating}/> : <Stars large value={score} rate={value=>{setSubmitted(value);rate(value)}}/>}
+        <button type="button" className="credits-skip" onClick={closeRating}>{en?'Later':'Позже'}</button>
+        {reject && <button type="button" className="credits-skip credits-reject" onClick={reject}>{en?'Not credits yet':'Ещё не титры'}</button>}
+      </div>
+      {mini && <button className="credits-expand" onClick={close}><Maximize2 size={15}/>{en?'Expand player':'Развернуть плеер'}</button>}
     </div>}
   </section>
 }

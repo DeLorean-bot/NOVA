@@ -1,27 +1,36 @@
 import type { Movie, Taste, TitleScore } from './types'
 import { allowedSuggestion, EMPTY_TASTE, genreKey, tasteModel } from './taste.ts'
 
-export function recommendations(pool: Movie[], history: Movie[], favorites: Movie[], seed = 0, seen: number[] = [], taste: Taste = EMPTY_TASTE, scores: Readonly<Record<number, TitleScore>> = {}): Movie[] {
+import { preferences, type RecommendationVote } from './viewerPreferences.ts'
+
+export function recommendations(pool: Movie[], history: Movie[], favorites: Movie[], seed = 0, seen: number[] = [], taste: Taste = EMPTY_TASTE, scores: Readonly<Record<number, TitleScore>> = {}, votes: readonly RecommendationVote[] = []): Movie[] {
+  const feedback = preferences(history,taste,scores,votes)
   const watched = history.filter(m => (m.watchedSeconds || 0) >= 120)
   const excluded = new Set([...history.filter(m => m.completed).map(m => m.id), ...favorites.map(m => m.id)])
   const genre = genreKey, model = tasteModel(history, favorites, taste, scores)
   const recent = new Set(seen)
-  const eligible = [...new Map(pool.filter(m => !excluded.has(m.id) && scores[m.id] === undefined && allowedSuggestion(m, taste)).map(m => [m.id, m])).values()]
-  const affinity = new Map(eligible.map(movie => [movie.id, model.affinity(movie)]))
-  const matching = eligible.filter(movie => {
-    const score = affinity.get(movie.id)!
-    return model.hasProfile ? score > 0 : score >= 0
-  })
-  const unseen = matching.filter(movie => !recent.has(movie.id))
-  const candidates = unseen.length >= 12 ? unseen : matching
+  const eligible = [...new Map(pool.filter(m => !excluded.has(m.id) && !feedback.rejected.has(m.id) && scores[m.id] === undefined && allowedSuggestion(m, taste)).map(m => [m.id, m])).values()]
+
+  // Explicit scores narrow personal picks. Keep exploration for broader profiles.
+  const ratings=Object.values(scores)
+  const strong=ratings.some(({value})=>value>=6)
+  const positiveGenres = new Set(votes.filter(v=>v.value>0).flatMap(v=>v.genres))
+  const affinities = new Map<number,number>()
+  const personal=ratings.length ? eligible.filter(movie=>{
+    const affinity=model.affinity(movie)
+    affinities.set(movie.id, affinity)
+    return affinity>0 || (affinity===0 && (!strong || movie.genres.some(g=>positiveGenres.has(g))))
+  }) : eligible
+  const unseen = personal.filter(movie => !recent.has(movie.id))
+  const candidates = unseen.length >= 12 ? unseen : personal
   const watchedIds = new Set(watched.map(movie=>movie.id))
   const fresh = candidates.filter(movie=>!watchedIds.has(movie.id))
   const choices = (fresh.length >= 12 ? fresh : candidates).map(movie=>{
     const genres = [...new Set(movie.genres.map(genre))]
-    const family = movie.title.toLowerCase().split(/[:：]|\s+[-–—]\s+/)[0].replace(/\s+(?:\d+|ii|iii|iv|v)$/,'').trim()
-    const relevance = affinity.get(movie.id)!
+    const family = (movie.title || '').toLowerCase().split(/[:：]|\s+[-–—]\s+/)[0].replace(/\s+(?:\d+|ii|iii|iv|v)$/,'').trim()
+    const relevance = affinities.get(movie.id) ?? model.affinity(movie)
     const jitter = Math.sin(movie.id*12.9898+seed*78.233)*43758.5453
-    const base = relevance + (movie.rating||5)/3 + (jitter-Math.floor(jitter))*.65
+    const base = relevance + feedback.boost(movie,genres) + (movie.rating||5)/3 + (jitter-Math.floor(jitter))*.65
       - (recent.has(movie.id)?8:0) - (watchedIds.has(movie.id)?4:0)
     return {movie, genres, family, base, penalty:0}
   })

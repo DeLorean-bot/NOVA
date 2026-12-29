@@ -1,7 +1,6 @@
 const net = require('node:net');
 const os = require('node:os');
 const { createCipheriv, createDecipheriv, randomBytes } = require('node:crypto');
-const QRCode = require('qrcode');
 
 const PORT = 45841;
 const MAX = 8 * 1024 * 1024;
@@ -107,7 +106,7 @@ function createLanSync({ readConfig, writeConfig, exchange, onChange = () => {},
       onChange();
     }
     const code = ['nova1', host, server.address().port, config.secret].join(':');
-    return { code, qr: await QRCode.toDataURL(code, { width: 240, margin: 3, errorCorrectionLevel: 'M' }) };
+    return { code, qr: await require('qrcode').toDataURL(code, { width: 240, margin: 3, errorCorrectionLevel: 'M' }) };
   };
   return { status, invite, stop,
     restore: async () => { config = await readConfig(); await start(); },

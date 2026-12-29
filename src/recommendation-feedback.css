@@ -1,0 +1,39 @@
+.pick-vote {
+  position:absolute; bottom:8px; right:8px; z-index:3; display:flex; align-items:center;
+  border-radius:11px; color:white; background:rgba(13,16,23,.62);
+  -webkit-backdrop-filter:blur(13px) saturate(125%);
+  backdrop-filter:blur(13px) saturate(125%); box-shadow:0 1px 5px #0002;
+}
+.pick-vote .vote-status {
+  position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap;
+}
+.pick-vote > button {
+  display:grid; place-items:center; width:32px; height:30px;
+  padding:0; border:0; border-radius:10px; color:inherit; background:transparent;
+  cursor:pointer; touch-action:manipulation;
+}
+.pick-vote button[aria-pressed=true] { background:#ffffff2b }
+.pick-vote button:focus-visible { outline:2px solid #fff; outline-offset:-2px }
+@media (hover:hover) and (pointer:fine) {
+  .poster-wrap .pick-vote { opacity:0; pointer-events:none }
+  .movie-card:hover .pick-vote, .movie-card:has(:focus-visible) .pick-vote { opacity:1; pointer-events:auto }
+  .catalog-content.is-scrolling .poster-wrap .pick-vote:not(:focus-within) {opacity:0;pointer-events:none;transition:none}
+  .pick-vote button:hover { background:#ffffff24 }
+}
+@media (prefers-reduced-motion:no-preference) {
+  :root:not([data-motion=off]) .pick-vote { transition:opacity 130ms ease-out }
+  :root:not([data-motion=off]) .pick-vote button { transition:background-color 110ms ease-out }
+}
+@container (max-width:145px) {
+  .poster-wrap:has(.pick-vote) .series-label {bottom:44px}
+}
+.phone-vote-anchor {
+  position:absolute; inset:0 0 auto; aspect-ratio:2/3; pointer-events:none; z-index:1;
+}
+.phone-vote-anchor .pick-vote {pointer-events:auto;bottom:6px;right:6px;border-radius:18px}
+.phone-vote-anchor .pick-vote button {width:40px;height:40px;border-radius:50%}
+.phone-vote-anchor .vote-toggle {order:1}
+.phone-vote-anchor .pick-vote:not([data-open=true]) .vote-toggle {width:34px;height:34px}
+.mobile-card:has(.phone-vote-anchor) .phone-series {left:8px;right:auto;bottom:10px}
+.mobile-card:has(.pick-vote[data-open=true]) .phone-series {visibility:hidden}
+@media (prefers-reduced-transparency:reduce) { .pick-vote { background:#191b21;backdrop-filter:none } }

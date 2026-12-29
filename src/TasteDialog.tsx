@@ -1,5 +1,5 @@
 import { Button as GlassButton } from 'glisse'
-import { Star } from 'lucide-react'
+import { Stars } from './TitleRating'
 import { X } from './icons'
 import { genreLabel, t } from './i18n'
 import { useEffect, useRef, useState } from 'react'
@@ -52,11 +52,12 @@ export default function TasteDialog({ taste, scores = {}, scoreTitle, detail, ra
           <button className="taste-movie-art" onClick={() => detail(movie)} aria-label={t("Подробнее о «{0}»", movie.title)}>
             <MoviePoster movie={movie} decorative/>
           </button>
-          {scores[movie.id] && <Select className="taste-score" leading={<Star size={14} fill="currentColor" aria-hidden="true"/>} label={t('Ваша оценка')} value={String(scores[movie.id].value)}
-            options={[...Array.from({ length: 10 }, (_, i) => ({ value: String(i + 1), label: t('{0} из 10', i + 1) })), { value: 'reset', label: 'Убрать оценку' }]}
-            onChange={value => { setError(''); void scoreTitle(movie.id, value === 'reset' ? null : Number(value)).catch(failure => setError((failure as Error).message)) }}/>}
         </div>
         <button className="movie-title" onClick={() => detail(movie)}>{movie.title}</button>
+        {scores[movie.id] && <div className="my-score">
+          <Stars value={scores[movie.id].value} rate={n=>{setError(''); void scoreTitle(movie.id,n).catch(e=>setError(e.message))}}/>
+          <button type="button" aria-label={t('Убрать оценку')} title={t('Убрать оценку')} onClick={()=>{setError('');void scoreTitle(movie.id,null).catch(e=>setError(e.message))}}><X size={14}/></button>
+        </div>}
         <p className="movie-meta">{[movie.type === 'series' ? t("Сериал") : t("Фильм"), movie.year].filter(Boolean).join(' · ')}</p>
         {opinion && <Select className="taste-opinion" label={t("Оценка «{0}»", movie.title)} value={opinion} options={pending.has(movie.id) ? choices.filter(choice => choice.value === opinion) : choices} onChange={value => void change(movie, value)}/>}
       </article>)}

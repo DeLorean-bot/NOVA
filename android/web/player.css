@@ -181,3 +181,17 @@
   .player-controls { padding:0; align-items:center; }
 }
 @media (orientation: landscape) and (max-width:479px) { .player-controls { justify-content:center; } }
+
+.mobile-video[data-mini=true] {background:#0d0f13}
+.mobile-video :is(iframe,video) {transform-origin:bottom right}
+.mobile-video[data-mini=true] :is(iframe,video) {transform:translate(-8px,-8px) scale(.29);border-radius:24px}
+.mobile-credits {position:absolute;inset:0;padding:10px 14px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:3px;color:white}
+.mobile-credits strong {max-width:96%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:16px}
+.mobile-credits .nova-stars {max-width:430px;padding:0}
+.mobile-credits output {justify-content:center}
+.mobile-credits > button {display:flex;align-items:center;gap:6px;align-self:flex-start;min-height:36px;border:0;background:#fff1;border-radius:20px;font-size:12px;padding:0 12px;color:white}
+@media(prefers-reduced-motion:no-preference) {
+  :root:not([data-motion=off]) .mobile-video :is(iframe,video) {transition:transform .34s cubic-bezier(.2,.7,.25,1),border-radius .34s}
+  :root:not([data-motion=off]) .mobile-credits {animation:mobile-credits-in .25s .12s both}
+}
+@keyframes mobile-credits-in {from {opacity:0;translate:0 6px}}

@@ -33,6 +33,7 @@ function movie(value) {
     ...mergePosterArtwork(value), cover: safeUrl(value.cover),
     ...(Number.isSafeInteger(value.vibixId) && value.vibixId > 0 && value.vibixId < 100_000_000_000 ? { vibixId: value.vibixId } : {}),
     ...(/^tt\d{7,10}$/.test(value.imdbId) ? { imdbId: value.imdbId } : {}),
+    ...(value.country && {country:brief(value.country,250)}),
     genres: Array.isArray(value.genres) ? value.genres.slice(0, 5).map(g => brief(g, 80)).filter(Boolean) : [],
   };
 }
@@ -57,6 +58,9 @@ function normalize(key, value) {
     case 'history': return {
       movie: result, openedAt: formatDate(value.openedAt), lastWatchedAt: formatDate(value.lastWatchedAt),
       watchedSeconds: Number.isFinite(value.watchedSeconds) ? Math.min(1e8, Math.max(0, value.watchedSeconds)) : 0,
+      ...(value.episodeWatch && { episodeWatch:Object.fromEntries(Object.entries(value.episodeWatch)
+        .filter(([key,n])=>/^\d{1,5}:\d{1,5}$/.test(key)&&Number.isFinite(n)&&n>0&&n<=200000).slice(-100)) }),
+      ...(Number.isFinite(value.watchedDuration)&&value.watchedDuration>600&&value.watchedDuration<200000 && {watchedDuration:value.watchedDuration}),
       completed: value.completed === true,
     };
     case 'score':

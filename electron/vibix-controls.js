@@ -36,10 +36,11 @@
     const episode = episodeNumber > 0 && (seasonNumber > 0 || !state.seasons.length)
       ? { season: seasonNumber || 1, episode: episodeNumber } : undefined;
     const lastNumber = items => Math.max(...items.map(item => Number(item.label.match(/\d+/)?.[0])));
-    state.finalEpisode = Boolean(episode && (!state.browsingSeason || state.browsingSeason === state.seasons.find(item => item.active)?.label) &&
-      episode.episode === lastNumber(state.episodes) && (!multi.length || episode.season === lastNumber(state.seasons)));
+    state.seasonFinale = Boolean(episode && (!state.browsingSeason || state.browsingSeason === state.seasons.find(item => item.active)?.label) &&
+      episode.episode === lastNumber(state.episodes));
+    state.finalEpisode = state.seasonFinale && (!multi.length || episode.season === lastNumber(state.seasons));
     window.__novaVibixPlayback = {
-      finalEpisode: state.finalEpisode,
+      finalEpisode: state.finalEpisode, seasonFinale: state.seasonFinale,
       episode, voice: state.audio.find(item => item.active)?.label, quality: state.quality.find(item => item.active)?.label || (v?.videoHeight ? v.videoHeight + 'p' : undefined),
     };
     const next = JSON.stringify(state);

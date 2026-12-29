@@ -17,7 +17,7 @@ export type Movie = {
   resumePosition?: number; resumeVoice?: string;
   resumeQuality?: string;
   resumeEpisode?: { season: number; episode: number };
-  watchedRanges?: [number, number][]; watchedDuration?: number; completed?: boolean;
+  episodeWatch?: Record<string, number>; watchedRanges?: [number, number][]; watchedDuration?: number; completed?: boolean;
   imdbId?: string; imdbRating?: number | null; directors?: string; actors?: string;
   country?: string; runtime?: number | null; trailer?: string;
   contentWarnings?: string[];
@@ -45,7 +45,7 @@ export type AppState = {
   profile: LocalProfile;
   favorites: Movie[]; history: Movie[]; releases: Release[]; sites: { id: string; name: string; url: string }[];
   tabs: RemoteTab[]; active: string | null; source: string;
-  theme: 'light' | 'dark'; motion: boolean; glassBackground: boolean; sidebarCollapsed: boolean; immersive: boolean; fullscreen: boolean; customCaption?: boolean; maximized?: boolean;
+  autoNext?:boolean; theme: 'light' | 'dark'; motion: boolean; glassBackground: boolean; sidebarCollapsed: boolean; immersive: boolean; fullscreen: boolean; customCaption?: boolean; maximized?: boolean;
   taste: Taste;
   scores: Record<number, TitleScore>;
   community?: CommunityPreferences;
@@ -94,8 +94,10 @@ export type API = {
   onSearchPhase(listener: (requestId: number, phase: SearchPhase) => void): () => void;
   episodeEnded(): Promise<boolean>;
   castCredits(id: number): Promise<CastCredit[]>;
+  rejectCredits(id:number):Promise<void>;
+  markWatched(id:number,done:boolean):Promise<void>;
   finishSeries(id: number): Promise<void>;
-  onWatchFinished(listener: (movie: Movie) => void): () => void;
+  onWatchFinished(listener: (movie: Movie, season?:number, final?:boolean, rated?:boolean, detected?:boolean) => void): () => void;
   browse(type: 'films' | 'series', page?: number, options?: { year?: number; minYear?: number; order?: 'date' | 'year' }): Promise<{ movies: Movie[]; nextPage: number | null }>;
   recommendations(refresh?: boolean): Promise<{ movies: Movie[]; added: number; hasMore: boolean; seen: number[] }>;
   rateMovie(movie: Movie, action: FilmOpinion): Promise<void>;
@@ -104,14 +106,13 @@ export type API = {
   posterTitle(title:string):Promise<Movie[]>;
   posterStatus(id:number,size:'small'|'large'):Promise<{missing:boolean}>;
   onFeedback(listener:(notice:FeedbackNotice)=>void):()=>void;
-  filmMenu(movie: Movie): Promise<void>;
   tasteGenres(genres: string[], blocked: string[]): Promise<void>;
   recommendationsSeen(ids: number[]): Promise<void>;
   upcoming(): Promise<Movie[]>;
   details(movie: Movie): Promise<Movie>; ratings(imdbId: string, type: 'film' | 'series'): Promise<TomatoRating>; trailer(movie: Movie | number): Promise<string>;
   trailerPreview(movie: Movie | null, rect?: PlayerBounds): Promise<string | null>;
   trailerPreviewBounds(id: string, rect: PlayerBounds): Promise<void>;
-  scoreTitle(id: number, score: number | null): Promise<void>;
+  scoreTitle(id: number | Movie, score: number | null): Promise<void>;
   communityTop(): Promise<CommunityTitle[]>;
   communityRating(id: number): Promise<CommunityRating | null>;
   setCommunityConsent(value: boolean): Promise<boolean>;
@@ -124,7 +125,7 @@ export type API = {
   reconnectCommunity(): Promise<void>;
   open(url: string): Promise<string>; home(): Promise<void>; tab(id: string): Promise<void>; closeTab(id: string): Promise<void>;
   bounds(rect: { x: number; y: number; width: number; height: number }): Promise<void>;
-  conceal(value: boolean): Promise<string | null>; navigate(action: string, address?: string): Promise<void>; watch(movie: Movie): Promise<string>;
+  conceal(value: boolean | 'finale'): Promise<string | null>; navigate(action: string, address?: string): Promise<void>; watch(movie: Movie): Promise<string>;
   intro(id:string, action:'start'|'end'|'skip'):Promise<void>;
   provider(index: number, translation: number): Promise<void>; favorite(movie: Movie): Promise<void>;
   addSite(name: string, url: string): Promise<void>; removeSite(id: string): Promise<void>; clearHistory(): Promise<void>;
@@ -133,6 +134,7 @@ export type API = {
   updateProfile(patch: Partial<LocalProfile>): Promise<void>;
   theme(mode: 'light' | 'dark'): Promise<void>;
   language(value: LanguageMode): Promise<Language>;
+  autoNext(enabled:boolean):Promise<void>;
   motion(enabled: boolean): Promise<void>;
   glassBackground(enabled: boolean): Promise<void>;
   sidebar(collapsed?: boolean): Promise<void>;

@@ -17,7 +17,7 @@ async function profileScroll(executablePath) {
     session = await _electron.launch({ executablePath, args:['--test-profile=' + profile], env })
     const predicate = p => p.url().includes('/dist/index.html')
     const page = session.windows().find(predicate) || await session.waitForEvent('window', {predicate})
-    await page.waitForFunction(() => document.documentElement.dataset.startup === 'done')
+    await page.locator('.entry-sheet input[name=email],.primary-navigation').first().waitFor()
     const startupMs = Date.now() - start
     const runtime = await session.evaluate(({app}) => ({
       packaged: app.isPackaged, version: app.getVersion(), gpu: app.getGPUFeatureStatus().gpu_compositing,
@@ -28,6 +28,23 @@ async function profileScroll(executablePath) {
       localStorage.setItem('nova.genre-display','icons')
       window.dispatchEvent(new Event('nova:genre-display'))
     })
+    // Give both builds the same number of rows and no network-dependent posters.
+    if (process.argv.includes('--fixture')) {
+      await session.evaluate(({ipcMain}) => {
+        for (const channel of ['kadr:catalog','kadr:browse']) {
+          ipcMain.removeHandler(channel)
+          ipcMain.handle(channel, (_, type) => {
+            const movies = Array.from({length: 320}, (_, i) => {
+              const id = (type === 'series' ? 850000 : 840000) + i
+              const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="450"><rect width="300" height="450" fill="hsl('+i+',50%,30%)"/><circle cx="150" cy="225" r="90" fill="#aaa"/></svg>'
+              return {id, title:'Фильм '+id, type:type==='series'?'series':'film', year:2025,
+                genres:['Драма','Комедия'], rating:7.4, poster:'data:image/svg+xml,'+encodeURIComponent(svg)}
+            })
+            return {ok:true, data:{movies,hasMore:false,nextPage:null}}
+          })
+        }
+      })
+    }
     await require('./test-session.cjs')(page)
     await page.locator('.primary-navigation:not([inert]) button').nth(1).click()
     await page.waitForSelector('.movie-card')
@@ -55,7 +72,7 @@ async function profileScroll(executablePath) {
             scrollTop: document.querySelector('.catalog-content').scrollTop,
             cards: document.querySelectorAll('.movie-card').length,
             previews: document.querySelectorAll('.movie-card img.poster').length,
-            icons: document.querySelectorAll('.movie-card .genre-rail').length,
+            icons: document.querySelectorAll('.movie-card .genre-symbols').length,
           }
         }
       })
@@ -66,6 +83,7 @@ async function profileScroll(executablePath) {
       const result = await page.evaluate(() => window.scrollReport())
       console.log(result)
       assert.ok(result.frames && result.cards && result.icons)
+      if (process.argv.includes('--fixture')) assert.ok(result.cards >= 300)
       if (direction === 1) assert.ok(result.scrollTop > 0)
     }
   } finally {

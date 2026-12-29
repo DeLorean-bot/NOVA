@@ -19,11 +19,14 @@ const VIDEO_PROBE = `(() => {
 const probe = window.__novaVideoProbe ??= { ids: new WeakMap(), next: 0, document: performance.timeOrigin };
 return [...document.querySelectorAll('video')].map(v => ({
   id: probe.ids.get(v) ?? (probe.ids.set(v, ++probe.next), probe.next), document: probe.document, source: v.currentSrc,
-  label: (v.getAttribute('aria-label') || v.title || navigator.mediaSession?.metadata?.title || '').slice(0,181),
-  episode: window.__novaPlaylistEpisode, vibix: window.__novaVibixPlayback,
+  label: (v.getAttribute('aria-label') || v.title || navigator.mediaSession?.metadata?.title || document.title || '').slice(0,181),
+  episode: window.__novaPlaylistEpisode || (() => {
+    const el=v.closest('[data-season][data-episode]') || document.querySelector('[aria-current="true"][data-season][data-episode], [data-season][data-episode].active')
+    return el && {season:Number(el.dataset.season),episode:Number(el.dataset.episode)}
+  })(), vibix: window.__novaVibixPlayback,
   width: v.videoWidth, height: v.videoHeight, time: v.currentTime,
   duration: Number.isFinite(v.duration) ? v.duration : null,
-  paused: v.paused, ended: v.ended, seeking: v.seeking, played: v.played.length > 0,
+  encrypted: Boolean(v.mediaKeys), paused: v.paused, ended: v.ended, seeking: v.seeking, played: v.played.length > 0,
   ready: v.readyState, error: v.error?.code || null,
   cues: [...v.textTracks].filter(track => track.kind === 'metadata').flatMap(track => {
     if (track.mode === 'disabled') track.mode = 'hidden';
@@ -38,19 +41,30 @@ return [...document.querySelectorAll('video')].map(v => ({
 async function videoFacts(wc) {
   if (wc.isDestroyed()) return null;
   const frames = wc.mainFrame.framesInSubtree;
-  const results = await Promise.allSettled(frames.map(frame =>
-    Promise.race([frame.executeJavaScript(VIDEO_PROBE), new Promise(resolve => { const timer = setTimeout(() => resolve([]), 1500); timer.unref(); })])));
+  const results = await Promise.allSettled(frames.map(async frame => {
+    let timer;
+    try {
+      const timeout = new Promise(resolve => {
+        timer = setTimeout(() => resolve([]), 1500);
+        timer.unref();
+      });
+      return await Promise.race([frame.executeJavaScript(VIDEO_PROBE), timeout]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }));
   const videos = results.flatMap((r, index) => r.status === 'fulfilled' && Array.isArray(r.value)
     ? r.value.map(video => ({ ...video, frame: frames[index] })) : []);
   // Prefer a feature-length stream over a preroll. An unknown duration is
   // observable, but must not count as a watched film for recommendations.
-  const video = videos.sort((a, b) => Number(b.duration > 600) - Number(a.duration > 600) || b.width * b.height - a.width * a.height)[0];
+  const video = videos.sort((a, b) => Number(b.duration > 600) - Number(a.duration > 600) || Number(!b.paused && !b.ended) - Number(!a.paused && !a.ended) || b.width * b.height - a.width * a.height)[0];
   if (!video) return null;
   const { cues, frame, id, document, episode, source, vibix, label, ...data } = video;
   const fromVibix = wc.mainFrame.url?.startsWith('https://delorean-bot.github.io/NOVA/vibix.html?') &&
     /^https:\/\/[a-z0-9-]+\.kinescopecdn\.net\/680661398\//.test(frame.url || '');
   const displayLabel = value => typeof value === 'string' ? value.trim().slice(0, 100) : '';
   const facts = { ...data, episode: episodeCoordinates(episode) || (fromVibix && episodeCoordinates(vibix?.episode)) || episodeCue(cues) || episodeLabel(label),
+    seasonFinale: finalEpisodeCue(cues,'seasonFinale') || (fromVibix && vibix?.seasonFinale === true),
     finalEpisode: finalEpisodeCue(cues) || (fromVibix && vibix?.finalEpisode === true) };
   if (fromVibix) {
     facts.voice = displayLabel(vibix?.voice);
@@ -130,10 +144,10 @@ async function seekIntro(facts,end) {
     return true;
   })()`);
 }
-function finalEpisodeCue(cues) {
+function finalEpisodeCue(cues, flag='final') {
   return cues.some(cue => {
     if (typeof cue !== 'string' || cue.length > 4000) return false;
-    try { return JSON.parse(cue)?.episode?.final === true; }
+    try { return JSON.parse(cue)?.episode?.[flag] === true; }
     catch { return false; }
   });
 }
@@ -152,6 +166,12 @@ function watchProgress(item, previous, current, elapsed, now = Date.now()) {
   const progress = { watchedSeconds: (item.watchedSeconds || 0) + delta, lastWatchedAt: new Date(now).toISOString() };
   if (item.type !== 'film') {
     const episode = episodeCoordinates(current.episode);
+    if (episode) {
+      const key=episode.season+':'+episode.episode;
+      const counts={...item.episodeWatch};
+      counts[key]=Math.min(current.duration,(counts[key]||0)+delta);
+      progress.episodeWatch=Object.fromEntries(Object.entries(counts).slice(-100));
+    }
     return { ...item, ...progress, completed: item.completed === true,
       ...(episode && { resumeEpisode: episode, resumePosition: current.time, watchedDuration: current.duration }) };
   }
@@ -168,17 +188,65 @@ function watchProgress(item, previous, current, elapsed, now = Date.now()) {
   // Replaying one scene never creates fake completion. Seeking does not add coverage.
   const coverage = merged.reduce((seconds,[start,end]) => seconds + end-start,0);
   return { ...item, ...progress, resumePosition: current.time, watchedRanges: merged.slice(-300),
-    watchedDuration: duration, completed: item.completed === true || coverage >= duration * .85 };
+    watchedDuration: duration, completed: item.completed === true || (coverage >= duration * .85 && (current.credits || current.ended || duration-current.time<=3)) };
 }
 function reachedFinale(item, facts, delta) {
   if (!item || !facts || facts.duration <= 600 || facts.seeking) return false;
-  const nearEnd = delta > 0 && facts.time >= facts.duration - 5;
+  const nearEnd = delta > 0 && (facts.credits || facts.time >= facts.duration - 3);
   if (!facts.ended && !nearEnd) return false;
-  if (item.type === 'film') return item.completed === true;
+  if (delta > 0 && facts.credits) return item.type === 'film' || facts.finalEpisode === true;
+  if (item.type === 'film') return item.completed === true || (item.watchedSeconds >= 120 && delta > 0);
   return facts.finalEpisode === true && item.watchedSeconds >= 120;
 }
 function seriesEpisodeEnded(item, facts) {
   return item?.type === 'series' && facts?.ended === true && facts.duration > 600 && item.watchedSeconds >= 120;
 }
 
-module.exports = { sceneColors, episodeLabel, reachedFinale, seekIntro, VIDEO_PROBE, videoFacts, restorePosition, playedDelta, watchProgress, finalEpisodeCue, seriesEpisodeEnded };
+// Use the provider's own numbered playlist. Never click an arbitrary "next" link.
+function selectFollowing(season,episode,click,confirmed){
+  const list=n=>[...document.querySelectorAll('#player-container_playlist'+n+' [me]:not([me^="head_"])')]
+  const label=node=>node?.textContent.trim()||''
+  const active=nodes=>nodes.find(node=>/-active-(pl|menu)/.test(node.className))
+  const seasons=list(2),items=list(1)
+  const current=active(seasons)
+  if(!items.length){
+    const targets=new Set()
+    for(const button of document.querySelectorAll('button,[role="button"],[data-season][data-episode]')){
+      if(button.closest('a,form,[inert],[aria-disabled=true],[disabled]'))continue
+      const data=button.dataset
+      const numbered=data.episode!==undefined || data.season!==undefined
+      if(numbered){
+        if(Number(data.episode)!==episode+1 || Number(data.season)!==season)continue
+      }else{
+        const title=(button.getAttribute('aria-label') || button.title || label(button)).trim()
+        const match=/^(?:следующая серия|следующий эпизод|next episode)(?:[\s:·–-]+(\d+))?$/i.exec(title)
+        if(!match || (match[1] ? Number(match[1])!==episode+1 : !confirmed))continue
+      }
+      targets.add(button)
+    }
+    if(targets.size!==1)return false
+    if(click)[...targets][0].click()
+    return true
+  }
+  if(seasons.length){
+    if(Number(/^(?:сезон|season)\s*(\d+)/i.exec(label(current))?.[1])!==season)return false
+    const header=label(document.querySelector('#player-container_playlist2 [me^="head_"]'))
+    if(seasons.some(s=>label(s)===header) && header!==label(current))return false
+  }else if(season!==1)return false
+  const number=node=>Number(/^(?:серия|episode)\s*(\d+)/i.exec(label(node))?.[1])
+  if(number(active(items))!==episode)return false
+  const candidates=items.filter(item=>number(item)===episode+1)
+  if(candidates.length!==1 || candidates[0].matches('[aria-disabled=true],[disabled]'))return false
+  const button=candidates[0].closest('[f2id]')||candidates[0]
+  if(click)button.click()
+  return true
+}
+async function playlistNext(facts,click,confirmed=false){
+  const target=targets.get(facts)
+  const coords=episodeCoordinates(facts?.episode)
+  if(!target||!coords)return false
+  const code='('+selectFollowing.toString()+')('+[coords.season,coords.episode,!!click,!!confirmed].join(',')+')'
+  return (await target.frame.executeJavaScript(code,click))===true
+}
+
+module.exports = { playlistNext, sceneColors, episodeLabel, reachedFinale, seekIntro, VIDEO_PROBE, videoFacts, restorePosition, playedDelta, watchProgress, finalEpisodeCue, seriesEpisodeEnded };

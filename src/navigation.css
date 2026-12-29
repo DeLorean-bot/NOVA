@@ -192,7 +192,7 @@ body:has(.docs-search[open]) .header-find { opacity: 0; }
   initial-value: 0;
 }
 /* The two shoulders reach the far side before the middle wraps around the X. */
-.player-preview::before {
+:is(.player-preview,.ratings-invite)::before {
   content: '';
   position: absolute;
   inset: 4px;
@@ -225,17 +225,17 @@ body:has(.docs-search[open]) .header-find { opacity: 0; }
   );
   transition: opacity 120ms ease-out, display 120ms allow-discrete, --preview-flow 0s 120ms;
 }
-.player-preview:has(> button:hover)::before {
+:is(.player-preview,.ratings-invite):has(> button:hover)::before {
   display: block;
   opacity: 1;
   transition: opacity 120ms ease-out, --preview-flow 320ms cubic-bezier(.3, 0, .22, 1);
 }
-.player-preview:has(> .player-preview-close:hover)::before { --preview-flow: 1; }
+.player-preview:has(> .player-preview-close:hover)::before, .ratings-invite:has(> button:last-child:hover)::before { --preview-flow: 1; }
 @starting-style {
-  .player-preview:has(> button:hover)::before { opacity: 0; }
+  :is(.player-preview,.ratings-invite):has(> button:hover)::before { opacity: 0; }
 }
 :root:not([data-motion=off]) .app .player-preview > button:hover:not(:active,:focus-visible) { background:transparent; }
-:root:is([data-input=keyboard],[data-motion=off]) .player-preview::before { display:none; transition:none; }
+:root:is([data-input=keyboard],[data-motion=off]) :is(.player-preview,.ratings-invite)::before { display:none; transition:none; }
 }
 .app .player-preview > button {
   z-index:1;

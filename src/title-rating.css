@@ -1,0 +1,65 @@
+.nova-stars { --grade:var(--fg,currentColor); min-width:0; width:100%; padding:6px 0; }
+.nova-stars[data-tone=high] { --grade:#37be77 }
+.nova-stars[data-tone=mid] { --grade:#df9f35 }
+.nova-stars[data-tone=low] { --grade:#ef706a }
+.nova-stars output { display:flex; align-items:center; gap:6px; font-size:12px; min-height:20px; color:var(--grade); font-weight:550 }
+.nova-stars output b { font-variant-numeric:tabular-nums; font-size:15px }
+.nova-stars > div { display:grid; grid-template-columns:repeat(10,minmax(0,1fr)) }
+.nova-stars > div > button { width:100%; min-width:0; height:34px; color:inherit; opacity:.54; display:grid; place-items:center; border:none; padding:0; background:none; cursor:pointer; touch-action:manipulation }
+.nova-stars > div > button[data-lit=true] { color:var(--grade);opacity:1 }
+.nova-stars button svg { width:min(90%,21px);height:auto;pointer-events:none }
+.nova-stars[data-large=true] { max-width:520px; width:90%; margin:auto; color:white; }
+.nova-stars[data-large=true][data-tone=none] { --grade:#c6c7ce }
+.nova-stars[data-large=true] output { flex-direction:column; justify-content:center; min-height:98px; font-size:16px }
+.nova-stars[data-large=true] b {font-size:62px;line-height:1;letter-spacing:-.04em}
+.nova-stars[data-large=true] button {height:52px}
+.nova-stars[data-large=true] svg {width:min(86%,32px)}
+.rate-later { margin:6px 8px 0; padding:10px 0 0;border-top:1px solid var(--edge);min-width:0 }
+.rate-later header {display:flex;align-items:center;gap:6px;font-size:13px;justify-content:space-between}
+.rate-later header button {display:grid;place-items:center;flex:none;width:26px;height:26px;border:0;border-radius:50%;background:transparent;color:var(--muted)}
+.rate-later header button:hover {background:var(--selection)}
+.rate-later header strong,.film-pop strong {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mobile-shell .rate-later {margin:12px 0;padding:10px 14px;border:0;border-radius:16px;background:#8882}
+.mobile-shell .rate-later button {min-height:40px}
+.app dialog.film-pop {position:fixed;inset:auto;margin:0;padding:0;max-width:calc(100vw - 16px);max-height:calc(100vh - 16px);width:268px;overflow:auto;color:var(--fg);background:color-mix(in srgb,var(--surface,#202126) 88%,transparent);backdrop-filter:blur(30px) saturate(1.3);border:1px solid var(--edge);border-radius:18px;box-shadow:0 10px 38px #0004}
+.film-pop::backdrop {background:transparent}
+.film-pop > div {padding:6px}
+.film-pop .pop-action {display:flex;align-items:center;gap:11px;padding:0 11px;min-height:36px;border:0;width:100%;text-align:left;color:inherit;background:none;border-radius:11px;font:inherit;font-size:13px;cursor:pointer}
+.film-pop .pop-action svg {flex:none}
+.film-pop .pop-action[aria-pressed=true] {color:var(--control-focus)}
+.film-pop .pop-action:is(:hover,:focus-visible){background:var(--selection)}
+.film-pop .nova-stars {box-sizing:border-box;border-block:1px solid var(--edge);padding:8px 9px 3px;margin-block:5px}
+.detail-poster-column .nova-stars {margin-top:8px}
+@media(prefers-reduced-motion:no-preference){
+  :root:not([data-motion=off]) .nova-stars button {transition:color .1s,opacity .1s}
+  :root:not([data-motion=off]) dialog.film-pop[open] {animation:pop-reveal .14s ease-out}
+}
+@keyframes pop-reveal {from {opacity:0;translate:0 3px}}
+
+.my-score {position:relative}
+.my-score > button {position:absolute;top:0;right:0;display:grid;place-items:center;color:var(--muted);width:28px;height:28px;padding:0;background:none;border:none;border-radius:50%}
+.my-score > button:hover {background:var(--selection)}
+
+.season-score {width:100%;min-width:0}
+.season-score select {background:var(--selection,#8883);color:inherit;font:inherit;font-size:13px;border:none;border-radius:12px;padding:7px 12px;max-width:100%;cursor:pointer}
+.season-score select option {background:Canvas;color:CanvasText}
+.credits-main .season-score select {margin-top:12px}
+.mobile-credits .season-score {max-width:430px}
+.mobile-credits .season-score select {padding:3px 9px}
+
+.resume-with-action {position:relative;min-width:0}
+.resume-with-action .home-library-resume {width:100%;padding-right:30px}
+.home-library .resume-done {position:absolute;right:3px;top:50%;translate:0 -50%;display:grid;place-items:center;width:26px;height:30px;border:0;padding:0;border-radius:10px;background:none;color:var(--secondary)}
+.home-library .resume-done:hover {color:var(--fg);background:var(--selection)}
+@media (hover:hover) and (pointer:fine) {
+  .resume-with-action:not(:hover,:focus-within) .resume-done {opacity:0;pointer-events:none}
+}
+.home-library .rate-later {padding:10px 6px 4px;margin:6px 4px 0;background:none;border-radius:0;box-shadow:none}
+.home-library .rate-later :is(button,button:hover,button:active,svg,output) {background:none!important;box-shadow:none!important;filter:none!important;text-shadow:none!important;transform:none!important}
+.home-library .rate-later button::after,.home-library .rate-later button::before {display:none!important}
+.home-library .rate-later .nova-stars {padding:2px 0;color:var(--secondary)}
+.home-library .rate-later .nova-stars output {color:var(--secondary);font-size:11px}
+.home-library .rate-later .nova-stars button {opacity:1}
+.home-library .rate-later .nova-stars button[data-lit=false] {color:var(--secondary)}
+.home-library .rate-later .nova-stars button[data-lit=true] {color:var(--fg)}
+.home-library .rate-later .nova-stars svg {width:82%}

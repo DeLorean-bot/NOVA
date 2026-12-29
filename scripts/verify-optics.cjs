@@ -19,7 +19,13 @@ async function checkOptics(executablePath) {
     session = await _electron.launch({ executablePath, args:['--test-profile=' + profile], env })
     const predicate = p => p.url().includes('/dist/index.html')
     const page = session.windows().find(predicate) || await session.waitForEvent('window', {predicate})
-    await page.waitForFunction(() => document.documentElement.dataset.startup === 'done')
+    await page.locator('.entry-sheet input[name=email],.primary-navigation').first().waitFor()
+    const email = page.locator('.entry-sheet input[name=email]')
+    if (await email.isVisible()) {
+      await email.focus()
+      assert.ok(await email.evaluate(input => getComputedStyle(input).outlineStyle === 'none' &&
+        getComputedStyle(input.parentElement).boxShadow !== 'none'), 'Expected one focus ring on the field wrapper')
+    }
     const startupMs = Date.now() - start
     const runtime = await session.evaluate(({app}) => ({
       packaged: app.isPackaged, version: app.getVersion(), gpu: app.getGPUFeatureStatus().gpu_compositing,
@@ -33,7 +39,7 @@ async function checkOptics(executablePath) {
     await require('./test-session.cjs')(page)
     const nav = page.locator('.primary-navigation:not([inert])')
     const tabs = nav.locator('button')
-    const current = () => nav.locator('[aria-selected=true]').innerText()
+    const current = () => nav.locator('[aria-current=page],[aria-selected=true]').innerText()
     const [first,second] = await Promise.all([0,1].map(i=>tabs.nth(i).innerText()))
     const r = await nav.boundingBox()
     const clip = {x: Math.floor(r.x)-18,y:r.y-19,width:Math.ceil(r.width)+36,height:r.height+38}
@@ -42,6 +48,38 @@ async function checkOptics(executablePath) {
     const mouse = page.mouse
     await page.waitForTimeout(550)
     await shot('rest')
+    if (await nav.locator('.selection-highlight').count()) {
+      const button = tabs.nth(1)
+      const bounds = await button.boundingBox()
+      const center = [bounds.x+bounds.width/2, bounds.y+bounds.height/2]
+      await button.click()
+      await button.click()
+      await page.waitForTimeout(450)
+      assert.equal(await current(),second)
+      const measure = () => nav.locator('.selection-highlight').boundingBox()
+      const rest = await measure()
+      assert.ok(rest.width > 0 && rest.height > 0)
+      await mouse.move(...center)
+      await mouse.down()
+      await page.waitForTimeout(600)
+      assert.deepEqual(await measure(),rest)
+      await shot('held')
+      await mouse.move(15,240,{steps:8})
+      await mouse.up()
+      await page.waitForTimeout(400)
+      assert.equal(await current(),second)
+      await tabs.first().click()
+      await tabs.first().press('ArrowRight')
+      assert.ok(await button.evaluate(b=>document.activeElement===b))
+      await page.keyboard.press('Enter')
+      assert.equal(await current(),second)
+      await tabs.first().click()
+      await page.waitForTimeout(420)
+      assert.equal(await current(),first)
+      await shot('settled')
+      console.log('PASS toolbar click, repeat, hold, cancel and keyboard')
+      return
+    }
     await nav.evaluate(n=>{
       const lens=n.querySelector('.lg-tab-lens')
       window.sizes=[]

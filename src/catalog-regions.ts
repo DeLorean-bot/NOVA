@@ -38,7 +38,7 @@ for (const [name, code] of Object.entries({
   кнр: 'CN', 'китайская народная республика': 'CN', 'южно-африканская республика': 'ZA',
 })) names.set(name, code)
 
-function productionCountries(country: string | undefined) {
+export function productionCountries(country: string | undefined) {
   const value = normalize(country ?? '')
   const exact = names.get(value)
   if (exact) return [exact]

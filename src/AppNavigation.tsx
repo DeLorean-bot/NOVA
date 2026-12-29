@@ -7,7 +7,7 @@ import { Select } from './Select'
 import { announceMenu } from './menu-layer'
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { createPortal } from 'react-dom'
-import { ArrowDown, Bell, Clock3, X, ChevronDown, ChevronRight, Moon, Search, Settings, Sun, ThumbUp } from './icons'
+import { ArrowDown, Bell, Bookmark, Clock3, X, ChevronDown, ChevronRight, Moon, Search, Settings, Sun, ThumbUp } from './icons'
 import { SelectionHighlight } from './SelectionHighlight'
 import { PRIMARY_SECTIONS, type NavigationGroup, type Section } from './navigation-model'
 import type { AppState, Movie } from './types'
@@ -226,8 +226,51 @@ export function AppNavigation({ state, group, navigate, search, voiceSearch, sea
   </header>
 }
 
-function CatalogChoices({className, items, value, onValueChange, 'aria-label': label}: {
+function SectionOutline({ value }: { value: string }) {
+  const ref = useRef<SVGSVGElement>(null)
+  const reduced = useReducedMotion()
+  useLayoutEffect(() => {
+    const line = ref.current!
+    const group = line.parentElement!
+    const selected = group.querySelector<HTMLButtonElement>('button[aria-pressed=true]')
+    if (!selected) return
+    let lastTarget = ''
+    const place = (animate: boolean) => {
+      const width = selected.offsetWidth
+      if (!width) return
+      const target = `translate(${selected.offsetLeft}px,${selected.offsetTop}px) scaleX(${width / 120})`
+      if (lastTarget === target) return
+      lastTarget = target
+      const style = getComputedStyle(line)
+      const from = line.style.transform && animate && !reduced ? {
+        transform: style.transform, strokeDasharray: style.strokeDasharray, strokeDashoffset: style.strokeDashoffset
+      } : null
+      line.getAnimations().forEach(animation => animation.cancel())
+      line.style.transform = target
+      if (!from) return
+      // Retract before travelling so the vertical ends never cross a label.
+      const flat = { strokeDasharray:'62px 100px', strokeDashoffset:'-19px' }
+      line.animate([
+        { ...from, easing:'ease-out' },
+        { ...flat, transform:from.transform, offset:.23, easing:'cubic-bezier(.35,0,.2,1)' },
+        { ...flat, transform:target, offset:.77, easing:'ease-in-out' },
+        { transform:target, strokeDasharray:'100px 100px', strokeDashoffset:'0px' },
+      ], 460)
+    }
+    place(true)
+    const resize = new ResizeObserver(() => place(false))
+    resize.observe(group)
+    group.querySelectorAll('button').forEach(button => resize.observe(button))
+    return () => resize.disconnect()
+  }, [value, reduced])
+  return <svg ref={ref} aria-hidden="true" className="library-outline" viewBox="0 0 120 36" preserveAspectRatio="none">
+    <path pathLength="100" d="M1 14 V23 Q1 35 13 35 H107 Q119 35 119 23 V14" vectorEffect="non-scaling-stroke"/>
+  </svg>
+}
+
+function CatalogChoices({className, items, value, indicator, onValueChange, 'aria-label': label}: {
   className: string
+  indicator?: boolean
   items: {value: string; label: ReactNode}[]
   value: string
   onValueChange: (next: string) => void
@@ -248,20 +291,25 @@ function CatalogChoices({className, items, value, onValueChange, 'aria-label': l
     }}>
     {items.map(item => <button type="button" key={item.value} aria-pressed={item.value === value}
       onClick={() => { if (value !== item.value) onValueChange(item.value) }}>{item.label}</button>)}
+    {indicator && <SectionOutline value={value}/>}
   </div>
 }
 
 export function SectionNavigation({ section, navigate, taste, instant }: { section: Section; navigate: (section: Section, instant: boolean) => void; taste: () => void; instant: boolean }) {
   const items: [Section, string][] = section === 'favorites' || section === 'history' ? [['favorites',t("Коллекция")],['history',t("Недавнее")]] : section === 'search' ? [['search',t("Поиск")],['trending',t("В тренде")],['new',t("Новинки")],['films',t("Фильмы")],['series',t("Сериалы")]] : [['trending',t("В тренде")],['new',t("Новинки")],['films',t("Фильмы")],['series',t("Сериалы")]]
   return <div className="section-navigation-row"><CatalogChoices className="nova-sections"
+    indicator
     aria-label={section === 'favorites' || section === 'history' ? t("Разделы медиатеки") : t("Разделы каталога")}
-    items={items.map(([value,label]) => ({value,label}))} value={section}
+    items={items.map(([value,label]) => ({value,label:
+      value === 'favorites' ? <><Bookmark size={16}/>{label}</> :
+      value === 'history' ? <><Clock3 size={16}/>{label}</> : label
+    }))} value={section}
     onValueChange={value => navigate(value as Section, document.documentElement.dataset.input === 'keyboard')}/>
     {section === 'favorites' || section === 'history' ? <><Channels/><GlassButton className="section-extra" data-icon="Star" onClick={taste}><Star size={16} />{t("Мои оценки")}</GlassButton></> : null}</div>
 }
 
 export function PremiereNavigation({ value, change, count, instant }: { value: 'calendar' | 'following'; change: (value: 'calendar' | 'following', instant: boolean) => void; count: number; instant: boolean }) {
-  return <CatalogChoices className="nova-premieres" aria-label={t("Премьеры и отслеживание")}
+  return <CatalogChoices className="nova-premieres" indicator aria-label={t("Премьеры и отслеживание")}
     value={value} items={[{value:'calendar',label:t("Премьеры")},{value:'following',label:t("Отслеживаю") + (count ? ' · ' + count : '')}]}
     onValueChange={next => change(next === 'calendar' ? 'calendar' : 'following', document.documentElement.dataset.input === 'keyboard')}/>
 }

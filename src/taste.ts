@@ -14,9 +14,15 @@ export function genreKey(value: string) {
 export function allowedSuggestion(movie: Movie, taste: Taste=EMPTY_TASTE, excludeLiked=true) {
   return ![...taste.hidden,...taste.disliked,...(excludeLiked?taste.liked:[])].some(m=>m.id===movie.id) && !movie.genres.some(g=>taste.blockedGenres.includes(genreKey(g)))
 }
+export const episodeCount = (movie:Movie) => Object.values(movie.episodeWatch || {}).filter(seconds=>seconds>=300).length
 export function tasteModel(history: Movie[], favorites: Movie[], taste: Taste = EMPTY_TASTE, scores: Readonly<Record<number, TitleScore>> = {}) {
   const weights = new Map<string, number>()
-  const negatives = new Map<string, number>()
+  const negative=new Map<string,number>()
+  const penalize=(movie:Movie, strength:number)=>{
+    const key=movie.genres.map(genreKey).sort().join('|')
+    if(key) negative.set(key,Math.max(negative.get(key)||0,strength))
+  }
+  for(const movie of taste.disliked) if(!scores[movie.id]) penalize(movie,1)
   const references: { keys: string[]; movie: Movie; weight: number; kind: 'watched' | 'liked' | 'saved' }[] = []
   const opinions = new Set([...taste.liked, ...taste.disliked, ...taste.hidden].map(movie => movie.id))
   const hasOpinion = (movie: Movie) => opinions.has(movie.id) || scores[movie.id] !== undefined
@@ -28,11 +34,6 @@ export function tasteModel(history: Movie[], favorites: Movie[], taste: Taste = 
       weights.set(key, (weights.get(key) || 0) + weight * factor / Math.sqrt(movie.genres.length))
     })
   }
-  const subtract = (movie: Movie, weight: number) => {
-    for (const key of new Set(movie.genres.map(genreKey))) {
-      negatives.set(key, Math.min(12, (negatives.get(key) || 0) + weight))
-    }
-  }
   const date = (movie: Movie) => Date.parse(movie.lastWatchedAt || '') || 0
   const watched = history.filter(movie => (movie.watchedSeconds || 0) >= 120 && !hasOpinion(movie))
     .sort((a, b) => date(b) - date(a)).slice(0, 30)
@@ -41,21 +42,22 @@ export function tasteModel(history: Movie[], favorites: Movie[], taste: Taste = 
     const recency = date(movie) ? Math.exp(-days / 60) : 1 / (1 + index / 8)
     const seconds = movie.watchedSeconds || 0
     const fraction = movie.watchedDuration ? Math.min(1, seconds / movie.watchedDuration) : 0
-    const engagement = Math.min(4, Math.log1p(seconds / 120)) + 4 * fraction + (movie.completed ? 3 : 0)
+    const engagement = Math.min(3,Math.log2(1+episodeCount(movie))) + Math.min(4, Math.log1p(seconds / 120)) + 4 * fraction + (movie.completed ? 3 : 0)
     add(movie, engagement * recency, 'watched')
   })
   favorites.filter(movie => !hasOpinion(movie)).slice(0, 40).forEach(movie => add(movie, 2, 'saved'))
   taste.liked.filter(movie => !scores[movie.id]).slice(0, 60).forEach(movie => add(movie, 8, 'liked'))
-  taste.disliked.filter(movie => !scores[movie.id]).forEach(movie => subtract(movie, 2))
+
   for (const { movie, value } of Object.values(scores)) {
     const weight = (value - 5.5) * 2
     if (weight > 0) add(movie, weight, 'liked')
-    else subtract(movie, -weight)
+    else penalize(movie,-weight/8)
+
   }
   return {
     affinity: (movie: Movie) => {
       const keys = new Set(movie.genres.map(genreKey))
-      const genres = [...keys].reduce((score, key) => score + (weights.get(key) || 0) - (negatives.get(key) || 0), 0) / Math.sqrt(Math.max(1, keys.size))
+      const genres = [...keys].reduce((score, key) => score + 3 * Math.log1p((weights.get(key) || 0) / 3), 0) / Math.sqrt(Math.max(1, keys.size))
       const primaryKey = genreKey(movie.genres[0] || '')
       const similar = references.reduce((best, reference) => {
         const shared = reference.keys.filter(key => keys.has(key)).length
@@ -63,7 +65,8 @@ export function tasteModel(history: Movie[], favorites: Movie[], taste: Taste = 
         const overlap = shared >= 2 ? reference.weight * shared / Math.max(keys.size, reference.movie.genres.length) : 0
         return Math.max(best, primary + overlap)
       }, 0)
-      return genres + similar
+      const penalty=negative.get([...keys].sort().join('|')) || 0
+      return genres + similar * .6 - penalty
     },
     hasProfile: weights.size > 0,
     reason: (movie: Movie) => {

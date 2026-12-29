@@ -1,6 +1,6 @@
 import { Button as GlassButton } from 'glisse'
 import { Fragment, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
-import { Bookmark, ChevronDown, ChevronLeft, ChevronRight, Play, X, type LucideIcon } from 'lucide-react'
+import { Check, Bookmark, ChevronDown, ChevronLeft, ChevronRight, Play, X, type LucideIcon } from 'lucide-react'
 import { genreLabel, getLanguage, t } from './i18n'
 import { MoviePoster } from './MoviePoster'
 import { ResumeLine, resumableMovies, resumeCaption, remainingCaption } from './ResumeShelf'
@@ -107,6 +107,7 @@ type ResumeProps = {
 }
 
 type HomeLibraryProps = ResumeProps & {
+  reminder?: ReactNode
   id?: string
   compact?: boolean
   expand?: () => void
@@ -186,7 +187,7 @@ function LibraryList({ movies, render }: { movies: Movie[]; render: (movie: Movi
   </>
 }
 
-export function HomeLibrary({ id, compact = false, expand, favorites, details, history, choices, watch, busy }: HomeLibraryProps) {
+export function HomeLibrary({ reminder, id, compact = false, expand, favorites, details, history, choices, watch, busy }: HomeLibraryProps) {
   const watching = resumableMovies(history)
   const watchedIds = new Set(watching.map(movie => movie.id))
   const series = favorites.filter(movie => movie.type === 'series' && !watchedIds.has(movie.id))
@@ -205,7 +206,7 @@ export function HomeLibrary({ id, compact = false, expand, favorites, details, h
     <LibraryGroup hasItems={watching.length > 0 || !expand} label={resumeHeading} icon={Play} compact={compact} expand={expand}>
       {watching.length ? <LibraryList movies={watching} render={movie => {
         const { quality, progress, episodeLabel, episodeShort } = resumeInfo(movie, tracks.get(movie.id))
-        return <button data-resume-id={movie.id} className="home-library-item home-library-resume" key={movie.id}
+        return <div className="resume-with-action" key={movie.id}><button data-resume-id={movie.id} className="home-library-item home-library-resume"
           type="button" disabled={busy != null} aria-busy={busy === movie.id} onClick={() => watch(movie)}>
           <span className="home-library-art"><MoviePoster movie={movie} decorative/></span>
           <span className="home-library-copy">
@@ -217,6 +218,10 @@ export function HomeLibrary({ id, compact = false, expand, favorites, details, h
             <ResumeLine movie={movie}/>
           </span>
         </button>
+        {window.kadr && <button className="resume-done" type="button" title={getLanguage()==='en'?'Mark as watched':'Уже просмотрено'}
+          aria-label={(getLanguage()==='en'?'Mark as watched · ':'Уже просмотрено · ')+title(movie)}
+          onClick={()=>void window.kadr?.markWatched(movie.id,true)}><Check size={15}/></button>}
+        </div>
       }}/> : <p className="home-library-empty">{t('Нет незавершённых просмотров')}</p>}
     </LibraryGroup>
     {(series.length > 0 || expand) && <LibraryGroup hasItems={series.length > 0} label={favoriteHeading} icon={Bookmark} compact={compact} expand={expand}>
@@ -227,6 +232,7 @@ export function HomeLibrary({ id, compact = false, expand, favorites, details, h
         <span className="home-library-text">{title(movie)}</span>
       </button>}/>
     </LibraryGroup>}
+    {!compact && reminder}
   </aside>
 }
 

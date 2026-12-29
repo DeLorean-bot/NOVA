@@ -528,7 +528,10 @@
       const viewingEpisode = episode > 0 && (season > 0 || !list('seasons').length)
         ? { season: season || 1, episode } : undefined;
       parent.postMessage({
-        type: 'nova:vibix-progress', time, duration, episode: viewingEpisode, finalEpisode: state.finalEpisode === true, ended: event === 'end',
+        type: 'nova:vibix-progress', time, duration, episode: viewingEpisode,
+        seasonFinale: Boolean(viewingEpisode && (!state.browsingSeason || state.browsingSeason===active('seasons')) &&
+          episode===Math.max(...list('episodes').map(item=>Number(item.label?.match(/\d+/)?.[0])))),
+        finalEpisode: state.finalEpisode === true, ended: event === 'end',
         voice: active('audio') || track,
         quality: active('quality') || quality,
       }, mobileOrigin);

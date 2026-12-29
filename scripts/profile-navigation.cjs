@@ -16,7 +16,7 @@ async function measure(executablePath, play) {
   try {
     const predicate = p => p.url().includes('/dist/index.html')
     const page = app.windows().find(predicate) || await app.waitForEvent('window',{predicate})
-    await page.waitForFunction(() => document.documentElement.dataset.startup === 'done')
+    await page.locator('.entry-sheet input[name=email],.primary-navigation').first().waitFor()
     console.log('introMs', Date.now()-start)
     assert.ok(await app.evaluate(({app}) => app.isPackaged))
     await require('./test-session.cjs')(page)
@@ -58,6 +58,7 @@ async function measure(executablePath, play) {
     }, {nav,play}))
   } finally {
     await app.close()
+    fs.rmSync(profile, { recursive:true, force:true, maxRetries:3 })
   }
 }
 

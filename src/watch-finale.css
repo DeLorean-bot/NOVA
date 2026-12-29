@@ -25,18 +25,6 @@
   height: 100%;
   padding: clamp(48px, 8vh, 76px) var(--finale-inset) clamp(20px, 4vh, 48px);
 }
-.app .watch-finale .finale-dismiss {
-  position: absolute;
-  z-index: 2;
-  top: 16px;
-  inset-inline-end: var(--finale-inset);
-  width: 38px;
-  height: 38px;
-  border-radius: 9px;
-  background: #141518b3;
-  color: #f7f7f8 !important;
-}
-.app .watch-finale .finale-dismiss:hover { background: #27292dd9; }
 .finale-trailer {
   grid-row: 1;
   justify-self: center;
@@ -66,43 +54,53 @@
   outline: 0;
 }
 .finale-stage:has(.finale-trailer[data-preview=true]) .finale-next h1 { font-size: clamp(22px, 3vw, 40px); -webkit-line-clamp: 1; }
-.finale-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
-.app .watch-finale .finale-actions button { min-height: 42px; border-radius: 10px; }
-.app .watch-finale .finale-actions .primary-button { background: #f3f2f0 !important; color: #17191c !important; }
-.app .watch-finale .finale-actions .primary-button:hover:not(:disabled) { background: #fff !important; }
-.app .watch-finale .finale-actions .quiet-button { background: #ffffff19; color: #f7f7f8 !important; }
-.app .watch-finale .finale-actions .quiet-button:hover, .app .watch-finale .finale-actions .quiet-button[aria-pressed=true] { background: #ffffff2c; }
-.finale-actions .finale-bookmark { min-width: 42px; padding-inline: 8px; justify-content: center; }
-.finale-error { margin: 8px 0 0; max-width: 38ch; color: #e6e7ea; font-size: 12px; line-height: 1.5; }
-.watch-finale .finale-glass { border: 1px solid var(--menu-rim); background: var(--menu-glass); color: var(--fg); box-shadow: var(--menu-drop-shadow); backdrop-filter: var(--menu-blur); }
-.watch-finale button.finale-glass:hover { background: var(--menu-glass-hover); }
-.finale-rating { display: flex; align-items: center; gap: 10px; width: min(29vw, 340px); min-width: 220px; padding: 8px 12px 8px 8px; border-radius: 13px; text-align: left; cursor: pointer; }
-.finale-poster { display: grid; width: 36px; aspect-ratio: 2 / 3; overflow: hidden; border-radius: 6px; flex: none; }
-.finale-poster img { width: 100%; height: 100%; object-fit: cover; }
-.finale-poster .poster-unavailable > span { display: none; }
-.finale-rating-copy { display: grid; flex: 1; gap: 3px; min-width: 0; }
-.finale-rating-copy strong { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13px; }
-.finale-rating-copy > span { color: var(--secondary); font-size: 12px; }
-.finale-rating-star { color: var(--accent); font-size: 16px; }
-
-.finale-score-view { position: absolute; z-index: 3; inset: 0; display: grid; place-items: center; padding: 20px; background: #0c0d10a8; }
-.finale-score-content { width: min(100%, 520px); padding: 24px; border-radius: 26px; }
-.finale-score-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
-.watch-finale .finale-score-heading h2 { margin: 0; outline: 0; font-size: 19px; line-height: 1.25; }
-.finale-score-heading p { margin: 5px 0 0; color: var(--secondary); font-size: 13px; overflow-wrap: anywhere; }
-.finale-stars { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 3px; margin-top: 14px; }
-.watch-finale .finale-stars button { min-height: 44px; padding: 0; border: 0; border-radius: 14px; color: var(--muted); background: transparent; font-size: clamp(16px, 4vw, 25px); cursor: pointer; }
-.watch-finale .finale-stars button.filled { color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
-@media (max-width: 500px) { .finale-stars { grid-template-columns: repeat(5, 1fr); } }
-@media (prefers-reduced-motion: no-preference) {
-  .watch-finale .finale-stars button { transition: background .16s, transform .16s; }
+.finale-actions { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-top:18px }
+.app .watch-finale button.finale-control {
+  display:inline-flex; align-items:center; justify-content:center; gap:9px;
+  box-sizing:border-box; height:46px; padding:0 19px; border:0; border-radius:15px;
+  font:inherit; font-size:14px; font-weight:600; line-height:1.25;
+  color:white; background:rgba(55,60,68,.58); backdrop-filter:blur(18px) saturate(125%);
+  box-shadow:inset 0 1px 0 #ffffff16,0 3px 12px #0002; cursor:pointer;
 }
-.finale-stars button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.finale-score-number { display: block; min-height: 18px; margin-block-start: 4px; color: var(--secondary); font-size: 12px; line-height: 18px; font-variant-numeric: tabular-nums; }
-
+.app .watch-finale .finale-control svg {flex:none; stroke-width:1.85}
+.app .watch-finale button.finale-play {background:#396af2; padding-inline:22px; backdrop-filter:none}
+.app .watch-finale button.finale-bookmark {width:46px;padding:0}
+.app .watch-finale button.finale-bookmark[aria-pressed=true] {background:#d9e7ff; color:#153370}
+.app .watch-finale button.finale-dismiss {
+  position:absolute; z-index:2; top:16px; inset-inline-end:var(--finale-inset);
+  width:40px; height:40px; padding:0; border-radius:50%; background:#11151a8c;
+}
+.app .watch-finale button.finale-rating {
+  display:grid; grid-template-columns:32px minmax(0,1fr) 20px; gap:12px; align-items:center;
+  width:clamp(240px,24vw,318px); height:64px; padding:8px 16px 8px 8px;
+  border-radius:18px; text-align:left; background:#191c23ad;
+}
+.finale-poster {display:grid;width:32px;height:48px;overflow:hidden;border-radius:10px}
+.finale-poster img { width:100%; height:100%; object-fit:cover }
+.watch-finale .finale-poster .poster-unavailable {position:static;display:grid;place-items:center;padding:0;width:100%;height:100%;background:#ffffff10;color:#c1c6d1}
+.finale-poster .poster-unavailable .poster-caption {display:none}
+.watch-finale .finale-poster .poster-unavailable :is(.material-symbol,svg) {width:16px;height:16px;font-size:16px}
+.finale-rating-copy {display:grid; gap:4px; min-width:0}
+.finale-rating-copy strong {overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:14px}
+.finale-rating-copy > span {color:#d6d8df;font-size:12px;font-weight:500}
+.finale-rating-star {color:#ffcc64}
+.app .watch-finale .finale-control:focus-visible {outline:2px solid white;outline-offset:4px}
+.app .watch-finale .finale-control:disabled {opacity:.76;cursor:progress}
+@media (hover:hover) {
+  .app .watch-finale button.finale-control:hover:enabled {background:#555c69aa}
+  .app .watch-finale button.finale-play:hover:enabled {background:#4b7bff}
+  .app .watch-finale button.finale-bookmark[aria-pressed=true]:hover {background:white}
+}
+.app .watch-finale button.finale-control:active:enabled {filter:brightness(.84)}
+@media (prefers-reduced-motion:no-preference) {
+  :root:not([data-motion=off]) .watch-finale .finale-control {transition:background-color .16s,filter .12s}
+  :root:not([data-motion=off]) .finale-spinner {animation:finale-spin .85s linear infinite}
+}
+@keyframes finale-spin {to{transform:rotate(1turn)}}
+.finale-error { margin:8px 0 0; max-width:38ch; color:#e6e7ea; font-size:12px; line-height:1.5 }
 @media (max-width: 740px) {
   .finale-dock { grid-template-columns: minmax(0, 1fr); gap: 12px; }
-  .finale-rating { width: min(100%, 300px); }
+  .app .watch-finale button.finale-rating { width: min(100%, 300px); }
   .post-playback .feedback-toast.nl-feedback { bottom: max(118px, calc(4vh + 90px)); }
 }
 @media (max-height: 640px) {
@@ -111,5 +109,22 @@
   .finale-actions { margin-top: 10px; }
 }
 @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
-  .watch-finale .finale-glass { background: var(--menu-solid); backdrop-filter: none; }
+  .app .watch-finale button.finale-control:not(.finale-play) { background:#282c34;color:white; backdrop-filter: none; }
 }
+
+.credits-vote {position:absolute;inset:0;display:grid;place-items:center;background:#0c0e12f2;backdrop-filter:blur(25px);color:#fff;z-index:3}
+.credits-main {width:min(620px,94%);text-align:center;padding-bottom:5vh}
+.credits-main h2 {font-size:clamp(23px,3vw,38px);margin:0;outline:none;letter-spacing:-.035em}
+.credits-main p {max-width:85%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:0 auto 12px;color:#ffffffad}
+.credits-vote :is(.credits-expand,.credits-skip,.credits-close) {display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:22px;color:#ffffffce;background:#ffffff0d;min-height:38px;padding:0 16px;font-size:13px;cursor:pointer}
+.credits-vote .credits-skip {margin-top:16px}
+.credits-vote .credits-reject {margin-left:6px;background:transparent;color:#c7c9d2}
+.credits-vote .credits-close {position:fixed;top:48px;right:20px;width:38px;padding:0}
+.credits-vote .credits-expand {position:absolute;bottom:calc(30px + min(191.25px,15.75vw,23.625vh));right:20px}
+.credits-vote :is(.credits-expand,.credits-skip,.credits-close):hover {background:#ffffff21;color:white}
+@media(max-height:600px),(max-width:860px){.credits-main{width:66%;margin-right:30%}.credits-vote .credits-expand{padding:0 9px;font-size:11px}}
+@media(prefers-reduced-motion:no-preference){
+  :root:not([data-motion=off]) .credits-main {animation:credits-in .32s .1s ease-out both}
+  :root:not([data-motion=off]) .credits-expand {animation:credits-in .18s .3s ease-out both}
+}
+@keyframes credits-in {from{opacity:0;transform:translateY(10px)}}

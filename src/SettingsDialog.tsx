@@ -106,6 +106,12 @@ export default function SettingsDialog({ navStyle, changeNavStyle, state, change
           </div>
           <div className="setting-row"><div className="setting-copy"><h3>{t('Анимации интерфейса')}</h3></div><GlassToggle label={t('Анимации интерфейса')} checked={state.motion} change={changeMotion}/></div>
           <div className="setting-row"><div className="setting-copy"><h3>{t('Фон профиля')}</h3><p>{t('Размытая аватарка в баннере')}</p></div><GlassToggle label={t('Фон профиля')} checked={state.glassBackground} change={changeBackground}/></div>
+          {window.kadr?.autoNext && <div className="setting-row">
+            <div className="setting-copy"><h3>{getLanguage()==='en'?'Autoplay next episode':'Автопереход к следующей серии'}</h3>
+              <p>{getLanguage()==='en'?'During the credits, within the same season':'На титрах, в пределах одного сезона'}</p></div>
+            <GlassToggle label={getLanguage()==='en'?'Autoplay next episode':'Автопереход к следующей серии'} checked={state.autoNext!==false}
+              change={enabled=>window.kadr!.autoNext(enabled)}/>
+          </div>}
           {window.kadr?.discordStatus && <DiscordSetting/>}
         </section>}
         {section === 'community' && state.community?.configured && <CommunitySettings preferences={state.community} focus={communityFocus} onChange={changeCommunity}/>}

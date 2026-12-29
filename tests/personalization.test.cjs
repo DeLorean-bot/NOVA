@@ -74,6 +74,8 @@ test('completion requires actual film coverage; replays, seeks and a series epis
   assert.equal(film.watchedSeconds,300); assert.equal(film.completed,false); assert.deepEqual(film.watchedRanges,[[0,10]]);
   const jumped=watchProgress(film,video(10),video(990),4); assert.deepEqual(jumped,film);
   for(let i=10;i<860;i+=10) film=watchProgress(film,video(i),video(i+10),10);
+  assert.equal(film.completed,false, '85% alone does not mean the story ended');
+  film=watchProgress(film,video(860),{...video(870),credits:true},10);
   assert.equal(film.completed,true);
   const episode=watchProgress({id:2,type:'series'},video(0),video(10),10); assert.equal(episode.completed,false);
 });

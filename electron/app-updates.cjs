@@ -76,6 +76,25 @@ function createAppUpdates({ updater, lookup, openExternal, publish, announce = (
     pollTimer.unref();
   }
 
+  // Keep the updater alive until the verified download has armed its quit handler.
+  async function finishDownload(progress, cancelled) {
+    if (!updater || !request || disposed || state.phase==='installing') return
+    const current = request
+    async function wait(ms) {
+      let timer
+      try {
+        await Promise.race([current, cancelled, new Promise(resolve => { timer=setTimeout(resolve,ms) })])
+      } finally { clearTimeout(timer) }
+    }
+    if (state.phase !== 'downloading') await wait(2500)
+    if (state.phase !== 'downloading' || disposed) return
+    const tick = () => progress(state.progress)
+    tick()
+    const interval = setInterval(tick,500)
+    try { await wait(90000) }
+    finally { clearInterval(interval) }
+  }
+
   function apply() {
     if (state.phase === 'external') return openExternal(release.url);
     if (state.phase === 'ready') {
@@ -84,7 +103,7 @@ function createAppUpdates({ updater, lookup, openExternal, publish, announce = (
     }
   }
 
-  return { get state() { return state; }, start, check, reconnect, apply, dispose() {
+  return { get state() { return state; }, start, check, reconnect, apply, finishDownload, dispose() {
     disposed = true;
     clearInterval(pollTimer);
     clearTimeout(retryTimer);

@@ -66,9 +66,11 @@ contextBridge.exposeInMainWorld('kadr', {
   browse: (type, page = 1, options) => invoke('browse', type, page, options),
   episodeEnded: () => invoke('episode-ended'),
   castCredits: id => invoke('cast-credits', id),
+  rejectCredits:id=>invoke('reject-credits',id),
+  markWatched: (id,done) => invoke('mark-watched',id,done),
   finishSeries: id => invoke('finish-series', id),
   onWatchFinished: listener => {
-    const finished = (_, movie) => listener(movie);
+    const finished = (_, movie, season, final, rated, detected) => listener(movie, season, final, rated, detected);
     ipcRenderer.on('kadr:watch-finished', finished);
     return () => ipcRenderer.removeListener('kadr:watch-finished', finished);
   },
@@ -80,7 +82,6 @@ contextBridge.exposeInMainWorld('kadr', {
   posterStatus: (id,size) => invoke('poster-status',id,size),
   onFeedback: listener => {const fn=(_,notice)=>listener(notice);ipcRenderer.on('kadr:feedback',fn);return()=>ipcRenderer.removeListener('kadr:feedback',fn)},
   tasteGenres: (genres, blocked) => invoke('taste-genres', genres, blocked),
-  filmMenu: movie => invoke('film-menu', movie),
   recommendationsSeen: ids => invoke('recommendations-seen', ids),
   upcoming: () => invoke('upcoming'),
   details: movie => invoke('details', movie),
@@ -130,6 +131,7 @@ contextBridge.exposeInMainWorld('kadr', {
   updateProfile: patch => invoke('profile', patch),
   theme: mode => invoke('theme', mode),
   language: value => invoke('language', value),
+  autoNext: enabled=>invoke('auto-next',enabled),
   motion: enabled => invoke('motion', enabled),
   glassBackground: enabled => invoke('glass-background', enabled),
   sidebar: collapsed => invoke('sidebar', collapsed),

@@ -35,7 +35,7 @@ export function useAccount() {
   return user
 }
 
-export function useLive() {
+export function useLive(trendingOnly = false) {
   const [data,setData] = useState<Live>()
   const [loading,setLoading] = useState(false)
   const [failed,setFailed] = useState(false)
@@ -51,19 +51,26 @@ export function useLive() {
     const refresh = async () => {
       if (document.hidden || busy) return
       busy = true
-      setLoading(true)
+      if (!trendingOnly) setLoading(true)
       try {
         const result = await client.rpc('nova_live').abortSignal(AbortSignal.timeout(12000))
         if (!active) return
         if (result.error) throw result.error
-        setFailed(false)
-        setData(result.data)
-        setUpdated(Date.now())
+        if (trendingOnly) {
+          // Catalogue subscribers only care when the ranking actually changes.
+          const trending: number[] = result.data?.trending ?? []
+          setData(previous => previous?.trending.length === trending.length &&
+            trending.every((id,index) => id === previous.trending[index]) ? previous : {trending})
+        } else {
+          setFailed(false)
+          setData(result.data)
+          setUpdated(Date.now())
+        }
       } catch {
-        if (active) setFailed(true)
+        if (active && !trendingOnly) setFailed(true)
       } finally {
         busy = false
-        if (active) setLoading(false)
+        if (active && !trendingOnly) setLoading(false)
       }
     }
     reload.current = refresh
@@ -75,7 +82,7 @@ export function useLive() {
       clearInterval(timer)
       document.removeEventListener('visibilitychange',refresh)
     }
-  }, [user === undefined, user?.id])
+  }, [user === undefined, user?.id, trendingOnly])
   return {data,refresh:() => reload.current(),loading,failed,updated}
 }
 
