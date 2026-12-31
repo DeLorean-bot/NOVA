@@ -74,7 +74,7 @@
     background-color:color-mix(in srgb,var(--fg) 8%,var(--pill-bg)) !important;
   }
   .app.kadr-topnav .app-header[data-scrolled=true]::before,
-  .app.kadr-topnav .catalog-scene[data-home=true]:has(.catalog-content[data-scrolled])::before {
+  .app.kadr-topnav .catalog-scene[data-home=true][data-scrolled]::before {
     background:linear-gradient(to bottom, color-mix(in srgb,var(--canvas) 40%,transparent),color-mix(in srgb,var(--canvas) 16%,transparent));
     -webkit-backdrop-filter:blur(14px);
     backdrop-filter:blur(14px);

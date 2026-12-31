@@ -1,3 +1,4 @@
+import { useRatingProfile } from '../../src/useRatingProfile'
 import { RateLater, Stars, SeasonRating, seasonVotes } from '../../src/TitleRating'
 import { useRecommendationFeedback, RecommendationFeedback, type FeedbackControls } from '../../src/RecommendationFeedback'
 import { accountKey } from '../../src/accountStorage'
@@ -667,13 +668,15 @@ function App() {
     .sort((a,b) => genreLabel(a).localeCompare(genreLabel(b), getLanguage())), [catalogMovies, english])
   const pickFeedback = useRecommendationFeedback(position.page==='home' && !item && homeGenre===ALL_GENRES)
   const scoreMovie=(movie:Movie,value:number)=>setLibrary(old=>({...old,scores:{...old.scores,[movie.id]:{movie,value}}}))
+  const ratingSources=useMemo(()=>[library.recent,library.saved,series.movies],[library.recent,library.saved,series.movies])
+  const learned=useRatingProfile(library.scores,library.taste,pickFeedback.savedVotes,ratingSources)
   const personal = useMemo(() => {
     if (!library.recent.some(item => item.watchedSeconds && item.watchedSeconds >= 120) &&
-        !Object.keys(library.scores).length && !library.saved.length && !library.taste.liked.length) return []
+        !Object.keys(learned).length && !pickFeedback.profile.length && !library.saved.length && !library.taste.liked.length) return []
     const pool = [...films.movies, ...series.movies].filter(movie=>!viewing.excluded.has(movie.id))
     return recommendations(pool, library.recent, library.saved, Math.floor(Date.now() / 86400000),
-      library.taste.seen, library.taste, library.scores, pickFeedback.profile).slice(0, 6)
-  }, [films.movies, series.movies, viewing.excluded, library, pickFeedback.profile])
+      library.taste.seen, library.taste, learned, pickFeedback.profile).slice(0, 6)
+  }, [films.movies, series.movies, viewing.excluded, library, learned, pickFeedback.profile])
   const {data: audience} = useLive(true)
   const [ratedIds,setRatedIds] = useState<number[]>([])
   useEffect(() => {

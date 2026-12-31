@@ -1,7 +1,10 @@
 import { Welcome } from './Welcome'
 import React, { lazy, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
-import App from './App'
+const loadApp=()=>import('./App')
+const App=lazy(loadApp)
+// Start parsing the library only once the access screen can paint.
+window.requestIdleCallback(()=>void loadApp().catch(()=>{}),{timeout:900})
 import '@fontsource-variable/geologica'
 import './style.css'
 import './themes.css'

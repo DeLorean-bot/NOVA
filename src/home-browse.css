@@ -16,7 +16,7 @@
 }
 .kadr-topnav .catalog-scene[data-home=true] { --home-toolbar-height: 40px; }
 .catalog-scene[data-sidebar-compact=true] { --home-rail-width: 52px; }
-.workspace:has(.tabbar) .catalog-scene[data-home=true] { --home-top: calc(var(--nav-height, 76px) + 56px); }
+.workspace[data-tabs=true] .catalog-scene[data-home=true] { --home-top: calc(var(--nav-height, 76px) + 56px); }
 .kadr-topnav .catalog-scene[data-home=true] > .catalog-content {
   padding-top: calc(var(--home-content-top) + var(--nav-spacing, 14px));
   scroll-padding-top: calc(var(--home-content-top) + var(--nav-spacing, 14px));

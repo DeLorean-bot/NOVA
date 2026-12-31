@@ -79,3 +79,37 @@
 [data-invalid=true] .entry-sheet label>span{box-shadow:inset 0 0 0 1px #ffaba588}
 [data-invalid=true] .entry-sheet p[role]{color:#ffe2de}
 @media(prefers-reduced-motion:reduce){.entry-loading,.entry-sheet .entry-primary i{display:none}}
+
+/* Login interaction is intentionally independent of the video renderer. */
+.nova-entry .entry-switch{margin-bottom:21px}
+.entry-sheet label>span{transition:background .18s,box-shadow .2s}
+.entry-sheet label>span:focus-within{background:#16355b59}
+.entry-sheet label>span:focus-within>svg{color:#a9d7ff}
+.entry-logo{position:relative}
+.entry-logo i{position:absolute;inset:0;display:flex;justify-content:center;align-items:center;gap:10px;opacity:0}
+.entry-logo b{width:19px;height:7px;border-radius:2px 2px 8px 8px;background:#ffe5df;transform:rotate(22deg)}
+.entry-logo b+b{transform:rotate(-22deg)}
+[data-angry=true] .entry-logo i{opacity:1}
+[data-angry=true] .entry-logo img{opacity:0}
+[data-angry=true] .entry-sheet{background-color:#47142142}
+.entry-sheet .entry-other{background:#c8dcff10;box-shadow:inset 0 0 0 1px #d9e6ff3b}
+.nova-pair{font-variant-numeric:tabular-nums}
+.nova-pair .entry-qr{width:min(100%,210px);margin:12px auto 15px}
+.nova-pair strong{display:block;font-size:20px;letter-spacing:.09em;margin-bottom:7px;user-select:text}
+.nova-pair b{font-size:18px;letter-spacing:.08em;color:#b8ddff}
+.nova-pair p{margin:5px 0 10px}
+.nova-security form{max-width:100%;display:grid;gap:10px}
+.nova-security video{max-height:250px;object-fit:contain;background:#0c1222}
+@media(prefers-reduced-motion:no-preference){
+  :root:not([data-motion=off]) .entry-logo :is(img,i){transition:opacity .18s,transform .18s}
+  :root:not([data-motion=off]) .entry-sheet:has(input:focus) .entry-logo img{transform:translateY(-2px) scale(1.06)}
+  :root:not([data-motion=off]) .entry-sheet form{animation:nova-form-in .25s cubic-bezier(.2,.65,.28,1)}
+  :root:not([data-motion=off]) [data-invalid=true] .entry-logo{animation:nova-logo-no .4s ease-out}
+  :root:not([data-motion=off]) [data-invalid=true] .entry-sheet form{animation:nova-no .32s ease-out}
+  :root:not([data-motion=off]) .entry-sheet button:active:not(:disabled){transform:scale(.974)}
+  :root:not([data-motion=off]) .entry-sheet button{transition:transform .18s ease-out,background-color .18s}
+}
+@keyframes nova-form-in{from{opacity:.25;transform:translateY(7px)}}
+@keyframes nova-no{25%,70%{transform:translateX(-4px)}45%{transform:translateX(4px)}85%{transform:translateX(2px)}}
+@keyframes nova-logo-no{25%,70%{transform:rotate(-7deg)}45%{transform:rotate(8deg)}}
+@media(prefers-reduced-motion:reduce){.entry-sheet label>span{transition:none}}

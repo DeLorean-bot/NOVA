@@ -1,3 +1,4 @@
+import {saveSeason,seasonVotes} from './useRatingProfile'
 import { useState } from 'react'
 import { Star, X } from 'lucide-react'
 import { useLanguage } from './i18n'
@@ -5,6 +6,7 @@ import { accountKey } from './accountStorage'
 import { episodeCount } from './taste'
 import type { Movie, TitleScore } from './types'
 import './title-rating.css'
+export {seasonVotes}
 
 export function Stars({value=0,rate,large=false}:{value?:number;rate:(n:number)=>void;large?:boolean}) {
   const [hover,setHover]=useState(0)
@@ -51,14 +53,6 @@ export function RateLater({history,scores,rate}:{history:Movie[];scores:Record<n
   </section>
 }
 
-function seasonKey(id:number) { return accountKey('nova.seasons.'+id) }
-export function seasonVotes(id:number):Record<number,number> {
-  try {
-    const rows=JSON.parse(localStorage.getItem(seasonKey(id))||'{}')
-    return Object.fromEntries(Object.entries(rows).filter(([s,v])=>Number(s)>0 && Number.isInteger(+s) && typeof v==='number' && Number.isInteger(v) && v>=1 && v<=10)) as Record<number,number>
-  } catch { return {} }
-}
-
 export function SeasonRating({movie,season,overall,final=false,large=false,rate,done}:{
   movie:Movie;season?:number;overall?:number;final?:boolean;large?:boolean;rate:(value:number)=>void;done?:()=>void
 }) {
@@ -79,10 +73,9 @@ export function SeasonRating({movie,season,overall,final=false,large=false,rate,
     </select>}
     <Stars key={selected} large={large} value={selected?votes[selected]:overall} rate={value=>{
       if(!selected){rate(value);return}
-      const next={...seasonVotes(movie.id),[selected]:value}
-      try {localStorage.setItem(seasonKey(movie.id),JSON.stringify(next))}
+      try {setVotes(saveSeason(movie,selected,value))}
       catch {setFailed(true);return}
-      setVotes(next);setFailed(false);done?.()
+      setFailed(false);done?.()
     }}/>
     {failed && <small role="alert">{en?'Could not save rating':'Не удалось сохранить оценку'}</small>}
   </div>

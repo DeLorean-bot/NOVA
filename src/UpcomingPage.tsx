@@ -1,3 +1,6 @@
+import { preferences, type RecommendationVote } from './viewerPreferences'
+import { genreKey } from './taste'
+import type { Scores } from './ratingProfile'
 import { Button as GlassButton } from 'glisse'
 import { getLanguage, t } from './i18n'
 import { PosterHover } from './PosterHover'
@@ -24,7 +27,7 @@ async function loadCalendar(force = false) {
   return calendarRequest
 }
 
-export function UpcomingPage({ items, follow, remove, check, detail, taste, history, favorites, selectedTab, onTabChange, hideNavigation = false }: { items: Release[]; follow: (m: Movie) => Promise<unknown>; remove: (id: number) => Promise<unknown>; check: () => Promise<unknown>; detail: (m: Movie) => void; taste:Taste;history:Movie[];favorites:Movie[]; selectedTab?: 'calendar' | 'following'; onTabChange?: (tab: 'calendar' | 'following') => void; hideNavigation?: boolean }) {
+export function UpcomingPage({ scores,votes,items, follow, remove, check, detail, taste, history, favorites, selectedTab, onTabChange, hideNavigation = false }: { scores:Scores; votes:readonly RecommendationVote[]; items: Release[]; follow: (m: Movie) => Promise<unknown>; remove: (id: number) => Promise<unknown>; check: () => Promise<unknown>; detail: (m: Movie) => void; taste:Taste;history:Movie[];favorites:Movie[]; selectedTab?: 'calendar' | 'following'; onTabChange?: (tab: 'calendar' | 'following') => void; hideNavigation?: boolean }) {
   const [localTab, setLocalTab] = useState<'calendar' | 'following'>('calendar')
   const tab = selectedTab ?? localTab, setTab = onTabChange ?? setLocalTab
   const [movies, setMovies] = useState<Movie[]>(() => calendarCache?.movies ?? []), [busy, setBusy] = useState(!calendarCache), [error, setError] = useState('')
@@ -47,9 +50,16 @@ export function UpcomingPage({ items, follow, remove, check, detail, taste, hist
     if (tab === 'calendar' && (!calendarCache || Date.now() - calendarCache.at >= 15 * 60_000)) void load()
   }, [tab])
   useConnectionRetry(tab, tab === 'calendar' && Boolean(error), busy, () => void load(true))
-  const model=useMemo(()=>tasteModel(history,favorites,taste),[history,favorites,taste])
   const available=movies.filter(m=>allowedSuggestion(m,taste,false))
-  const personal=available.filter(m=>model.affinity(m)>0||taste.liked.some(l=>l.id===m.id)).sort((a,b)=>(model.affinity(b)+(taste.liked.some(m=>m.id===b.id)?30:0))-(model.affinity(a)+(taste.liked.some(m=>m.id===a.id)?30:0))||a.premiereDate!.localeCompare(b.premiereDate!)).slice(0,6)
+  const model=useMemo(()=>tasteModel(history,favorites,taste,scores),[history,favorites,taste,scores])
+  const personal=useMemo(()=>{
+    const feedback=preferences(history,taste,scores,votes)
+    const liked=new Set(taste.liked.map(m=>m.id))
+    return movies.filter(m=>allowedSuggestion(m,taste,false)&&!feedback.rejected.has(m.id))
+      .map(movie=>({movie,rank:model.affinity(movie)+feedback.boost(movie,movie.genres.map(genreKey))+(liked.has(movie.id)?30:0)}))
+      .filter(row=>row.rank>0).sort((a,b)=>b.rank-a.rank||a.movie.premiereDate!.localeCompare(b.movie.premiereDate!))
+      .slice(0,6).map(row=>row.movie)
+  },[movies,history,model,taste,scores,votes])
   return <section className="upcoming-page" data-state={busy ? 'loading' : error ? 'error' : 'ready'}><div className="section-heading">{!hideNavigation && <h1>{t("Скоро выйдет")}</h1>}{!hideNavigation && <div className="upcoming-tabs" role="tablist" aria-label={t("Премьеры и отслеживание")}><button role="tab" aria-selected={tab === 'calendar'} onClick={() => setTab('calendar')}>{t("Премьеры")}</button><button role="tab" aria-selected={tab === 'following'} onClick={() => setTab('following')}>{t("Отслеживаю")}{items.length > 0 && <span>{items.length}</span>}</button></div>}</div>
     {tab === 'following' ? <ReleaseList items={items} follow={follow} remove={remove} check={check} watch={detail} /> : <div role="tabpanel">
       <p className="premiere-note">{t("Ближайшие мировые премьеры по данным Wikidata. Даты могут меняться. Уведомление придёт, когда появится плеер.")}</p>

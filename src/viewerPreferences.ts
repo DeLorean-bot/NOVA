@@ -12,6 +12,7 @@ export function preferences(history:Movie[],taste:Taste,scores:Readonly<Record<n
   const rejected = new Set<number>()
   const origins = new Map<string,number>(), positives = new Map<string,number>()
   const patterns = new Map<string,number>()
+  for(const g of taste.genres) positives.set(genreKey(g),.8)
   let series=0, films=0, known=0, cis=0
   function add(movie:Pick<RecommendationVote,'country'|'type'>, weight:number) {
     if (movie.type==='series') series+=weight
@@ -22,7 +23,10 @@ export function preferences(history:Movie[],taste:Taste,scores:Readonly<Record<n
     if (matchesRegions(movie.country,['cis'])) cis+=weight
     for(const code of codes) origins.set(code,(origins.get(code)||0)+weight/codes.length)
   }
-  function dislike(movie:RecommendationVote|Movie) {
+  function dislike(movie:RecommendationVote|Movie,strength=1) {
+    for(const g of new Set(movie.genres.map(genreKey))){
+      positives.set(g,(positives.get(g)||0)-strength*.55/Math.sqrt(movie.genres.length))
+    }
     const combination=signature(movie)
     if(combination) patterns.set(combination,(patterns.get(combination)||0)+1)
   }
@@ -45,12 +49,12 @@ export function preferences(history:Movie[],taste:Taste,scores:Readonly<Record<n
   for(const m of taste.disliked) if(!scores[m.id]) dislike(m)
   for(const {movie,value} of Object.values(scores)) {
     if(value>=6) add(movie,(value-5)*.32)
-    if(value<=4) dislike(movie)
+    if(value<=5) dislike(movie,(5.5-value)/4.5)
   }
   votes.forEach((vote,index)=>{
     if(explicit.has(vote.id)) return
-    if(vote.value<0) { rejected.add(vote.id); dislike(vote); return }
-    const weight=Math.exp(-index/32)
+    if(vote.value<0) { rejected.add(vote.id); dislike(vote,.25+.75*Math.exp(-index/32)); return }
+    const weight=.25+.75*Math.exp(-index/32)
     if(!counted.has(vote.id)) add(vote,.65*weight)
     for(const g of new Set(vote.genres.map(genreKey))) positives.set(g,(positives.get(g)||0)+weight/Math.sqrt(vote.genres.length))
   })

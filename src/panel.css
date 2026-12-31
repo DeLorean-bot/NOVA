@@ -97,8 +97,8 @@
 .kadr-topnav .page-frame { padding-top: calc(var(--nav-height) + var(--nav-spacing)); scroll-padding-top: calc(var(--nav-height) + 16px); }
 .kadr-topnav .tabbar { position: absolute; inset: var(--nav-height) 20px auto; z-index: 5; height: 40px; margin: 0; background: none; pointer-events: none; }
 .kadr-topnav .tabbar > :is(.app-tab,.remote-tab) { pointer-events: auto; }
-.kadr-topnav .workspace:has(.tabbar) .catalog-content { padding-top: calc(var(--nav-height) + 56px); scroll-padding-top: calc(var(--nav-height) + 56px); }
-.kadr-topnav .workspace:has(.tabbar) .page-frame { padding-top: calc(var(--nav-height) + 48px); scroll-padding-top: calc(var(--nav-height) + 56px); }
+.kadr-topnav .workspace[data-tabs=true] .catalog-content { padding-top: calc(var(--nav-height) + 56px); scroll-padding-top: calc(var(--nav-height) + 56px); }
+.kadr-topnav .workspace[data-tabs=true] .page-frame { padding-top: calc(var(--nav-height) + 48px); scroll-padding-top: calc(var(--nav-height) + 56px); }
 .kadr-topnav .remote-container { padding-top: calc(var(--nav-height) + 40px); }
 .kadr-topnav.player-immersive .remote-container { padding-top: 0; }
 .kadr-topnav .catalog-loading { padding-top: calc(var(--nav-height) + 16px); }

@@ -11,7 +11,7 @@ function readVotes(key: string): RecommendationVote[] {
     const rows = JSON.parse(localStorage.getItem(key) || '[]')
     if (!Array.isArray(rows)) return []
     return rows.filter(row => Number.isSafeInteger(row?.id) && [1,-1].includes(row.value) &&
-      Array.isArray(row.genres) && row.genres.every((g:unknown)=>typeof g==='string')).slice(0,100)
+      Array.isArray(row.genres) && row.genres.every((g:unknown)=>typeof g==='string'))
   } catch { return [] }
 }
 
@@ -20,11 +20,9 @@ export function useRecommendationFeedback(visible:boolean) {
   const key = accountKey('nova.recommendation-votes.v1')
   const [profile,setProfile] = useState(()=>readVotes(key))
 
+  const [savedVotes,setSavedVotes]=useState(profile)
   const pending = useRef(profile)
-  const apply = useCallback(()=>{
-    setProfile(pending.current)
-
-  },[])
+  const apply = useCallback(()=>setProfile(pending.current),[])
   useEffect(()=>{ apply() },[visible,apply])
   const [controls] = useState(()=>({
     get: (id:number)=>pending.current.find(row=>row.id===id)?.value,
@@ -32,12 +30,12 @@ export function useRecommendationFeedback(visible:boolean) {
       const next = pending.current.filter(row=>row.id!==movie.id)
       if (value) next.unshift({id:movie.id, genres:movie.genres, value, type:movie.type, country:movie.country})
 
-      pending.current = next.slice(0,100)
-      try { localStorage.setItem(key,JSON.stringify(pending.current)); return true }
+      pending.current = next
+      try { localStorage.setItem(key,JSON.stringify(next)); setSavedVotes(next); return true }
       catch { return false }
     }
   }))
-  return {profile,controls,apply}
+  return {profile,controls,apply,savedVotes}
 }
 
 export type FeedbackControls = ReturnType<typeof useRecommendationFeedback>['controls']

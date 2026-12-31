@@ -31,11 +31,11 @@ void main(){
   pixel=vec4(mix(c,hot,heat),1.);
 }`
 
-export function AuthFire({scene,invalid}:{scene:string;invalid:boolean}) {
+export function AuthFire({scene,invalid,failures}:{scene:string;invalid:boolean;failures:number}) {
   const ref=useRef<HTMLCanvasElement>(null)
   const change=useRef(0)
-  const failure=useRef(0)
-  useEffect(()=>{failure.current=invalid?performance.now():0},[invalid])
+  const failure=useRef(0),anger=useRef(0),pulse=useRef(-1000)
+  useEffect(()=>{failure.current=invalid?performance.now():0;anger.current=Math.min(1,.24*failures+.26)},[invalid,failures])
   const still=useReducedMotion() || document.documentElement.dataset.motion==='off'
   useEffect(()=>{change.current=performance.now()},[scene])
   useEffect(()=>{
@@ -63,7 +63,9 @@ export function AuthFire({scene,invalid}:{scene:string;invalid:boolean}) {
       weight=Math.max(0,event.clientY/canvas.clientHeight*2-1)
     }
     const leave=()=>{weight=0}
+    const type=()=>{pulse.current=performance.now()}
     if(!still){
+      window.addEventListener('input',type)
       window.addEventListener('pointermove',move)
       window.addEventListener('pointerout',leave)
     }
@@ -71,10 +73,10 @@ export function AuthFire({scene,invalid}:{scene:string;invalid:boolean}) {
     function draw(now:number){
       if(!gl)return
       if(!still)frame=requestAnimationFrame(draw)
-      if(now-last<32)return
+      if(document.hidden||now-last<32)return
       const elapsed=Math.min(100,now-last)
       last=now
-      const target=!still&&failure.current&&now-failure.current<1650?1:0
+      const target=!still&&failure.current&&now-failure.current<1650?anger.current:0
       temperature+=(target-temperature)*(1-Math.exp(-elapsed/(target?175:430)))
       gl.uniform1f(heat,temperature)
       x+=(pointer-x)*(1-Math.exp(-elapsed/120))
@@ -82,9 +84,9 @@ export function AuthFire({scene,invalid}:{scene:string;invalid:boolean}) {
       gl.uniform2f(touch,x,lift)
       const phase=Math.min(1,(now-change.current)/850)
       gl.uniform1f(time,now/1000)
-      gl.uniform1f(boost,still?0:Math.sin(phase*3.14159)*(1.-phase)*1.6)
+      gl.uniform1f(boost,still?0:Math.sin(phase*3.14159)*(1.-phase)*1.6+.32*Math.exp(-(now-pulse.current)/210))
       gl.drawArrays(gl.TRIANGLES,0,3)
-      canvas.dataset.ready='true'
+      if(!canvas.dataset.ready)canvas.dataset.ready='true'
     }
     const observer=new ResizeObserver(()=>{
       const scale=Math.min(1,1152/canvas.clientWidth,800/canvas.clientHeight)
@@ -97,7 +99,7 @@ export function AuthFire({scene,invalid}:{scene:string;invalid:boolean}) {
       draw(performance.now())
     })
     observer.observe(canvas)
-    return ()=>{window.removeEventListener('pointermove',move);window.removeEventListener('pointerout',leave);observer.disconnect();cancelAnimationFrame(frame);gl.deleteProgram(program)}
+    return ()=>{window.removeEventListener('input',type);window.removeEventListener('pointermove',move);window.removeEventListener('pointerout',leave);observer.disconnect();cancelAnimationFrame(frame);gl.deleteProgram(program)}
   },[still])
   return <canvas aria-hidden="true" ref={ref}/>
 }

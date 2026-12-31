@@ -74,10 +74,10 @@
 
     .app-header { background: none; }
     /* Let the same artwork scroll under the caption, navigation and genre row. */
-    .kadr-topnav:not(.player-immersive) .app-backdrop:has(.catalog-scene[data-home=true]):not(:has(.tabbar)) {
+    .kadr-topnav:not(.player-immersive) .app-backdrop[data-home=true][data-tabs=false] {
       padding-top: 0;
     }
-    .workspace:not(:has(.tabbar)) .catalog-scene[data-home=true] {
+    .workspace[data-tabs=false] .catalog-scene[data-home=true] {
       --home-top: calc(32px + var(--nav-height, 76px));
     }
     .app-header::before,
@@ -111,14 +111,14 @@
       }
     }
     .app.kadr-topnav .app-header[data-scrolled=true]::before,
-    .app.kadr-topnav .catalog-scene[data-home=true]:has(.catalog-content[data-scrolled])::before {
+    .app.kadr-topnav .catalog-scene[data-home=true][data-scrolled]::before {
       opacity: 1;
     }
     .app.kadr-topnav .catalog-scene[data-home=true]::before {
       mask-image: linear-gradient(black calc(100% - 8px), transparent);
       box-shadow: none;
     }
-    .app-header:has(~ .workspace .catalog-scene[data-home=true])::before { content: none; }
+    .app-backdrop[data-home=true] .app-header::before { content: none; }
     .app .catalog-scene[data-home=true]::before {
       content: '';
       position: absolute;

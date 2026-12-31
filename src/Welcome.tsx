@@ -35,6 +35,7 @@ const redirectTo='https://delorean-bot.github.io/NOVA/confirmed.html'
 const l=label
 export function Welcome({children,mobile=false}:{children:ReactNode;mobile?:boolean}) {
   const [mode,setMode]=useState<Mode>('loading')
+  const [failures,setFailures]=useState(0)
   const [invalid,setInvalid]=useState(false)
   const [busy,setBusy]=useState(false)
   const [show,setShow]=useState(false)
@@ -46,7 +47,7 @@ export function Welcome({children,mobile=false}:{children:ReactNode;mobile?:bool
   const [owner,setOwner]=useState('')
   const ready=useRef('')
   function go(next:Mode,msg=''){
-    setInvalid(false);setShow(false); setMessage(msg); setMode(next)
+    setFailures(0);setInvalid(false);setShow(false); setMessage(msg); setMode(next)
   }
   useEffect(()=>{
     if(!client){go('offline');return}
@@ -141,6 +142,7 @@ export function Welcome({children,mobile=false}:{children:ReactNode;mobile?:bool
     const result=register?await auth.signUp({...credentials,options:{emailRedirectTo:redirectTo}}):await auth.signInWithPassword(credentials)
     if(result.error){
       setInvalid(!register && result.error.code==='invalid_credentials')
+      if(!register && result.error.code==='invalid_credentials')setFailures(n=>n+1)
       setMessage(result.error.code==='invalid_credentials'?l('Неверная почта или пароль.','Incorrect email or password.'):result.error.status===429?l('Слишком много попыток. Попробуйте позже.','Too many attempts. Try later.'):register?l('Проверьте адрес и надёжность пароля.','Check your email and password strength.'):l('Проверьте почту, пароль и подтверждение адреса.','Check your credentials and confirm your email.'))
     }else{
       goal(register?'register':'login')
@@ -158,12 +160,12 @@ export function Welcome({children,mobile=false}:{children:ReactNode;mobile?:bool
   const action=login?l('Войти','Sign in'):register?l('Зарегистрироваться','Sign up'):forgot?l('Отправить ссылку','Send reset link'):mode==='import'?l('Привязать медиатеку','Link library'):mode==='password'?l('Сохранить пароль','Save password'):l('Подтвердить','Verify')
   return <>
     {mode==='ready'&&owner&&session?.user.id===owner?<div style={{display:"contents"}} key={owner}>{children}</div>:
-    <div className="nova-entry ym-hide-content" data-mode={mode} data-invalid={invalid}>
-      <AuthFire scene={mode} invalid={invalid}/>
+    <div className="nova-entry ym-hide-content" data-mode={mode} data-invalid={invalid} data-angry={invalid&&failures>=3}>
+      <AuthFire scene={mode} invalid={invalid} failures={failures}/>
       {window.kadr&&<div className="entry-caption">{['minimize','maximize','close'].map((key,i)=><button key={key} aria-label={[l('Свернуть','Minimize'),l('Развернуть','Maximize'),l('Закрыть','Close')][i]} onClick={()=>window.kadr?.window(key)}>{[<Minus/>,<Square/>,<X/>][i]}</button>)}</div>}
       {mode==='loading'?<span role="status" aria-label={titles.loading}/>:<div className="entry-scroll"><div className="entry-sheet">
       <section aria-labelledby="entry-title">
-        <div className="entry-logo"><img src={mark} alt="NOVA"/></div>
+        <div className="entry-logo"><img src={mark} alt="NOVA"/><i aria-hidden="true"><b/><b/></i></div>
         <h1 id="entry-title">{titles[mode]}</h1>
         {(login||register)&&<div className="entry-switch">
           <button disabled={busy} aria-pressed={login} onClick={()=>!login&&go('login')}>{l('Вход','Sign in')}</button>
@@ -174,19 +176,19 @@ export function Welcome({children,mobile=false}:{children:ReactNode;mobile?:bool
         {mode==='mfa'&&<p>{l('Введите код из Google Authenticator.','Enter your Google Authenticator code.')}</p>}
         {mode==='offline'&&<><p>{l('Проверьте сеть и доступ к локальному хранилищу.','Check network and storage access.')}</p><button className="entry-primary" onClick={()=>location.reload()}>{l('Повторить','Retry')}</button></>}
         {mode==='qr'&&client&&<PairLogin client={client}/>}
-        {(login||register||forgot||mode==='password'||mode==='import'||mode==='mfa')&&<form key={mode} onSubmit={e=>{e.preventDefault();const form=e.currentTarget;void run(()=>submit(form))}}>
+        {(login||register||forgot||mode==='password'||mode==='import'||mode==='mfa')&&<form key={mode} onInput={()=>{if(invalid){setInvalid(false);setMessage('')}}} onSubmit={e=>{e.preventDefault();const form=e.currentTarget;void run(()=>submit(form))}}>
           {(login||register||forgot)&&<label>{l('Электронная почта','Email')}<span><Mail/><input disabled={busy} name="email" type={login?'text':'email'} inputMode="email" value={email} onChange={e=>setEmail(e.target.value)} autoComplete="username" required placeholder="name@example.com"/></span></label>}
           {(login||register||mode==='password')&&<label>{l('Пароль','Password')}<span><LockKeyhole/><input disabled={busy} name="password" type={show?'text':'password'} required minLength={login?1:8} autoComplete={login?'current-password':'new-password'} placeholder={login?'••••••••':l('Не менее 8 символов','At least 8 characters')}/><button type="button" aria-label={l('Показать пароль','Show password')} aria-pressed={show} onClick={()=>setShow(!show)}>{show?<EyeOff/>:<Eye/>}</button></span></label>}
           {mode==='mfa'&&<label>{l('Код из 6 цифр','Six-digit code')}<span><input autoFocus name="code" required inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6}/></span></label>}
           {login&&<button type="button" className="entry-forgot" disabled={busy} onClick={()=>go('forgot')}>{l('Забыли пароль?','Forgot password?')}</button>}
           <button disabled={busy} aria-busy={busy} className="entry-primary">{busy?<><i aria-hidden="true"/>{login?l('Проверяем пароль…','Checking password…'):l('Подождите…','Please wait…')}</>:action}</button>
         </form>}
-        {(message||login||register)&&<p role="status">{message||l('Медиатека и история синхронизируются с вашим аккаунтом NOVA.','Your library and history sync with your NOVA account.')}</p>}
-        {!mobile&&pairingEnabled&&(login||forgot)&&<button className="entry-other" disabled={busy} onClick={()=>go('qr')}><QrCode/>{forgot?l('Другой способ входа','Try another method'):l('Войти по QR-коду','Sign in with QR')}</button>}
+        {(message||login||register)&&<p role="status">{invalid&&failures>=3?l('Пароль не подошёл. Проверьте раскладку или восстановите доступ.','Check your keyboard layout or reset your password.'):message||l('Медиатека и история синхронизируются с вашим аккаунтом NOVA.','Your library and history sync with your NOVA account.')}</p>}
+        {pairingEnabled&&(login||forgot)&&<button className="entry-other" disabled={busy} onClick={()=>go('qr')}><QrCode/>{forgot?l('Другой способ входа','Try another method'):l('Войти по QR-коду','Sign in with QR')}</button>}
         {(forgot||mode==='qr')&&<button className="entry-back" disabled={busy} onClick={()=>go('login')}><ArrowLeft/>{l('Вернуться ко входу','Back to sign in')}</button>}
         {session&&['offline','mfa','import','password'].includes(mode)&&<button className="entry-back" disabled={busy} onClick={()=>void run(async()=>{if((await client!.auth.signOut({scope:'local'})).error)throw Error()})}>{l('Войти в другой аккаунт','Switch account')}</button>}
       </section>
-      {forgot&&<aside><QrCode/><strong>{l('Пароль можно забыть. Место, где вы остановились, — нет.','Forget your password. Never lose your place.')}</strong><p>{l('Скоро вы сможете войти на компьютере без пароля. Для этого понадобится телефон с открытым профилем NOVA и QR-код на экране компьютера.','Coming soon: sign in on a computer by scanning a QR code from your NOVA profile on your phone.')}</p></aside>}
+      {forgot&&<aside><QrCode/><strong>{l('Пароль можно забыть. Место, где вы остановились, — нет.','Forget your password. Never lose your place.')}</strong><p>{l('Откройте настройки аккаунта NOVA на устройстве, где вы уже вошли. Выберите «Вход на другом устройстве» и сверьте коды.','In NOVA account settings on a signed-in device choose Sign in on another device and match the codes.')}</p></aside>}
       </div></div>}
     </div>}
   </>

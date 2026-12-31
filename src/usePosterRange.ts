@@ -17,7 +17,7 @@ function observerFor(node: Element) {
           cards.get(entry.target)?.(entry.isIntersecting)
         }
       })
-    }, { root, rootMargin: '720px 0px' })
+    }, { root, rootMargin: '440px 0px' })
     ranges.set(root, range)
   }
   return range

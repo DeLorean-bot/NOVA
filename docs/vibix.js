@@ -85,11 +85,23 @@
     seekTime.style.left = 'clamp(46px,' + (ratio * 100) + '%,100% - 46px)';
     seekTime.hidden = false;
   }
+  let previewFrame = 0, previewX = 0;
+  function hidePosition() {
+    cancelAnimationFrame(previewFrame);
+    previewFrame = 0;
+    seekTime.hidden = true;
+  }
   seek.onpointermove = event => {
-    const bounds = seek.getBoundingClientRect();
-    showPosition((event.clientX - bounds.left) / bounds.width);
+    if (dragging) return;
+    previewX = event.clientX;
+    if (!previewFrame) previewFrame = requestAnimationFrame(() => {
+      previewFrame = 0;
+      if (dragging) return;
+      const bounds = seek.getBoundingClientRect();
+      if (bounds.width) showPosition((previewX - bounds.left) / bounds.width);
+    });
   };
-  seek.onpointerleave = seek.onpointerup = seek.onblur = () => { seekTime.hidden = true; };
+  seek.onpointerleave = seek.onpointerup = seek.onblur = hidePosition;
   function control(action, value, expected) {
     if (frame?.isConnected && origin) frame.contentWindow.postMessage({type:'nova:control',action,value,expected},origin);
   }
@@ -565,8 +577,8 @@
   $('back').onclick = () => skip(-10);
   $('forward').onclick = () => skip(10);
   seek.oninput = () => { dragging = true; reveal(); paintTime(seek.valueAsNumber); showPosition(seek.valueAsNumber / duration); };
-  seek.onchange = () => { dragging = false; seekTime.hidden = true; window.novaIntro?.mark(time,seek.valueAsNumber); jump(seek.valueAsNumber); };
-  seek.onpointercancel = () => { dragging = false; seekTime.hidden = true; paintTime(time); };
+  seek.onchange = () => { dragging = false; hidePosition(); window.novaIntro?.mark(time,seek.valueAsNumber); jump(seek.valueAsNumber); };
+  seek.onpointercancel = () => { dragging = false; hidePosition(); paintTime(time); };
   $('fullscreen').onclick = async () => {
     try {
       if (document.fullscreenElement) await document.exitFullscreen();
