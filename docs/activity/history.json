@@ -244,5 +244,12 @@
     "installer": 151,
     "zip": 68,
     "apk": 71
+  },
+  {
+    "date": "2027-01-01",
+    "stars": 3,
+    "installer": 155,
+    "zip": 69,
+    "apk": 74
   }
 ]
