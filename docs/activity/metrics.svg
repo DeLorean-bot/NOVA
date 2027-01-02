@@ -1,28 +1,28 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 264" role="img"
     aria-labelledby="title description">
   <title id="title">NOVA GitHub activity</title>
-  <desc id="description">3 stars and 224 Windows downloads on 2027-01-01. 41 daily samples.</desc>
+  <desc id="description">3 stars and 229 Windows downloads on 2027-01-02. 42 daily samples.</desc>
   <rect width="960" height="264" rx="22" fill="#0e1015"/>
   <g font-family="Segoe UI, Arial, sans-serif">
     <rect x="18" y="16" width="456" height="202" rx="16" fill="#171a21" stroke="#30343d"/>
     <text x="38" y="45" fill="#d2d8e6" font-size="14">Repository stars</text>
     <text x="38" y="71" fill="#fff" font-size="21" font-weight="600">3 stars</text>
     <path d="M63 173H431" stroke="#333844"/><text x="54" y="177" text-anchor="end" fill="#a9b1c3" font-size="11">0</text><path d="M63 132H431" stroke="#333844"/><text x="54" y="136" text-anchor="end" fill="#a9b1c3" font-size="11">2</text><path d="M63 91H431" stroke="#333844"/><text x="54" y="95" text-anchor="end" fill="#a9b1c3" font-size="11">4</text>
-    <polyline points="63.0,152.5 71.8,152.5 80.5,132.0 89.3,132.0 98.0,132.0 106.8,132.0 115.6,132.0 124.3,132.0 133.1,132.0 141.9,132.0 150.6,132.0 159.4,132.0 176.9,132.0 185.7,132.0 194.4,132.0 203.2,132.0 212.0,132.0 220.7,132.0 229.5,132.0 238.2,132.0 247.0,132.0 255.8,132.0 264.5,132.0 273.3,132.0 290.8,132.0 299.6,132.0 308.3,132.0 317.1,132.0 325.9,132.0 334.6,132.0 343.4,132.0 352.1,132.0 360.9,111.5 369.7,111.5 378.4,111.5 387.2,111.5 396.0,111.5 404.7,111.5 413.5,111.5 422.2,111.5 431.0,111.5" fill="none" stroke="#819cff" stroke-width="2.5"/>
+    <polyline points="63.0,152.5 71.6,152.5 80.1,132.0 88.7,132.0 97.2,132.0 105.8,132.0 114.3,132.0 122.9,132.0 131.5,132.0 140.0,132.0 148.6,132.0 157.1,132.0 174.3,132.0 182.8,132.0 191.4,132.0 199.9,132.0 208.5,132.0 217.0,132.0 225.6,132.0 234.2,132.0 242.7,132.0 251.3,132.0 259.8,132.0 268.4,132.0 285.5,132.0 294.1,132.0 302.6,132.0 311.2,132.0 319.7,132.0 328.3,132.0 336.9,132.0 345.4,132.0 354.0,111.5 362.5,111.5 371.1,111.5 379.7,111.5 388.2,111.5 396.8,111.5 405.3,111.5 413.9,111.5 422.4,111.5 431.0,111.5" fill="none" stroke="#819cff" stroke-width="2.5"/>
     <circle cx="431" cy="111.5" r="4" fill="#819cff"/>
     <text x="63" y="199" text-anchor="start" font-size="11" fill="#a9b1c3">2026-11-20</text>
-    <text x="431" y="199" text-anchor="end" font-size="11" fill="#a9b1c3">2027-01-01</text>
+    <text x="431" y="199" text-anchor="end" font-size="11" fill="#a9b1c3">2027-01-02</text>
   </g>
   <g font-family="Segoe UI, Arial, sans-serif">
     <rect x="486" y="16" width="456" height="202" rx="16" fill="#171a21" stroke="#30343d"/>
     <text x="506" y="45" fill="#d2d8e6" font-size="14">Windows downloads</text>
-    <text x="506" y="71" fill="#fff" font-size="21" font-weight="600">224 downloads</text>
-    <path d="M531 173H899" stroke="#333844"/><text x="522" y="177" text-anchor="end" fill="#a9b1c3" font-size="11">0</text><path d="M531 132H899" stroke="#333844"/><text x="522" y="136" text-anchor="end" fill="#a9b1c3" font-size="11">112</text><path d="M531 91H899" stroke="#333844"/><text x="522" y="95" text-anchor="end" fill="#a9b1c3" font-size="11">224</text>
-    <polyline points="531.0,169.0 539.8,168.6 548.5,159.5 557.3,156.2 566.0,148.1 574.8,139.7 583.6,139.0 592.3,137.1 601.1,135.3 609.9,135.3 618.6,134.9 627.4,133.5 644.9,133.5 653.7,133.5 662.4,131.3 671.2,131.3 680.0,131.3 688.7,129.8 697.5,129.8 706.2,129.8 715.0,129.8 723.8,128.7 732.5,128.7 741.3,126.1 758.8,125.0 767.6,125.0 776.3,121.8 785.1,119.6 793.9,112.2 802.6,110.0 811.4,109.7 820.1,109.3 828.9,108.9 837.7,106.4 846.4,104.5 855.2,104.5 864.0,99.4 872.7,95.0 881.5,93.6 890.2,92.8 899.0,91.0" fill="none" stroke="#67d4ad" stroke-width="2.5"/>
-    <circle cx="899" cy="91" r="4" fill="#67d4ad"/>
+    <text x="506" y="71" fill="#fff" font-size="21" font-weight="600">229 downloads</text>
+    <path d="M531 173H899" stroke="#333844"/><text x="522" y="177" text-anchor="end" fill="#a9b1c3" font-size="11">0</text><path d="M531 132H899" stroke="#333844"/><text x="522" y="136" text-anchor="end" fill="#a9b1c3" font-size="11">115</text><path d="M531 91H899" stroke="#333844"/><text x="522" y="95" text-anchor="end" fill="#a9b1c3" font-size="11">230</text>
+    <polyline points="531.0,169.1 539.6,168.7 548.1,159.8 556.7,156.6 565.2,148.8 573.8,140.6 582.3,139.8 590.9,138.1 599.5,136.3 608.0,136.3 616.6,135.9 625.1,134.5 642.3,134.5 650.8,134.5 659.4,132.4 667.9,132.4 676.5,132.4 685.0,130.9 693.6,130.9 702.2,130.9 710.7,130.9 719.3,129.9 727.8,129.9 736.4,127.4 753.5,126.3 762.1,126.3 770.6,123.1 779.2,120.9 787.7,113.8 796.3,111.7 804.9,111.3 813.4,111.0 822.0,110.6 830.5,108.1 839.1,106.3 847.7,106.3 856.2,101.3 864.8,97.1 873.3,95.6 881.9,94.9 890.4,93.1 899.0,91.4" fill="none" stroke="#67d4ad" stroke-width="2.5"/>
+    <circle cx="899" cy="91.35652173913043" r="4" fill="#67d4ad"/>
     <text x="531" y="199" text-anchor="start" font-size="11" fill="#a9b1c3">2026-11-20</text>
-    <text x="899" y="199" text-anchor="end" font-size="11" fill="#a9b1c3">2027-01-01</text>
+    <text x="899" y="199" text-anchor="end" font-size="11" fill="#a9b1c3">2027-01-02</text>
   </g>
-  <text x="32" y="242" fill="#a9b1c3" font-family="Segoe UI, Arial, sans-serif" font-size="12">GitHub · 2027-01-01 UTC · 41 daily samples</text>
-  <text x="927" y="242" text-anchor="end" fill="#a9b1c3" font-family="Segoe UI, Arial, sans-serif" font-size="12">Installer 155 · ZIP 69 · Android APK 74</text>
+  <text x="32" y="242" fill="#a9b1c3" font-family="Segoe UI, Arial, sans-serif" font-size="12">GitHub · 2027-01-02 UTC · 42 daily samples</text>
+  <text x="927" y="242" text-anchor="end" fill="#a9b1c3" font-family="Segoe UI, Arial, sans-serif" font-size="12">Installer 159 · ZIP 70 · Android APK 79</text>
 </svg>
