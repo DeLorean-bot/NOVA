@@ -1,0 +1,60 @@
+.lookup-help {
+  padding: 22px 14px;
+  overflow: auto;
+  text-align: center;
+  color: var(--fg,inherit);
+}
+.lookup-help strong { font-size: 16px; line-height: 1.35; font-weight: 650; }
+.lookup-help p { margin: 6px auto 0; font-size: 13px; line-height: 1.5; color: var(--secondary,var(--muted)); }
+.lookup-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.lookup-help .lookup-actions button, .mobile-shell button.library-discover {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  background: color-mix(in srgb,currentColor 9%,transparent);
+  color: inherit; min-height: 38px; padding: 0 15px; border-radius: 20px;
+  font-size: 13px; font-weight: 600; border: 0; cursor: pointer;
+}
+.mobile-shell .lookup-actions button,.mobile-shell button.library-discover { min-height: 46px; border-radius: 24px; }
+@media (hover:hover) and (pointer:fine) {
+  .lookup-help .lookup-actions button:hover { background: color-mix(in srgb,currentColor 15%,transparent); }
+}
+.lookup-help .lookup-actions button:active,.mobile-shell button.library-discover:active {
+  background: color-mix(in srgb,currentColor 21%,transparent);
+}
+.lookup-actions button:focus-visible,.library-discover:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+
+
+.hint-field {display:flex;position:relative;align-items:center;flex:1;min-width:0;overflow:hidden}
+.hint-field input {width:100%}
+.search-hint {position:absolute;left:3px;right:0;white-space:nowrap;overflow:hidden;pointer-events:none;font-size:13px;font-weight:560;mask-image:linear-gradient(90deg,#000 86%,transparent);color:color-mix(in srgb,currentColor 78%,#9878fc)}
+:is(.mobile-search,dialog.docs-search .docs-search-field):has(.search-hint) {
+ background-image:radial-gradient(ellipse at 42% -25%,#9e60f12b,transparent 57%),radial-gradient(ellipse at 45% 140%,#795cf138,transparent 57%);
+ box-shadow:inset 0 0 0 1px #b49bea36
+}
+@media(prefers-reduced-motion:no-preference){
+ html:not([data-motion="off"]) .search-hint {animation:hint-reveal 4.5s ease both}
+}
+@keyframes hint-reveal{
+ 0%{opacity:0;clip-path:inset(0 100% 0 0)}
+ 12%{opacity:1}
+ 39%,88%{opacity:1;clip-path:inset(0)}
+ 100%{opacity:0;clip-path:inset(0)}
+}
+.mood-shortcuts {display:flex;flex:none;align-items:center;gap:6px;padding:16px 14px;min-width:0;box-sizing:border-box;width:100%;color:inherit;--idea-color:#bd9aff}
+:root[data-theme="light"] .mood-shortcuts {--idea-color:#6941bc}
+.mood-spark {display:grid;place-items:center;width:42px;height:46px;flex:none;color:#ece3ff;background:radial-gradient(ellipse,#698effbb, #9053ea4a 43%,transparent 72%)}
+.mood-track {display:flex;min-width:0;flex:1;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain;mask-image:linear-gradient(to right,#000 94%,transparent)}
+.mood-shortcuts .mood-track button {box-sizing:border-box;flex:0 0 33.3333%;display:flex;align-items:center;justify-content:start;padding:4px 11px;background:none;border:none;border-radius:0;color:inherit;min-height:46px;text-align:left;font-size:12.5px;font-weight:550;line-height:1.34;cursor:pointer;scroll-snap-align:start}
+.mood-shortcuts .mood-track button+button {border-left:1px solid color-mix(in srgb,currentColor 10%,transparent)}
+.mood-track button span {display:block;background:linear-gradient(110deg,var(--idea-color) 12%,currentColor 67%);background-clip:text;-webkit-text-fill-color:transparent}
+.mood-shortcuts .mood-track button:enabled:hover {background:none;color:var(--idea-color)}
+.mood-shortcuts button.mood-step {display:grid;place-items:center;flex:none;width:32px;height:32px;padding:0;border-radius:50%;color:inherit;border:1px solid color-mix(in srgb,currentColor 22%,transparent);background:transparent;cursor:pointer}
+.mood-shortcuts button:focus-visible {outline:2px solid currentColor;outline-offset:-2px}
+.mobile-shell .mood-shortcuts {padding:4px 0 18px;gap:4px}
+.mobile-shell .mood-track button {flex-basis:76%;font-size:13px}
+.mobile-shell .mood-step {height:38px;width:38px}
+@media(max-width:580px){.docs-search .mood-track button {flex-basis:50%}}
+@media(max-width:460px){.docs-search .mood-track button {flex-basis:90%}}
+@media(max-width:355px){.mood-spark {display:none}}
+@media(forced-colors:active){.mood-track button span {-webkit-text-fill-color:currentColor}}
+.mood-caption { padding:4px 14px 10px; font-size:13px; font-weight:600; color:var(--secondary,var(--muted)); overflow-wrap:anywhere; }
+.mobile-shell .mood-caption { padding:0 0 16px; font-size:17px; color:inherit; }

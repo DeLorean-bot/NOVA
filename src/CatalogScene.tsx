@@ -5,7 +5,7 @@ import { useSectionTransition } from './useSectionTransition'
 export type CatalogPosition = { top: number; movie?: string; control?: string }
 type Props = {
   sectionKey: string; instant?: boolean; viewKey: string; positions: Map<string, CatalogPosition>
-  children: ReactNode; pageCursor?: string; anchorVersion?: number; loadNext: () => void; navigation?: ReactNode; homeLibrary?: ReactNode; homeLibraryCompact?: boolean; homeTools?: ReactNode; title?: string; subtitle?: string
+  rail?:ReactNode; children: ReactNode; pageCursor?: string; anchorVersion?: number; loadNext: () => void; navigation?: ReactNode; homeLibrary?: ReactNode; homeLibraryCompact?: boolean; homeTools?: ReactNode; title?: string; subtitle?: string
 }
 
 type ResultsProps = {
@@ -50,7 +50,7 @@ class CatalogResults extends Component<ResultsProps> {
   }
 }
 
-export default function CatalogScene({ sectionKey, instant = false, viewKey, positions, pageCursor, anchorVersion, loadNext, children, navigation, homeLibrary, homeLibraryCompact = false, homeTools, title, subtitle }: Props) {
+export default function CatalogScene({ rail,sectionKey, instant = false, viewKey, positions, pageCursor, anchorVersion, loadNext, children, navigation, homeLibrary, homeLibraryCompact = false, homeTools, title, subtitle }: Props) {
   const viewport = useRef<HTMLDivElement>(null), results = useRef<HTMLDivElement>(null)
   useBrowseHeader(Boolean(homeTools), viewport)
   const position = useRef<CatalogPosition>({ top: 0 })
@@ -151,8 +151,9 @@ export default function CatalogScene({ sectionKey, instant = false, viewKey, pos
   }, [restore])
 
 
-  return <div className="catalog-scene" data-has-navigation={Boolean(navigation)} data-has-tools={Boolean(navigation)} data-home={Boolean(homeTools)} data-sidebar={Boolean(homeLibrary)} data-sidebar-compact={homeLibraryCompact}>
+  return <div className="catalog-scene" data-library={Boolean(rail)} data-has-navigation={Boolean(navigation)} data-has-tools={Boolean(navigation)} data-home={Boolean(homeTools)} data-sidebar={Boolean(homeLibrary)} data-sidebar-compact={homeLibraryCompact}>
     {homeTools && <div className="home-tools">{homeTools}</div>}
+    {rail}
     {homeLibrary}
     <div ref={viewport} role="main" className="content catalog-content"
       onWheelCapture={stopRestoring} onTouchStartCapture={stopRestoring}

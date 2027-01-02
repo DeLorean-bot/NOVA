@@ -1,0 +1,48 @@
+.catalog-scene[data-library=true] .resume-strip {scrollbar-color:color-mix(in srgb,var(--fg) 22%,transparent) transparent}
+@container (min-width:620px) {
+  .app .catalog-scene[data-library=true] .library-bar {flex-direction:row;align-items:center}
+  .app .catalog-scene[data-library=true] .library-tools {margin-inline-start:auto}
+}
+.catalog-scene[data-library=true]{--rail:clamp(212px,19vw,274px)}
+.app .catalog-scene[data-library=true] .catalog-content {left:var(--rail);width:calc(100% - var(--rail));padding-inline:24px 36px}
+.library-rail {position:absolute;inset:104px auto 28px 20px;width:calc(var(--rail) - 22px);overflow:auto;padding:14px 10px;border-radius:23px;background:color-mix(in srgb,var(--panel) 64%,transparent);align-self:start;max-height:calc(100% - 132px);bottom:auto;scrollbar-width:thin}
+.library-rail h2 {margin:4px 13px 14px;font-size:17px;letter-spacing:-.03em}
+.library-rail hr {border:0;border-top:1px solid var(--edge);margin:12px}
+.app .library-rail>button {display:flex;align-items:center;gap:11px;min-height:44px;justify-content:flex-start;width:100%;padding:0 12px;margin:2px 0;border-radius:14px;background:transparent;color:var(--secondary);font:inherit;font-weight:520;font-size:14px;border:0;cursor:pointer}
+.library-rail>button small {margin-left:auto;font-variant-numeric:tabular-nums;font-size:12px;opacity:.85}
+.app .library-rail>button[aria-current=page]{background:color-mix(in srgb,var(--fg) 11%,transparent);color:var(--fg);font-weight:640}
+.library-rail svg,.recent-list svg,.library-find svg {flex:none}
+.app .library-find {background:color-mix(in srgb,var(--fg) 7%,transparent);display:flex;align-items:center;gap:9px;border-radius:15px;padding:0 12px;height:40px;width:clamp(245px,27vw,360px);color:var(--secondary)}
+.library-find input {border:none;outline:none;background:none;color:var(--fg);min-width:0;flex:1;font:inherit;font-size:14px;padding:0}
+.library-find input::placeholder {color:var(--secondary)}
+.library-find button,.recent-list button {display:flex;align-items:center;color:inherit;gap:8px;padding:0;background:none;border:none;font:inherit;cursor:pointer;text-align:left}
+.library-find button {width:30px;justify-content:center;height:36px}
+.app .library-find:focus-within,.library-rail button:focus-visible,.recent-list button:focus-visible {outline:2px solid var(--fg);outline-offset:2px}
+.app .library-find input:focus-visible {outline:none;box-shadow:none}
+.recent-list {width:100%;max-width:1120px;display:grid;gap:24px}
+.recent-list h2 {font-size:18px;letter-spacing:-.02em;margin:4px 0 6px}
+.recent-entry {display:flex;align-items:center;gap:18px;padding:14px 4px;border-bottom:1px solid var(--edge)}
+.recent-entry .recent-details {gap:18px;flex:1;min-width:0;border-radius:12px}
+.recent-art {display:block;width:76px;flex:none;aspect-ratio:2/3;border-radius:12px;overflow:hidden;background:var(--panel)}
+.recent-art>img,.recent-art>.poster-unavailable {width:100%;height:100%;object-fit:cover}
+.recent-copy {display:flex;flex-direction:column;gap:6px;min-width:0}
+.recent-copy b {font-weight:625;font-size:17px;line-height:1.35;overflow-wrap:anywhere}
+.recent-copy small,.recent-status {display:flex;align-items:center;gap:5px;font-size:13px;font-variant-numeric:tabular-nums;color:var(--secondary)}
+.recent-copy .resume-line {position:static;width:min(260px,100%);margin:2px 0 0}
+.recent-entry .recent-play {min-height:42px;border-radius:24px;padding:0 18px;background:color-mix(in srgb,var(--fg) 10%,transparent);font-size:14px;font-weight:600}
+.recent-play:disabled {opacity:.6;cursor:wait}
+.history-clear {display:flex;justify-content:flex-end;gap:18px;color:var(--secondary)}
+.history-clear button {min-height:36px;font-size:13px}
+@media (hover:hover){
+  .app .library-rail>button:hover,.recent-play:hover {background:color-mix(in srgb,var(--fg) 14%,transparent);color:var(--fg)}
+  .recent-details:hover b,.history-clear button:hover {text-decoration:underline;text-underline-offset:4px}
+}
+@media(prefers-reduced-motion:no-preference){
+  .library-rail>button,.recent-play {transition:background-color .16s ease-out,transform .16s ease-out}
+  .library-rail>button:active,.recent-play:active {transform:scale(.975)}
+}
+@media(max-width:1100px){
+  .app .library-rail>button {font-size:13px;gap:7px;padding:0 8px}
+  .app .catalog-scene[data-library=true] .catalog-content {padding-inline:18px 20px}
+}
+.catalog-scene[data-library=true] .plan-panel[data-plan=time] .poster-shelf {grid-template-columns:repeat(auto-fill,minmax(168px,1fr))}

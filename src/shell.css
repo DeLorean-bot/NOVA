@@ -122,8 +122,8 @@ img { -webkit-user-drag: none; user-select: none; }
 .modal { border-radius: 24px; border-color: var(--edge); background: var(--panel); padding: 32px; box-shadow: var(--popover-shadow); }
 .app .modal h2 { font-size: 24px; line-height: 32px; }.modal > p { font-size: 14px; line-height: 24px; }
 .toast,.watch-progress { border-radius: 16px; background: var(--panel); border-color: var(--edge); box-shadow: var(--popover-shadow); animation: notice-enter var(--duration-move) var(--ease-out); }
-.release-add,.release-row { border-radius: 24px; background: var(--panel); }
-.release-add input { border-radius: 12px; }.release-copy h2 { font-size: 18px; line-height: 28px; }
+.release-row { border-radius: 24px; background: var(--panel); }
+.release-copy h2 { font-size: 18px; line-height: 28px; }
 .settings-dialog { width: min(800px,calc(100vw - 64px)); max-height: calc(100vh - 64px); padding: 0; margin: auto; color: var(--fg); background: var(--panel); border: 1px solid var(--edge); border-radius: 24px; box-shadow: var(--popover-shadow); overflow: auto; animation: surface-enter var(--duration-move) var(--ease-out); }
 .settings-heading { display: flex; justify-content: space-between; align-items: center; padding: 24px 24px 16px; }
 .app .settings-heading h1 { font-size: 24px; line-height: 32px; font-weight: 600; margin: 0; letter-spacing: -.5px; }
@@ -173,7 +173,6 @@ img { -webkit-user-drag: none; user-select: none; }
 .premiere-card { display: grid; grid-template-columns: 64px minmax(0,1fr); gap: 16px; align-items: start; min-height: 88px; }
 .premiere-card time { display: block; margin-bottom: 8px; font-size: 12px; line-height: 16px; color: var(--secondary); }.premiere-title { display: block; margin-bottom: 12px; padding: 0; text-align: left; border: 0; background: transparent; color: var(--fg); font-family: inherit; font-weight: 500; font-size: 16px; line-height: 20px; cursor: pointer; }.premiere-follow { gap: 8px; }.premiere-follow.followed { color: var(--positive); }
 .upcoming-status { min-height: 240px; display: flex; align-items: center; justify-content: center; gap: 16px; color: var(--secondary); }
-.premiere-month { grid-column: 1 / -1; margin: 16px 0 0; text-transform: capitalize; font-size: 18px; line-height: 28px; font-weight: 500; color: var(--secondary); }
 .premiere-date { border: 0; border-radius: 16px; background: var(--panel); color: var(--fg); padding: 12px 8px; width: 64px; cursor: pointer; }.premiere-date time { margin: 0; color: inherit; }.premiere-date strong { display: block; font-size: 30px; line-height: 32px; font-weight: 500; }.premiere-date span { display: block; margin-top: 4px; font-size: 12px; line-height: 16px; color: var(--muted); }
 .premiere-title { margin-top: 4px; }
 /* One continuous foundation. Glass belongs only to the floating search control. */

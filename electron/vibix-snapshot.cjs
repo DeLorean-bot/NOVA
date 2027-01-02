@@ -67,7 +67,7 @@ function createVibixSnapshot(request = fetch, bundled) {
     const lookup = term || params.kp || params.imdb;
     const page = Number(params.page);
     if (!Number.isSafeInteger(page) || page < 1 || (!lookup && !['films', 'series'].includes(params.type))) return null;
-    const key = JSON.stringify([term, params.type, params.year, params.minYear, params.order]);
+    const key = JSON.stringify([term, params.type, params.year, params.minYear, params.order, params.minutes]);
     const now = Date.now();
     for (const [id, feed] of feeds) if (feed.expires <= now) feeds.delete(id);
     let batch = page > 1 && feeds.get(key);
@@ -88,6 +88,7 @@ function createVibixSnapshot(request = fetch, bundled) {
     outer: for (const list of views) {
       for (const row of list.entries) {
         const { item, titles } = row;
+        if (params.minutes && !(Number(item.duration)>0 && Number(item.duration)<=Number(params.minutes))) continue;
         if (params.kp && row.id !== Number(params.kp)) continue;
         if (params.imdb && item.imdb_id !== params.imdb) continue;
         if (blocked.has(row.id) || (params.year && Number(item.year) !== Number(params.year)) ||

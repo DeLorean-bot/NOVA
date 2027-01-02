@@ -41,11 +41,24 @@
 .my-score > button:hover {background:var(--selection)}
 
 .season-score {width:100%;min-width:0}
-.season-score select {background:var(--selection,#8883);color:inherit;font:inherit;font-size:13px;border:none;border-radius:12px;padding:7px 12px;max-width:100%;cursor:pointer}
-.season-score select option {background:Canvas;color:CanvasText}
-.credits-main .season-score select {margin-top:12px}
+.score-scope,.score-seasons {
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:3px;
+  margin-top:12px; padding:3px; border-radius:13px; background:color-mix(in srgb,currentColor 7%,transparent);
+}
+.score-seasons { margin-top:5px; max-height:132px; overflow:auto; overscroll-behavior:contain; }
+.score-scope button,.score-seasons button {
+  display:flex; align-items:center; justify-content:center; gap:4px; min-height:34px;
+  border:0; border-radius:10px; font:inherit; font-size:12px; font-weight:550;
+  padding:4px; background:transparent; color:inherit; cursor:pointer; opacity:.72;
+  transition:background-color 140ms ease,opacity 140ms ease;
+}
+:is(.score-scope,.score-seasons) button:hover {opacity:1;background:color-mix(in srgb,currentColor 6%,transparent)}
+:is(.score-scope,.score-seasons) button[aria-pressed=true] {opacity:1;background:color-mix(in srgb,currentColor 13%,transparent)}
+.score-scope button[aria-expanded=true] svg {transform:rotate(180deg)}
+.score-seasons small {opacity:.8;font-variant-numeric:tabular-nums}
 .mobile-credits .season-score {max-width:430px}
-.mobile-credits .season-score select {padding:3px 9px}
+@media(pointer:coarse){.score-scope button,.score-seasons button {min-height:42px}}
+
 
 .resume-with-action {position:relative;min-width:0}
 .resume-with-action .home-library-resume {width:100%;padding-right:30px}

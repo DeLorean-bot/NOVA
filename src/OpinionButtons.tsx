@@ -16,7 +16,7 @@ export function OpinionButtons({movie,taste,rate}:{movie:Movie;taste:Taste;rate:
           aria-pressed={pressed} onClick={() => rate(movie,action)}>
           <Icon size={18} aria-hidden="true"/>{action === 'hide' && label}
         </GlassButton>
-        <span role="tooltip">{label}</span>
+        {action !== 'hide' && <span role="tooltip">{label}</span>}
       </span>
     })}
   </div>

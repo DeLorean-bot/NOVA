@@ -5,7 +5,7 @@ import { mergeMovieDetails, movieUnavailable } from './movie-availability'
 import { OpinionButtons } from './OpinionButtons'
 import { MoviePoster } from './MoviePoster'
 import { useEffect, useRef, useState } from 'react'
-import { Bell, Bookmark, Check, ExternalLink, Clapperboard, Info } from './icons'
+import { Bell, Bookmark, Check, ExternalLink, Clapperboard, Info, X } from './icons'
 import type { CommunityRating, Movie, TomatoRating } from './types'
 import './movie-details.css'
 import freshTomato from './assets/rotten-tomatoes.svg'
@@ -16,20 +16,14 @@ function Tomato({ score }: { score?: number }) {
   return score !== undefined && score < 60 ? <svg viewBox="0 0 32 32" aria-hidden="true"><path fill="#88b832" d="m15 1 4 8 9-4-2 10 6 6-10 1-4 10-5-8-11 2 5-10L1 9l10 1Z" /></svg> : <svg viewBox="0 0 32 32" aria-hidden="true"><path fill={score === undefined ? '#90979b' : '#fa3435'} d="M16 8C3-1-5 27 11 30c3 1 4-1 5-1s2 2 6 1C38 27 29-1 16 8Z"/><path fill={score === undefined ? '#737d78' : '#3b9e44'} d="m16 11-9-5 8 1-2-6 5 5 7-3-4 6 5 3-9-1-4 6Z"/></svg>
 }
 
-export default function MovieDetails({ score, scoreMovie, initial, progress, saved, followed, busy, close, watch, favorite, follow, notify, taste, rate, shareConfigured, sharePending }: { score?:number; scoreMovie:(movie:Movie,value:number)=>void; initial: Movie; progress?: Movie; saved: boolean; followed: boolean; busy: boolean; close: () => void; watch: (m: Movie) => void; favorite: (m: Movie) => void; follow: (m: Movie) => void; notify: (s: string) => void; taste:import('./types').Taste;rate:(m:Movie,a:import('./types').FilmOpinion)=>void; shareConfigured: boolean; sharePending: boolean }) {
-  const caption = resumeCaption(progress)
-  const watchLabel = progress?.completed ? 'Смотреть снова' : caption ? 'Продолжить' : 'Смотреть'
-  const dialog = useRef<HTMLElement>(null)
+function useMovieInfo(initial:Movie,shareConfigured:boolean,sharePending:boolean) {
   const [movie, setMovie] = useState(initial)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [revision, retry] = useState(0)
   const [tomato, setTomato] = useState<TomatoRating | null>(null)
   const [communityRating, setCommunityRating] = useState<CommunityRating | null>(null)
-  const [showRatingInfo,setShowRatingInfo] = useState(false)
   const [ratingsBusy, setRatingsBusy] = useState(false)
-  const [trailerBusy, setTrailerBusy] = useState(false)
-  useEffect(() => { dialog.current?.querySelector<HTMLElement>('h1')?.focus({preventScroll:true}) }, [])
   useEffect(() => {
     let alive = true; setLoading(true); setError('')
     api?.details(initial).then(m => { if (alive) setMovie(mergeMovieDetails(initial,m)) }).catch(e => { if (alive) setError(e.message) }).finally(() => { if (alive) setLoading(false) })
@@ -50,6 +44,63 @@ export default function MovieDetails({ score, scoreMovie, initial, progress, sav
     window.addEventListener('online', load)
     return () => { alive = false; window.removeEventListener('online', load) }
   }, [movie.id, shareConfigured, sharePending])
+  return {movie,loading,error,retry,tomato,communityRating,ratingsBusy}
+}
+
+export function PlaybackInfo({initial,close,score,community}:{
+  initial:Movie;close:()=>void;score?:number;community:boolean
+}) {
+  const dialog=useRef<HTMLDialogElement>(null)
+  const {movie,loading,error,retry,tomato,communityRating}=useMovieInfo(initial,community,false)
+  const en=getLanguage()==='en'
+  useEffect(()=>{
+    const node=dialog.current!
+    node.showModal()
+    return ()=>node.close()
+  },[])
+  const facts=[movie.type==='series'?t('Сериал'):t('Фильм'),movie.year,movie.country,
+    movie.runtime && t('{0} мин',movie.runtime),movie.age && movie.age+'+'].filter(Boolean)
+  const ratings=[
+    [t('Кинопоиск'),movie.rating?.toFixed(1)],
+    ['IMDb',movie.imdbRating?.toFixed(1)],
+    ['Rotten Tomatoes',tomato?.rating && tomato.rating.score+'%'],
+    ['NOVA',communityRating?.average.toFixed(1)],
+    [en?'Your rating':'Ваша оценка',score]
+  ].filter(([,value])=>value!=null)
+  return <dialog ref={dialog} className="playback-info" aria-labelledby="playback-info-title"
+    onCancel={e=>{e.preventDefault();close()}} onClick={e=>{if(e.target===e.currentTarget)close()}}>
+    <article>
+      <button type="button" className="info-dismiss" aria-label={t('Закрыть')} onClick={close}><X size={17}/></button>
+      <header>
+        <div className="info-art"><MoviePoster movie={movie} decorative lazy={false}/></div>
+        <div>
+          <h2 id="playback-info-title">{movie.title}</h2>
+          {movie.original && movie.original!==movie.title && <p>{movie.original}</p>}
+          <p>{facts.join(' · ')}</p>
+          <p>{movie.genres.map(genreLabel).join(' · ')}</p>
+        </div>
+      </header>
+      {ratings.length>0 && <div className="info-ratings" aria-label={t('Рейтинги')}>
+        {ratings.map(([name,value])=><span key={name}>{name} <b>{value}</b></span>)}
+      </div>}
+      <p className="info-plot">{movie.description || (loading?t('Загружаем описание…'):t('Описание пока не добавлено в источник.'))}</p>
+      {error && <button type="button" className="text-button" onClick={()=>retry(n=>n+1)}>{t('Не удалось обновить сведения.')} {t('Повторить')}</button>}
+      {(movie.directors||movie.actors) && <dl>
+        {movie.directors && <><dt>{t('Режиссёр')}</dt><dd>{movie.directors}</dd></>}
+        {movie.actors && <><dt>{t('В ролях')}</dt><dd>{movie.actors}</dd></>}
+      </dl>}
+    </article>
+  </dialog>
+}
+
+export default function MovieDetails({ score, scoreMovie, initial, progress, saved, followed, busy, close, watch, favorite, follow, notify, taste, rate, shareConfigured, sharePending }: { score?:number; scoreMovie:(movie:Movie,value:number)=>void; initial: Movie; progress?: Movie; saved: boolean; followed: boolean; busy: boolean; close: () => void; watch: (m: Movie) => void; favorite: (m: Movie) => void; follow: (m: Movie) => void; notify: (s: string) => void; taste:import('./types').Taste;rate:(m:Movie,a:import('./types').FilmOpinion)=>void; shareConfigured: boolean; sharePending: boolean }) {
+  const caption = resumeCaption(progress)
+  const watchLabel = progress?.completed ? 'Смотреть снова' : caption ? 'Продолжить' : 'Смотреть'
+  const dialog = useRef<HTMLElement>(null)
+  const [showRatingInfo,setShowRatingInfo] = useState(false)
+  const [trailerBusy, setTrailerBusy] = useState(false)
+  useEffect(() => { dialog.current?.querySelector<HTMLElement>('h1')?.focus({preventScroll:true}) }, [])
+  const {movie,loading,error,retry,tomato,communityRating,ratingsBusy}=useMovieInfo(initial,shareConfigured,sharePending)
   const openRating = (url: string) => api?.navigate('external-url', url).catch(e => notify(e.message))
   const trailer = async () => {
     setTrailerBusy(true)
@@ -73,7 +124,7 @@ export default function MovieDetails({ score, scoreMovie, initial, progress, sav
         {movie.original && movie.original !== movie.title && <p className="detail-original">{movie.original}</p>}
         {movie.genres.length > 0 && <ul className="detail-genres">{movie.genres.map(genre => <li key={genre}>{genreLabel(genre)}</li>)}</ul>}
         <div className="detail-controls">
-          {!unavailable && <DetailProgress movie={progress}/>}
+          {!unavailable && <DetailProgress movie={progress} film={movie}/>}
           <div className="detail-main-actions">
             <button type="button" className="detail-watch" onClick={() => unavailable ? follow(movie) : watch(movie)} disabled={busy || (unavailable && followed)} aria-busy={busy} aria-label={busy ? (getLanguage() === "en" ? "Finding a player" : "Ищем плеер") : actionLabel}>
               {busy ? <i className="watch-spinner" aria-hidden="true"/> : unavailable ? <Bell size={20}/> : <svg className="detail-play-icon" viewBox="0 0 15 16" aria-hidden="true"><path d="M1 2Q1 0 3 1L14 7Q15.5 8 14 9L3 15Q1 16 1 14Z"/></svg>}

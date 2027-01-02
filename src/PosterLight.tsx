@@ -68,6 +68,7 @@ function observeArtwork(canvas: HTMLCanvasElement) {
   const blurred = document.createElement('canvas')
   const paint = blurred.getContext('2d')!
   const reduce = matchMedia('(prefers-reduced-motion: reduce)')
+  let wake: ReturnType<typeof setTimeout> | undefined
   let raf = 0, dirty = false, last = 0, lastPaint = 0, settle = 0
 
   // The catalogue unmounts on entry. Only retain its tiny artwork samples,
@@ -75,11 +76,14 @@ function observeArtwork(canvas: HTMLCanvasElement) {
   function holdBackground() {
     if (held || !canvas.hasAttribute('data-ready')) return
     held = true
+    lastPaint = last = 0
     changes.disconnect()
     intersection.disconnect()
     resize.disconnect()
     visible.clear()
     cancelAnimationFrame(raf)
+    clearTimeout(wake)
+    wake = undefined
     raf = settle = 0
     if (!previous.length) return
     const scene = document.createElement('canvas')
@@ -110,7 +114,12 @@ function observeArtwork(canvas: HTMLCanvasElement) {
       track(root!,true)
     }
     dirty = true
-    if (!raf && !document.hidden) raf = requestAnimationFrame(update)
+    if (document.hidden) {
+      clearTimeout(wake)
+      wake = undefined
+      cancelAnimationFrame(raf)
+      raf = 0
+    } else if (!raf && wake === undefined) raf = requestAnimationFrame(update)
   }
 
   function render() {
@@ -141,6 +150,11 @@ function observeArtwork(canvas: HTMLCanvasElement) {
         weight:Math.sqrt(dx*dy/(rect.width*rect.height))
       })
     }
+    // Intersection, load and resize can all report the same frame.
+    if (last && regions.length && regions.length === previous.length && regions.every((r,i) => {
+      const p = previous[i]
+      return p.preview === r.preview && p.x === r.x && p.y === r.y && p.w === r.w && p.h === r.h
+    })) return undefined
     previous = regions
     if (!lights.length) {
       const seed = canvas.parentElement?.querySelector<HTMLImageElement>('.ambient-seed')
@@ -170,9 +184,11 @@ function observeArtwork(canvas: HTMLCanvasElement) {
       dirty = false
       lastPaint = time
       const ready = render()
-      canvas.toggleAttribute('data-ready',ready)
-      if (!ready) { last = 0; return }
-      settle = time + 480
+      if (ready !== undefined) {
+        canvas.toggleAttribute('data-ready',ready)
+        if (!ready) { last = settle = 0; return }
+        settle = time + 480
+      }
     }
     if (settle && (!last || time-last >= 30)) {
       const snap = !last || reduce.matches || document.documentElement.dataset.motion === 'off' || time >= settle
@@ -191,7 +207,14 @@ function observeArtwork(canvas: HTMLCanvasElement) {
       holdBackground()
       return
     }
-    if (dirty || settle) raf = requestAnimationFrame(update)
+    if (dirty || settle) {
+      // Sleep between colour samples, especially on 120–180 Hz displays.
+      const due = Math.min(dirty ? lastPaint + 90 : Infinity, settle ? last + 30 : Infinity)
+      wake = setTimeout(() => {
+        wake = undefined
+        if (!held && !document.hidden) raf = requestAnimationFrame(update)
+      }, Math.max(0, due - performance.now() - 5))
+    }
   }
 
   const resize = new ResizeObserver(schedule)
@@ -243,6 +266,7 @@ function observeArtwork(canvas: HTMLCanvasElement) {
   document.addEventListener('visibilitychange',schedule)
   return ()=>{
     cancelAnimationFrame(raf)
+    clearTimeout(wake)
     mode.disconnect()
     changes.disconnect()
     resize.disconnect()

@@ -24,7 +24,7 @@ return [...document.querySelectorAll('video')].map(v => ({
     const el=v.closest('[data-season][data-episode]') || document.querySelector('[aria-current="true"][data-season][data-episode], [data-season][data-episode].active')
     return el && {season:Number(el.dataset.season),episode:Number(el.dataset.episode)}
   })(), vibix: window.__novaVibixPlayback,
-  width: v.videoWidth, height: v.videoHeight, time: v.currentTime,
+  width: v.videoWidth, height: v.videoHeight, time: v.currentTime, rate: v.playbackRate,
   duration: Number.isFinite(v.duration) ? v.duration : null,
   encrypted: Boolean(v.mediaKeys), paused: v.paused, ended: v.ended, seeking: v.seeking, played: v.played.length > 0,
   ready: v.readyState, error: v.error?.code || null,

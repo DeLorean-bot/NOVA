@@ -1,3 +1,10 @@
+import { TouchLock } from './TouchLock'
+import { SleepTimer } from './SleepTimer'
+import { similarPicks, likedSource } from '../../src/similar'
+import { SimilarShelf } from '../../src/SimilarShelf'
+import { useAssociations } from '../../src/useAssociations'
+import { SearchHint, SearchHelp, MoodCaption, MoodShortcuts } from '../../src/SearchHelp'
+import { createPortal } from 'react-dom'
 import { useRatingProfile } from '../../src/useRatingProfile'
 import { RateLater, Stars, SeasonRating, seasonVotes } from '../../src/TitleRating'
 import { useRecommendationFeedback, RecommendationFeedback, type FeedbackControls } from '../../src/RecommendationFeedback'
@@ -28,8 +35,10 @@ import { MoviePoster, PosterLookup } from '../../src/MoviePoster'
 import { genreLabel, getLanguage, useLanguage } from '../../src/i18n'
 import type { Movie, SearchPhase } from '../../src/types'
 import { SearchProgress } from '../../src/SearchProgress'
-import { mergeSearchResults } from '../../src/search'
-import { catalog, sources, type Format, type Source } from './catalog'
+import { moodCandidates, moodIntent, viewerSearch } from '../../src/mood'
+import { WatchPlan } from '../../src/WatchPlan'
+import { finishAt } from '../../src/plan'
+import { vibixPage, catalog, sources, type Format, type Source } from './catalog'
 import { findMovies, lookupPosterMetadata, movieDetails } from './mobile-search'
 import { mobileCommand, subscribeMobileEvents, useLanSync } from './lan-sync'
 import { SyncPage } from './SyncPage'
@@ -50,6 +59,7 @@ import { installPressResponse } from '../../src/press-response'
 installPressResponse()
 
 
+const shortFilms=async (minutes:number)=>(await vibixPage({type:'films',minutes:String(minutes),page:'1'}))?.movies||[]
 const label = (ru: string, en: string) => getLanguage() === 'en' ? en : ru
 const title = (movie: Movie) => getLanguage() === 'en' && movie.original ? movie.original : movie.title
 const key = (movie: Movie) => String(movie.id)
@@ -109,7 +119,7 @@ const MobileCard = memo(function MobileCard({ movie, open, icons, eager, score, 
   const {element,near} = usePosterRange(eager)
   return <div ref={element} className="mobile-card">
     <button className="mobile-card-open" onClick={() => open(movie)}>
-      <span className="mobile-poster">{near && <MoviePoster movie={movie} thumbnail decorative/>}{movie.type==="series" && <span className="phone-series">{label("Сериал","Series")}</span>}</span>
+      <span className="mobile-poster">{near && <MoviePoster movie={movie} lazy={false} thumbnail decorative/>}{movie.type==="series" && <span className="phone-series">{label("Сериал","Series")}</span>}</span>
       <strong>{title(movie)}</strong>
       <small>{score != null ? label('Моя оценка', 'My rating') + ' · ' + score + '/10'
         : movie.resumeEpisode && !movie.completed ? episodeLabel(movie.resumeEpisode) : movie.year || ''}</small>
@@ -193,6 +203,76 @@ function MovieFacts({ movie }: { movie: Movie }) {
   </>
 }
 
+function MovieRatings({movie, score}: {movie: Movie; score?: number}) {
+  if (!movie.rating && !movie.imdbRating && !score) return null
+  return <div className="detail-ratings">
+    {!!movie.rating && <span>{label('Кинопоиск', 'Kinopoisk')} <strong>{movie.rating.toFixed(1)}</strong></span>}
+    {!!movie.imdbRating && <span>IMDb <strong>{movie.imdbRating.toFixed(1)}</strong></span>}
+    {!!score && <span>{label('Ваша оценка', 'Your rating')} <strong>{score}/10</strong></span>}
+  </div>
+}
+
+function PlayerCover({ movie, score, saved, toggleSaved }: {
+  movie: Movie; score?: number; saved: boolean; toggleSaved: () => void
+}) {
+  const sheet = useRef<HTMLDialogElement>(null)
+  const [open, setOpen] = useState(false)
+  useEffect(() => {
+    const back = () => {
+      sheet.current?.close()
+      setOpen(false)
+    }
+    window.addEventListener('popstate', back)
+    return () => window.removeEventListener('popstate', back)
+  }, [])
+  useEffect(() => {
+    if (open && !sheet.current?.open) sheet.current?.showModal()
+  }, [open])
+  function show() {
+    if (!sheet.current || open) return
+    history.pushState({ ...history.state, playerInfo: true }, '', location.href)
+    setOpen(true)
+  }
+  function dismiss() {
+    if (!sheet.current?.open) return
+    sheet.current.close()
+    setOpen(false)
+    if (history.state?.playerInfo) history.back()
+  }
+  return <>
+    <button type="button" className="player-cover" aria-label={aboutLabel(movie) + ' · ' + title(movie)}
+      aria-haspopup="dialog" aria-expanded={open} onClick={show}>
+      <span className="player-art"><MoviePoster movie={movie} decorative lazy={false}/></span>
+    </button>
+    {createPortal(<dialog className="movie-sheet" ref={sheet} aria-labelledby="sheet-title"
+      onCancel={event => { event.preventDefault(); dismiss() }}
+      onClick={event => { if (event.target === event.currentTarget) dismiss() }}>
+      {open && <article>
+        <div className="sheet-tools">
+          <strong>{aboutLabel(movie)}</strong>
+          <SaveMovie saved={saved} toggle={toggleSaved}/>
+          <button type="button" className="round" aria-label={label('Закрыть','Close')} onClick={dismiss}><X size={19}/></button>
+        </div>
+        <header>
+          <div className="mobile-poster"><MoviePoster movie={movie} decorative lazy={false}/></div>
+          <div>
+            <h2 id="sheet-title">{title(movie)}</h2>
+            {movie.original && movie.original !== title(movie) && <p>{movie.original}</p>}
+            <p>{[movie.type==='series'?label('Сериал','Series'):label('Фильм','Film'), movie.year,
+              movie.runtime && movie.runtime+label(' мин',' min'), movie.age && movie.age+'+'].filter(Boolean).join(' · ')}</p>
+            <p>{movie.genres.map(genreLabel).join(' · ')}</p>
+          </div>
+        </header>
+        <MovieRatings movie={movie} score={score}/>
+        <div className="sheet-facts">
+          {!movie.description && <p>{label('Описание пока недоступно.', 'No description available yet.')}</p>}
+          <MovieFacts movie={movie}/>
+        </div>
+      </article>}
+    </dialog>,document.body)}
+  </>
+}
+
 function SaveMovie({ saved, toggle }: { saved: boolean; toggle: () => void }) {
   return <GlassButton className="round" aria-label={saved ? label('Удалить из коллекции', 'Remove from collection') : label('Сохранить', 'Save')}
     aria-pressed={saved} onClick={toggle}><Bookmark size={20} fill={saved ? 'currentColor' : 'none'} aria-hidden="true"/></GlassButton>
@@ -206,8 +286,8 @@ function playbackChoices(): PlaybackChoice[] {
   } catch { return [] }
 }
 
-function Player({ movie, close, started, position, episode, knownHistory, previousWatch, existingScore, recordPosition, rate, saved, toggleSaved }: {
-  movie: Movie; close: () => void; started: () => void; position: number; episode?: Episode; knownHistory: boolean; previousWatch: number; existingScore?: number
+function Player({ more, movie, close, started, position, episode, knownHistory, previousWatch, existingScore, recordPosition, rate, saved, toggleSaved }: {
+  more?:React.ReactNode; movie: Movie; close: () => void; started: () => void; position: number; episode?: Episode; knownHistory: boolean; previousWatch: number; existingScore?: number
   saved: boolean; toggleSaved: () => void
   recordPosition: (time: number, watched: number, complete: boolean, episode?: Episode, media?: ResumeMedia) => void; rate: (score: number) => void
 }) {
@@ -247,6 +327,15 @@ function Player({ movie, close, started, position, episode, knownHistory, previo
   const [reported, setReported] = useState<{ streamUrl: string; episode?: Episode }>()
   const video = useRef<HTMLVideoElement>(null)
   const frame = useRef<HTMLIFrameElement>(null)
+  const [endTime,setEndTime]=useState('')
+  const lastEnd=useRef('')
+  const updateFinish=(duration:number,time:number,rate=1)=>{
+    const next=finishAt(duration,time,Date.now(),rate)
+    if(lastEnd.current!==next){lastEnd.current=next;setEndTime(next)}
+  }
+  const marathon=useRef(new Set<string>())
+  const [checking,check]=useState(false)
+  const [asleep,setAsleep]=useState(false)
   const stage = useRef<HTMLDivElement>(null)
   const lastSaved = useRef(0)
   const resume = useRef({ position, episode: episodeCoordinates(episode) ?? (!knownHistory ? firstEpisode : undefined) })
@@ -320,6 +409,7 @@ function Player({ movie, close, started, position, episode, knownHistory, previo
     if (watched < 3) return
     if (!force && Date.now() - lastSaved.current < 5000) return
     lastSaved.current = Date.now()
+    updateFinish(element.duration,element.currentTime,element.playbackRate)
     const complete = (ended || element.currentTime >= element.duration - Math.min(90,element.duration*.02)) &&
       (watched >= 120 || watched >= element.duration * .85 || (position > 0 && watched >= 3 && prior.current + watched >= element.duration * .85))
     latest.current = { position: element.currentTime, episode: undefined }
@@ -334,7 +424,8 @@ function Player({ movie, close, started, position, episode, knownHistory, previo
   recordEmbedded.current = recordPosition
   function saveEmbedded(time: number, duration: number, watched: number, episode: Episode | undefined, final: boolean, media: ResumeMedia, seasonFinale=false) {
     const total = prior.current + watched
-    const atEnd = time >= duration - Math.min(90,duration*.02) && watched >= 3
+    updateFinish(duration,time)
+    const atEnd = time>= duration - Math.min(90,duration*.02) && watched >= 3
     const season=episode?.season
     const key=season+':'+episode?.episode
     const clock=episodeTime.current
@@ -345,6 +436,13 @@ function Player({ movie, close, started, position, episode, knownHistory, previo
     if(season && meta?.ends.has(season)){
       seasonFinale=meta.ends.get(season)===episode?.episode && (meta.ended||season<meta.last||seasonFinale)
       final=meta.ended && season===meta.last && seasonFinale
+    }
+    if (season && enough && atEnd && time>=duration-5 && !final && !seasonFinale && !marathon.current.has(key)) {
+      marathon.current.add(key)
+      if(marathon.current.size>=3){
+        marathon.current.clear()
+        check(true)
+      }
     }
     const complete = atEnd && (movie.type === 'film' ? total >= duration * .85 || watched>=120 : final && enough)
     if(season && enough && atEnd && (seasonFinale||final) && !seasonsOffered.current.has(season)){
@@ -438,16 +536,22 @@ function Player({ movie, close, started, position, episode, knownHistory, previo
   return <div className="player-page" data-controls={showControls}>
     <header className="player-heading">
       <GlassButton className="round player-action" aria-label={label('Назад', 'Back')} onClick={close}><ChevronLeft size={22} aria-hidden="true"/></GlassButton>
-      <span className="player-art"><MoviePoster movie={movie} decorative lazy={false}/></span>
+      <PlayerCover movie={movie} score={existingScore} saved={saved} toggleSaved={toggleSaved}/>
       <div className="player-copy">
         <div className="player-name"><h1 className="player-title">{title(movie)}</h1>{!!movie.year && <small>{movie.year}</small>}</div>
-        {movie.type === 'series' && currentEpisode && <p>{episodeLabel(currentEpisode)}</p>}
+        {(currentEpisode||endTime)&&<p>{[currentEpisode&&episodeLabel(currentEpisode),endTime&&label('До ','Ends at ')+endTime].filter(Boolean).join(' · ')}</p>}
       </div>
+      {!finished && !asleep && !checking && <SleepTimer english={getLanguage()==='en'} expire={()=>{
+        if (document.fullscreenElement) void document.exitFullscreen().catch(()=>{})
+        if (video.current) video.current.pause()
+        else setAsleep(true)
+      }}/>}
     </header>
-    {stream && !error && !finished && document.fullscreenEnabled &&
+    {stream && !asleep && !error && !finished && document.fullscreenEnabled &&
       <GlassButton className="round player-action player-fullscreen" aria-label={label('Полный экран', 'Full screen')}
         onClick={() => stage.current?.requestFullscreen().catch(() => undefined)}><Maximize size={20} aria-hidden="true"/></GlassButton>}
     <div className="mobile-video" data-mini={finished} ref={stage}>
+      {!finished && !asleep && !checking && !error && stream && <TouchLock english={getLanguage()==='en'}/>}
       {finished && <section className="mobile-credits">
         <strong>{title(movie)}{ratingSeason && !seriesEnd ? ' · '+label('Сезон ','Season ')+ratingSeason : ''}</strong>
         {ratingSeason ? <SeasonRating movie={movie} season={ratingSeason} final={seriesEnd} overall={existingScore}
@@ -455,7 +559,17 @@ function Player({ movie, close, started, position, episode, knownHistory, previo
           <Stars rate={n=>{rate(n);goal('rate');setFinished(false)}}/>}
         <button type="button" onClick={()=>setFinished(false)}><Maximize size={14}/>{label('Развернуть','Expand')}</button>
       </section>}
-      {error ? <div className="player-message" role="alert"><p>{error}</p><GlassButton className="pill" onClick={() => setRetry(i => i + 1)}>{label('Повторить', 'Retry')}</GlassButton></div>
+      {checking ? <div className="player-message"><p role="status">{label('Смотрите дальше?','Still watching?')}</p>
+        <GlassButton className="pill" onClick={()=>{
+          const last=latest.current.episode
+          resume.current=last && guide.current && (guide.current.ends.get(last.season)||0)>last.episode
+            ? {episode:{season:last.season,episode:last.episode+1},position:0} : latest.current
+          check(false)
+        }}>{label('Продолжить','Continue')}</GlassButton>
+        <GlassButton className="pill" onClick={close}>{label('Завершить просмотр','Stop watching')}</GlassButton></div>
+        : asleep ? <div className="player-message"><p role="status">{label('Таймер сна сработал','Sleep timer finished')}</p>
+        <GlassButton className="pill" onClick={()=>{resume.current=latest.current;setAsleep(false)}}>{label('Продолжить просмотр','Resume playback')}</GlassButton></div>
+        : error ? <div className="player-message" role="alert"><p>{error}</p><GlassButton className="pill" onClick={() => setRetry(i => i + 1)}>{label('Повторить', 'Retry')}</GlassButton></div>
         : !stream ? <p className="player-message player-loading" role="status">{label('Открываем видео…', 'Opening video…')}</p>
         : stream.embedded ? <iframe key={streamUrl} onError={advance} ref={frame} src={streamUrl} aria-label={title(movie)}
           sandbox="allow-scripts allow-same-origin allow-presentation" allow="autoplay; fullscreen; encrypted-media" allowFullScreen onLoad={started}/>
@@ -469,7 +583,7 @@ function Player({ movie, close, started, position, episode, knownHistory, previo
               if (element.seekable.start(i) <= time && time <= element.seekable.end(i)) { element.currentTime = time; break }
             }
           }}
-          onTimeUpdate={() => record()}
+          onTimeUpdate={() => record()} onRateChange={()=>record(false,true)}
           onPause={() => record(false, true)} onPlaying={started} onEnded={() => record(true, true)} onError={advance}/>}
     </div>
     {provider && options && showControls &&
@@ -491,6 +605,8 @@ function Player({ movie, close, started, position, episode, knownHistory, previo
         </div>
         <SaveMovie saved={saved} toggle={toggleSaved}/>
       </header>
+      <MovieRatings movie={movie} score={existingScore}/>
+      {more}
       <MovieFacts movie={movie}/>
     </section>
   </div>
@@ -510,7 +626,11 @@ function useMovieSearch(query: string, active: boolean) {
     setPhase('catalog')
     const timer = window.setTimeout(async () => {
       try {
-        const found = await findMovies(query, page, controller.signal, movies => {
+        const mood = moodIntent(query)
+        const found = mood
+          ? await moodCandidates(mood, title=>findMovies(title,1,controller.signal,()=>{},()=>{}),
+            type=>catalog(type,2,controller.signal))
+          : await findMovies(query, page, controller.signal, movies => {
           if (!controller.signal.aborted && movies.length) setResult({ query, movies, nextPage: null })
         }, phase => {
           if (!controller.signal.aborted) setPhase(phase)
@@ -572,6 +692,7 @@ function App() {
   } : item, [item, details])
   const movieId = item?.id
   const activeQuery = query.trim()
+  const associations = useAssociations(position.page === 'search' && !item && !moodIntent(activeQuery) ? activeQuery : '', movieDetails,library.recent,library.scores)
   const canSearch = activeQuery.length >= 2 || /^[1-9]$/.test(activeQuery)
   const search = useMovieSearch(canSearch ? activeQuery : '', position.page === 'search' && !item)
   const nextPage = useRef<HTMLDivElement>(null)
@@ -658,25 +779,38 @@ function App() {
     {page:'library', name: label('Медиатека', 'Library')},
     {page:'search', name: label('Поиск', 'Search')},
   ] as const
-  const matches = useMemo(() => activeQuery ? mergeSearchResults(
-    [...films.movies, ...series.movies, ...library.saved, ...library.recent], search.movies, activeQuery,
-  ) : [], [activeQuery, films.movies, series.movies, library, search.movies])
+  const matches = useMemo(() => activeQuery && position.page==='search' && !item ? viewerSearch(
+    [...films.movies, ...series.movies, ...library.saved, ...library.recent], [...search.movies, ...associations.movies], activeQuery, associations.learned,
+    {history:library.recent,favorites:library.saved,taste:library.taste,scores:library.scores},
+  ) : [], [activeQuery, position.page, item, films.movies, series.movies, library, search.movies, associations.movies, associations.learned])
   const viewing = useViewingHistory(library.recent)
   const catalogMovies = useMemo(() => feed.movies.filter(item => !viewing.excluded.has(item.id)), [feed.movies, viewing.excluded])
   const [homeGenre, setHomeGenre] = useState(ALL_GENRES)
   const homeGenres = useMemo(() => [...new Set(catalogMovies.flatMap(item => item.genres))]
     .sort((a,b) => genreLabel(a).localeCompare(genreLabel(b), getLanguage())), [catalogMovies, english])
-  const pickFeedback = useRecommendationFeedback(position.page==='home' && !item && homeGenre===ALL_GENRES)
-  const scoreMovie=(movie:Movie,value:number)=>setLibrary(old=>({...old,scores:{...old.scores,[movie.id]:{movie,value}}}))
+  const showPicks = position.page === 'home' && !item && homeGenre === ALL_GENRES
+  const pickFeedback = useRecommendationFeedback(showPicks)
+  const [lastRated,setLastRated] = useState<Movie|null>(null)
+  const scoreMovie=(movie:Movie,value:number)=>{
+    if(value>=7)setLastRated(movie)
+    setLibrary(old=>({...old,scores:{...old.scores,[movie.id]:{movie,value}}}))
+  }
+  const similarSource = useMemo(()=>movie ? (library.scores[movie.id]?.value>=7 ? movie : undefined)
+    : showPicks ? likedSource({...library,history:library.recent},lastRated) : undefined,[movie,library,showPicks,lastRated])
+  const related = useMemo(()=>similarSource ? similarPicks(similarSource,[...films.movies,...series.movies,...library.saved],
+    {...library,history:library.recent,skip:new Set(pickFeedback.profile.filter(v=>v.value<0).map(v=>v.id))}) : [],
+    [similarSource,films.movies,series.movies,library,pickFeedback.profile])
+  const similarShelf = similarSource && <SimilarShelf key={similarSource.id} source={similarSource} items={related} open={open}/>
   const ratingSources=useMemo(()=>[library.recent,library.saved,series.movies],[library.recent,library.saved,series.movies])
   const learned=useRatingProfile(library.scores,library.taste,pickFeedback.savedVotes,ratingSources)
   const personal = useMemo(() => {
+    if (!showPicks) return []
     if (!library.recent.some(item => item.watchedSeconds && item.watchedSeconds >= 120) &&
         !Object.keys(learned).length && !pickFeedback.profile.length && !library.saved.length && !library.taste.liked.length) return []
     const pool = [...films.movies, ...series.movies].filter(movie=>!viewing.excluded.has(movie.id))
     return recommendations(pool, library.recent, library.saved, Math.floor(Date.now() / 86400000),
       library.taste.seen, library.taste, learned, pickFeedback.profile).slice(0, 6)
-  }, [films.movies, series.movies, viewing.excluded, library, learned, pickFeedback.profile])
+  }, [showPicks, films.movies, series.movies, viewing.excluded, library, learned, pickFeedback.profile])
   const {data: audience} = useLive(true)
   const [ratedIds,setRatedIds] = useState<number[]>([])
   useEffect(() => {
@@ -691,12 +825,13 @@ function App() {
     return () => request.abort()
   }, [])
   const choices = useMemo(() => {
+    if (!showPicks) return []
     const byId = new Map(catalogMovies.map(movie => [movie.id, movie]))
     const rated = ratedIds.flatMap(id => byId.get(id) ?? [])
     return communityPicks(catalogMovies, rated, audience?.trending ?? []).slice(0,6)
-  }, [ratedIds,catalogMovies,audience])
+  }, [showPicks,ratedIds,catalogMovies,audience?.trending])
   const homeMovies = useMemo(() => homeGenre === ALL_GENRES ? byTrend(catalogMovies,audience?.trending)
-    : catalogMovies.filter(item => item.genres.includes(homeGenre)), [homeGenre, catalogMovies,audience])
+    : catalogMovies.filter(item => item.genres.includes(homeGenre)), [homeGenre, catalogMovies,audience?.trending])
   const slides = useMemo(()=>catalogMovies.filter(item=>item.cover).slice(0,8),[catalogMovies])
   const [slide,setSlide]=useState(0)
   const currentSlide=slide % Math.max(1,slides.length)
@@ -711,6 +846,7 @@ function App() {
     if (value.trim() !== activeQuery) search.reset()
     setQuery(value)
   }, [activeQuery, search.reset])
+  const replaceQuery = (value: string) => { changeQuery(value); searchInput.current?.focus() }
   useBrowseHeader(started && position.page === 'home' && !movie && !position.quickLibrary)
   const isSearchPage = position.page === 'search' && !movie
   useEffect(() => {
@@ -750,10 +886,10 @@ function App() {
       <GlassButton className="round" aria-label={label('Закрыть уведомление', 'Dismiss notification')} onClick={() => setFeedback(undefined)}><X size={16}/></GlassButton>
     </div>}
   </div>
-  if (movie && position.playing) return <><Presence platform="android" movie={progress}/><Player key={movie.id} movie={movie} close={() => history.back()} started={() => mark(movie)} position={resumeAt}
+  if (movie && position.playing) return <><Presence platform="android" movie={progress}/><Player more={similarShelf} key={movie.id} movie={movie} close={() => history.back()} started={() => { associations.played(movie); mark(movie) }} position={resumeAt>20 && Date.now()-Date.parse(progress?.lastWatchedAt || '')>=48*3600000 ? resumeAt-15 : resumeAt}
     episode={resumeEpisode} knownHistory={Boolean(progress)} previousWatch={progress?.watchedSeconds || 0} existingScore={library.scores[movie.id]?.value} saved={isSaved} toggleSaved={() => toggleSaved(movie)}
     recordPosition={(time, watched, complete, episode, media) => recordPosition(movie, time, watched, complete, episode, media)}
-    rate={value => setLibrary(previous => ({ ...previous, scores: { ...previous.scores, [movie.id]: { movie, value } } }))}/>
+    rate={value => scoreMovie(movie,value)}/>
     {collectionNotice}</>
   const home = position.page === 'home' && !movie
   const openQuickLibrary = () => {
@@ -779,9 +915,9 @@ function App() {
           if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur()
         }}>
           <GlassButton type="submit" className="round mobile-search-submit" aria-label={label('Поиск', 'Search')} disabled={!query.trim()}><Search size={19} aria-hidden="true"/></GlassButton>
-          <input ref={searchInput} type="search" enterKeyHint="search" aria-label={label('Поиск в каталоге', 'Search the catalog')}
+          <span className="hint-field"><input ref={searchInput} type="search" enterKeyHint="search" aria-label={label('Поиск в каталоге', 'Search the catalog')}
             value={query} maxLength={500} onChange={event => changeQuery(event.target.value)}
-            placeholder={label('Название или сюжет', 'Title or plot')}/>
+            />{!query && <SearchHint english={english}/>}</span>
           <GlassButton className="round search-clear" hidden={!query} type="button" aria-label={label('Очистить', 'Clear')} onClick={() => { changeQuery(''); searchInput.current?.focus() }}><X size={18}/></GlassButton>
         </form>
         <GlassButton type="button" className="round mobile-voice" aria-label={label('Голосовой поиск', 'Voice search')} disabled={voiceStatus === 'pending'} onClick={() => {
@@ -818,13 +954,10 @@ function App() {
             {movie.original && movie.original !== title(movie) && <p>{movie.original}</p>}
             <p>{[movie.type === 'series' ? label('Сериал', 'Series') : label('Фильм', 'Film'), movie.year,
               movie.age ? movie.age + '+' : '', ...movie.genres].filter(Boolean).join(' · ')}</p>
-            {!!(movie.rating || movie.imdbRating) && <div className="detail-ratings">
-              {!!movie.rating && <span>{label('Кинопоиск', 'Kinopoisk')} <strong>{movie.rating.toFixed(1)}</strong></span>}
-              {!!movie.imdbRating && <span>IMDb <strong>{movie.imdbRating.toFixed(1)}</strong></span>}
-            </div>}
+            <MovieRatings movie={movie} score={library.scores[movie.id]?.value}/>
           </div>
           <div className="detail-playback">
-            <DetailProgress movie={progress}/>
+            <DetailProgress movie={progress} film={movie}/>
             <div className="detail-actions">
               <GlassButton variant="filled" className="primary" onClick={() => navigate({ ...position, playing: true })}><Play size={18} aria-hidden="true"/>
                 {progress?.completed ? label('Смотреть снова', 'Watch again') : resumeCaption(progress) ? label('Продолжить', 'Resume') : label('Смотреть', 'Watch')}</GlassButton>
@@ -839,6 +972,7 @@ function App() {
         {progress && <button className="pill" onClick={()=>setLibrary(old=>({...old,recent:old.recent.map(row=>row.id===movie.id?{...row,completed:!row.completed}:row)}))}>
           {progress.completed?label('Вернуть в «Продолжить»','Resume later'):label('Уже просмотрено','Mark as watched')}
         </button>}
+        {similarShelf}
         <div className="detail-info">
           {movie.description && <h2>{aboutLabel(movie)}</h2>}
           <MovieFacts movie={movie}/>
@@ -856,18 +990,24 @@ function App() {
         </> : position.page === 'sync' ? <SyncPage sync={sync} english={english}/>
         : position.page === 'updates' ? <UpdatePage updates={updates} english={english}/> : position.page === 'library' ? <>
         <Channels native={{command: mobileCommand, subscribe: subscribeMobileEvents}}/>
+        <WatchPlan pool={films.movies} history={library.recent} saved={library.saved} scores={learned} taste={library.taste} votes={pickFeedback.profile} open={open} load={shortFilms}/>
         <ResumeShelf history={library.recent} watch={item => navigate({ page: 'library', movie: item, playing: true })}/>
         {library.recent.length > 0 && <><h2>{label('Недавнее', 'Recent')}</h2><Cards movies={library.recent} open={open}/></>}
         {Object.keys(library.scores).length > 0 && <><h2>{label('Мои оценки', 'My ratings')}</h2>
           <Cards movies={Object.values(library.scores).map(score => score.movie)} scores={library.scores} open={open}/>
         </>}
         <h2>{label('Коллекция', 'Collection')}</h2>
-        {library.saved.length ? <Cards movies={library.saved} open={open}/> : <p>{label('Здесь будут сохранённые фильмы и сериалы.', 'Your saved movies and shows will appear here.')}</p>}
+        {library.saved.length ? <Cards movies={library.saved} open={open}/> : <><p>{label('Нажмите на закладку у фильма или сериала, чтобы сохранить его здесь.', 'Tap the bookmark on a movie or show to save it here.')}</p>
+          <button className="library-discover" onClick={() => navigate({page:'search'})}><Search size={17}/>{label('Найти фильм', 'Find a movie')}</button></>}
       </> : position.page === 'search' ? <>
         <div className="mobile-search-status">
           {voiceStatus === 'unavailable' && <p role="status">{label('Голосовой ввод недоступен на этом устройстве.', 'Voice input is unavailable on this device.')}</p>}
           {canSearch && search.status === 'loading' && <SearchProgress phase={search.phase}/>}
         </div>
+        {!!activeQuery && <MoodCaption english={english} query={activeQuery}/>}
+        {!activeQuery && !!searchSuggestions.length && <MoodShortcuts english={english} replace={replaceQuery}/>}
+        {!activeQuery && !searchSuggestions.length && <SearchHelp english={english} query="" replace={replaceQuery}/>}
+        {activeQuery && !canSearch && <p role="status">{label('Введите ещё одну букву.', 'Type one more letter.')}</p>}
         {!activeQuery && searchSuggestions.length > 0 && <section className="search-suggestions">
           <h2>{label('Быстрый доступ', 'Quick access')}</h2>
           {searchSuggestions.map(entry => <button key={entry.id} onClick={() => open(entry)}>
@@ -881,8 +1021,8 @@ function App() {
           </button>)}
         </section>}
         {canSearch && <>
-          {!!matches.length && <Cards movies={matches} open={open}/>}
-          {!matches.length && search.status === 'done' && <p>{label('Ничего не найдено.', 'No results found.')}</p>}
+          {!!matches.length && <Cards movies={matches} open={entry=>{ associations.select(entry); open(entry) }}/>}
+          {!matches.length && search.status === 'done' && <SearchHelp english={english} query={query} replace={replaceQuery}/>}
           {search.status === 'error' && <><p role="alert">{network()}</p><GlassButton className="pill" onClick={search.retry}>{label('Повторить', 'Retry')}</GlassButton></>}
           {search.loadMore && search.status === 'done' && <GlassButton className="pill" onClick={search.loadMore}>{label('Ещё результаты', 'More results')}</GlassButton>}
         </>}
@@ -906,6 +1046,7 @@ function App() {
         <HomeResumeShelf history={library.recent} choices={playbackChoices()}
           watch={item=>navigate({page:'home',movie:item,playing:true})} more={()=>navigate({page:'library'})}/>
         {homeGenre===ALL_GENRES && <RateLater history={library.recent} scores={library.scores} rate={scoreMovie}/>}
+        {similarShelf}
         {homeGenre === ALL_GENRES && personal.length > 0 && <>
           <h2>{label('Для вас', 'For you')}</h2>
           <Cards movies={personal} open={open} feedback={pickFeedback.controls}/>

@@ -12,7 +12,7 @@ const actionEnding = /(?:аться|яться|иться|ается|яется|
 function plotWords(query) {
   return [...new Set((query.normalize('NFKC').toLowerCase()
     .replace(/\b(?:kind|sort)\s+of\b/g, ' ').match(/[\p{L}\p{N}]+/gu) ?? [])
-    .filter(word => word.length >= 3 && word.length <= 40 && !filler.has(word)))];
+    .filter(word => word.length >= 3 && word.length <= 40 && !filler.has(word) && !/^(?:хуй|херн|бля|ебан|пидор|пидарас|тупы|тупо|фигн|чувак)/.test(word)))];
 }
 
 function cluePriority(word) {
@@ -20,6 +20,15 @@ function cluePriority(word) {
   if (/^(?:19|20)\d{2}$/.test(word) || actionEnding.test(word)) return 1;
   return 2;
 }
+
+const aliases = [
+  [/^(карточн|картеж|шулер)/, 'покер'], [/^(фокусн|фокусы)/,'иллюзионисты'],
+  [/^(обман|обдур|наеб|разводят|развел|кидают|мошен)/, 'аферисты'],
+  [/^(грабят|ограбили|налет)/,'ограбление'], [/^(сновид|снах|спят)/,'сны'],
+  [/^(сбеж|сбега)/,'побег'], [/^тюр/,'тюрьма'], [/^(заново|повторя|зацикл)/,'временная петля'],
+  [/^(робот|андроид)/,'робот'], [/^(тачк|машин)/,'автомобиль'],
+];
+const expandWord = word => aliases.find(([test])=>test.test(word))?.[1] ?? word;
 
 function plotQueries(words, corrected, keywords, russian) {
   const priority = [...new Set(keywords)].sort((a, b) => cluePriority(b) - cluePriority(a));
@@ -37,7 +46,10 @@ function plotQueries(words, corrected, keywords, russian) {
   searches.set(original, revision === original ? 3 : 1.5);
   if (revision !== original) searches.set(revision, 3);
   include(clues, 2.5, movie);
-  include(clues, 1, reception);
+  // Reuse the review slot for vocabulary commonly found in plot summaries.
+  const expanded = clues.map(expandWord);
+  if (russian && expanded.some((word,i)=>word!==clues[i])) include([...new Set(expanded)], 2, movie);
+  else include(clues, 1, reception);
   if (clues.length >= 3) {
     include(clues.slice(0, 2), 2, movie);
     include(clues.slice(-2), 1.5, movie);
@@ -55,29 +67,40 @@ function claimValue(entity, property) {
 
 async function findPlotMovies(query, json, findMovie, report = () => {}, correctSpelling) {
   const words = plotWords(query).slice(0, 30);
-  if (words.length < 2 || /^https?:\/\//i.test(query)) return [];
+  if (!words.some(word=>/\p{L}/u.test(word)) || /^https?:\/\//i.test(query)) return [];
   const russian = /\p{Script=Cyrillic}/u.test(query);
   const wikipedia = russian ? 'ru.wikipedia.org' : 'en.wikipedia.org';
-  const searchArticles = async text => {
+  const single = words.length===1
+  const searchArticles = async (text, allowCorrection=false) => {
     const body = await json(wikiUrl(wikipedia, {
       action: 'query', generator: 'search', gsrsearch: text,
-      gsrwhat: 'text', gsrlimit: '12', gsrnamespace: '0', prop: 'pageprops', ppprop: 'wikibase_item|disambiguation',
+      gsrwhat: 'text', gsrinfo: 'suggestion', gsrlimit: '12', gsrnamespace: '0', prop: 'pageprops', ppprop: 'wikibase_item|disambiguation',
     }));
+    const proposal = body.query?.searchinfo?.suggestion
+    if (allowCorrection && !body.query?.pages?.length && typeof proposal==='string' &&
+        /^[\p{L}-]{3,40}$/u.test(proposal) && proposal!==text) {
+      return searchArticles(proposal + (russian ? ' фильм' : ' film'))
+    }
     return (body.query?.pages ?? []).sort((a, b) => a.index - b.index)
       .filter(page => page.pageprops && !Object.hasOwn(page.pageprops, 'disambiguation'))
       .map(page => page.pageprops.wikibase_item).filter(id => /^Q\d+$/.test(id));
   };
   report('description');
-  const initial = Promise.allSettled([searchArticles(words.slice(0, 12).join(' '))]);
+  const initial = Promise.allSettled([searchArticles(words.slice(0, 12).join(' '),single)]);
   const spelling = russian && words.length >= 3 && correctSpelling
     ? await correctSpelling(words).catch(() => undefined) : undefined;
-  const [[, firstWeight], ...queries] = plotQueries(words, spelling?.corrected ?? words, spelling?.keywords ?? words, russian);
+  // Search the original word as well as works mentioning it, without
+  // assuming a single word must be a character name.
+  const [[, firstWeight], ...queries] = single ? [
+    [words[0], 1], [russian ? expandWord(words[0])+' фильм' : words[0]+' film',3],
+    [words[0]+(russian ? ' сериал' : ' TV series'),2],
+  ] : plotQueries(words, spelling?.corrected ?? words, spelling?.keywords ?? words, russian);
   const quotation = query.match(/[«“"]([\p{L}\p{N}\p{P}\s]{12,120})[»”"]/u)?.[1];
   if (quotation) {
     const phrase = (quotation.match(/[\p{L}\p{N}]+/gu) ?? []).slice(0, 12).join(' ');
     if (phrase.includes(' ')) queries.push([`"${phrase}" ${russian ? 'фильм' : 'film'}`, 3.5]);
   }
-  report('reviews');
+  if (!single) report('reviews');
   const [firstPage, otherPages] = await Promise.all([initial, Promise.allSettled(queries.map(([text]) => searchArticles(text)))]);
   const pages = [...firstPage, ...otherPages];
   const weights = [firstWeight, ...queries.map(([, weight]) => weight)];

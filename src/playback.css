@@ -108,3 +108,31 @@
   :root:not([data-motion=off]) .playback-fullscreen:is(:hover,:focus-visible) path:nth-child(3) { translate: -2px 2px; }
   :root:not([data-motion=off]) .playback-fullscreen:is(:hover,:focus-visible) path:nth-child(4) { translate: 2px 2px; }
 }
+
+.app .playback-toolbar button.playback-art { padding:0; border:0; cursor:pointer; position:relative; }
+.playback-art:hover {outline:2px solid color-mix(in srgb,var(--fg) 55%,transparent);outline-offset:2px}
+.app dialog.playback-info {
+  margin:auto; padding:0; width:min(510px,92vw); max-height:82vh; overflow:auto; overscroll-behavior:contain;
+  color:var(--fg); background:color-mix(in srgb,var(--panel) 94%,transparent);
+  border:1px solid var(--edge); border-radius:24px; box-shadow:0 18px 72px #0005;
+  backdrop-filter:blur(26px); text-align:left;
+}
+.playback-info::backdrop { background:#06081066; backdrop-filter:blur(8px); }
+.playback-info article { padding:24px; }
+.playback-info header { display:grid; grid-template-columns:82px 1fr; gap:18px; align-items:center; padding-right:24px; }
+.playback-info .info-art {position:relative; width:82px; height:123px; overflow:hidden; border-radius:11px; background:var(--raised)}
+.playback-info .info-art img {width:100%;height:100%;object-fit:cover}
+.playback-info h2 {font-size:23px; line-height:1.15; margin:0; letter-spacing:-.035em; overflow-wrap:anywhere}
+.playback-info header p {font-size:12px;line-height:1.5;color:var(--secondary);margin:6px 0 0}
+.playback-info .info-dismiss {position:absolute;right:14px;top:14px;display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--control-fill);color:inherit;border:none;cursor:pointer}
+.playback-info .info-dismiss:hover {background:var(--control-hover)}
+.info-ratings {display:flex;flex-wrap:wrap;gap:10px 18px;padding:15px 0;border-block:1px solid var(--edge);margin-top:20px;font-size:12px;color:var(--secondary);align-items:center}
+.info-ratings b {color:var(--fg);font-size:15px;margin-left:3px;font-variant-numeric:tabular-nums}
+.playback-info .info-plot {margin:18px 0 0;font-size:14px;line-height:1.6;overflow-wrap:anywhere}
+.playback-info dl {margin:18px 0 0;display:grid;grid-template-columns:auto 1fr;gap:8px 16px;font-size:12px;line-height:1.55}
+.playback-info dt {color:var(--secondary)}
+.playback-info dd {margin:0}
+@media(prefers-reduced-motion:no-preference){
+  :root:not([data-motion=off]) dialog.playback-info[open] {animation:info-reveal 180ms ease-out}
+}
+@keyframes info-reveal {from {opacity:0;transform:translateY(6px)}}

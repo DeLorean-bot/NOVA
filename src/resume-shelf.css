@@ -39,3 +39,10 @@
 .detail-progress > div { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 8px; }
 .detail-progress > div span + span { color: var(--secondary, var(--muted)); font-size: 12px; }
 .detail-progress .resume-line { display: block; margin-top: 7px; background: color-mix(in srgb, currentColor 16%, transparent); }
+
+.home-library .resume-with-action .home-library-resume {padding-right:56px}
+.home-library .resume-with-action .remove-resume {right:30px}
+.resume-undo {color:inherit;background:var(--hover,var(--selected));border:0;padding:9px 15px;border-radius:20px;font:inherit;cursor:pointer}
+.resume-wrap {position:relative;min-width:0}
+.resume-wrap .home-resume-card {width:100%;padding-right:42px}
+.resume-wrap .remove-resume {position:absolute;right:0;top:0;width:42px;height:100%;border:0;background:none;color:inherit;display:grid;place-items:center}

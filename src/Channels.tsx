@@ -18,7 +18,8 @@ function read() {
   try { return parseM3U(localStorage.getItem(accountKey(key)) || '') } catch { return [] }
 }
 
-export function Channels({native}: {native?:Picker}) {
+export function Channels({native,rail}: {native?:Picker;rail?:boolean}) {
+  const Trigger = rail ? "button" : GlassButton
   const en = useLanguage() === 'en'
   const title = en ? 'TV channels' : 'Телеканалы'
   const dialog = useRef<HTMLDialogElement>(null)
@@ -62,7 +63,7 @@ export function Channels({native}: {native?:Picker}) {
       line.toLowerCase().includes(query)
   })
   return <>
-    <GlassButton className="section-extra tv-open" onClick={()=>{setOpened(true);setPersonal(read());setMine(false);setSports(false);setFilter('');setError('');dialog.current?.showModal()}}><Tv size={17}/>{title}</GlassButton>
+    <Trigger type="button" className={rail ? undefined : "section-extra tv-open"} onClick={()=>{setOpened(true);setPersonal(read());setMine(false);setSports(false);setFilter('');setError('');dialog.current?.showModal()}}><Tv size={17}/>{title}</Trigger>
     <dialog ref={dialog} className="tv-dialog" aria-label={title} onClose={()=>{setOpened(false);select(undefined);setPersonal([])}}>
       <header><strong>{selected?.name || title}{!selected && <small className="tv-count"> {new Set([...visible, ...sites].map(c=>c.name)).size}</small>}</strong>
         <GlassButton aria-label={en?'Close':'Закрыть'} onClick={()=>selected?select(undefined):dialog.current?.close()}><X size={18}/></GlassButton>

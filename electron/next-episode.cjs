@@ -10,7 +10,7 @@ function eligible(facts){
   return keyOf(facts) && !facts.finalEpisode && !facts.seasonFinale && !facts.seeking &&
     (!facts.paused || facts.ended) && facts.duration>600 && facts.time>=facts.duration*.7
 }
-function show(number,seconds,en,motion){
+function show(number,seconds,en,motion,confirm){
   window.cancelNovaNext?.()
   return new Promise(resolve=>{
     const host=document.createElement('div')
@@ -30,7 +30,7 @@ function show(number,seconds,en,motion){
       box.append(node)
       return node
     }
-    const label=(en?'Episode ':'Серия ')+number
+    const label=confirm?(en?'Still watching?':'Смотрите дальше?'):(en?'Episode ':'Серия ')+number
     const play=button((en?'Play now · ':'Смотреть сейчас · ')+label)
     play.title=en?'Play now':'Смотреть сейчас'
     const dial=document.createElement('span')
@@ -51,7 +51,8 @@ function show(number,seconds,en,motion){
     dial.append(svg,count)
     const arrow=document.createElement('span')
     arrow.style.cssText='width:0;height:0;border-block:5px solid transparent;border-left:8px solid currentColor'
-    play.append(dial,label,arrow)
+    if(confirm)play.append(label,arrow)
+    else play.append(dial,label,arrow)
     const divider=document.createElement('span')
     divider.style.cssText='height:16px;width:1px;background:#ffffff30'
     box.append(divider)
@@ -97,6 +98,7 @@ function show(number,seconds,en,motion){
     if(motion && !matchMedia('(prefers-reduced-motion: reduce)').matches)host.style.transition='bottom .16s ease-out'
     if(motion && !matchMedia('(prefers-reduced-motion: reduce)').matches)
       box.animate([{opacity:0,transform:'translateY(6px)'},{opacity:1,transform:'none'}],{duration:210,easing:'ease-out'})
+    if(confirm)return
     if(motion && !matchMedia('(prefers-reduced-motion: reduce)').matches){
       arc.style.strokeDasharray='62.832'
       arc.animate([{strokeDashoffset:'0'},{strokeDashoffset:'62.832'}],{duration:seconds*1000,fill:'forwards'})
@@ -134,11 +136,12 @@ async function offer(tab,facts,current,en,motion,load){
     if(!live())return
     tab.nextDismissed=key
     const seconds=3
-    const code='('+show.toString()+')('+[next.episode,seconds,!!en,!!motion].join(',')+')'
+    const code='('+show.toString()+')('+[next.episode,seconds,!!en,!!motion,tab.episodeCount>=3].join(',')+')'
     const choice=await wc.executeJavaScriptInIsolatedWorld(WORLD,[{code}])
     if(!choice||!live())return
     const latest=await videoFacts(wc)
     if(!live()||!valid(p,latest)||choice==='auto' && !latest.ended && latest.time<=p.time)return
+    if(choice==='now')tab.episodeCount=0
     if(link){
       tab.resume=undefined
       tab.targetUrl=link

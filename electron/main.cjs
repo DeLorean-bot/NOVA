@@ -44,6 +44,7 @@ const ratingsFor = createRatings(async url => {
 const discord = require('./discord-presence.cjs').createPresence();
 const discordId = '1587215789457678478';
 const testProfile = process.argv.find(a => a.startsWith('--test-profile='));
+if (testProfile) app.commandLine.appendSwitch('mute-audio');
 const previewWindow = Boolean(testProfile) && process.argv.includes('--preview-window');
 // The public name changed. Keep the existing profile and Chromium sessions in place.
 app.setPath('userData', testProfile
@@ -198,14 +199,22 @@ async function searchCatalog(query, page = 1, requestId) {
   const text = query.trim();
   const external = externalTitle(text);
   if (external) return externalTitleSearch(external);
-  const singleCharacter = /^[\p{L}-]{4,40}$/u.test(text);
   const words = plotWords(text);
-  if (page !== 1 || (words.length < 2 && !singleCharacter) || /^https?:\/\//i.test(text)) return sourceSearch(text, page);
-  const titleResult = text.length <= 250 ? await sourceSearch(text).catch(error => ({ error })) : { movies: [], nextPage: null };
+  const singleClue = words.length === 1 && /\p{L}/u.test(words[0]);
+  if (page !== 1 || (words.length < 2 && !singleClue) || /^https?:\/\//i.test(text)) return sourceSearch(text, page);
+  let titleResult = text.length <= 250 ? await sourceSearch(text).catch(error => ({ error })) : { movies: [], nextPage: null };
   const exactTitle = titleResult.movies?.some(movie => [movie.title, movie.original].some(title => titleKey(title) === titleKey(text)));
   const description = (text.match(/\p{L}+/gu)?.length ?? 0) >= 5;
-  if (exactTitle || (titleResult.movies?.length && !description && words.length < 4)) return titleResult;
-  const movies = await findPlotMovies(singleCharacter ? text+' персонаж' : text, async url => {
+  if (exactTitle || (titleResult.movies?.length && !singleClue && !description && words.length < 4)) return titleResult;
+  // Some providers return unrelated titles for a single name. Require local
+  // evidence for those hits, but keep independently verified article matches.
+  if (singleClue && titleResult.movies) {
+    titleResult = {...titleResult, movies:titleResult.movies.map(movie=>({...movie,nameCandidate:true}))};
+  }
+  if (titleResult.movies?.length && Number.isSafeInteger(requestId) && win && !win.isDestroyed()) {
+    win.webContents.send('kadr:search-phase', requestId, 'description', {query:text,movies:titleResult.movies});
+  }
+  const movies = await findPlotMovies(text, async url => {
     const response = await chromiumFetch(url, {
       headers: { 'User-Agent': 'NOVA (https://github.com/DeLorean-bot/NOVA)', Accept: 'application/json' },
       signal: AbortSignal.timeout(6500),
@@ -226,7 +235,7 @@ async function searchCatalog(query, page = 1, requestId) {
   const titles = titleResult.movies ?? [];
   const episodes = movies.filter(movie=>movie.episodeMatch);
   return {
-    movies: [...episodes,...(description ? [...movies,...titles] : [...titles,...movies])].filter((m,i,list)=>list.findIndex(n=>n.id===m.id)===i),
+    movies: [...episodes,...((description || singleClue) ? [...movies,...titles] : [...titles,...movies])].filter((m,i,list)=>list.findIndex(n=>n.id===m.id)===i),
     nextPage: titleResult.nextPage ?? null,
   };
 }
@@ -401,6 +410,9 @@ function save() {
   return writeQueue;
 }
 
+const {resumeTime,newEpisode}=require('./watch-assist.cjs');
+const sleepTimer = require('./sleep-timer.cjs');
+
 function tabState(t) {
   const wc = t.view.webContents;
   return {
@@ -408,7 +420,7 @@ function tabState(t) {
     canBack: wc.navigationHistory.canGoBack(), canForward: wc.navigationHistory.canGoForward(),
     error: t.error || '', detected: contentInfo(wc.getURL()), kind: t.kind,
     adblock: { enabled: true, blocked: t.blocked },
-    introAction: t.introAction || null, movie: t.movie || null,
+    sleepUntil: t.sleep?.until, introAction: t.introAction || null, movie: t.movie || null,
     playback: t.playback || null,
     providers: (t.providers || []).map(p => ({ name: p.name, translations: p.translations.map(x => ({ name: x.name, quality: x.quality })) })),
     provider: t.provider || 0, translation: t.translation ?? -1,
@@ -633,6 +645,10 @@ async function pollPlayback() {
     const delta = playedDelta(previous, facts, elapsed);
     if (tabs.get(active) !== tab || tab.view !== view || tab.targetUrl !== targetUrl) return;
     tab.probedAt = now; tab.playback = facts;
+    if (facts?.paused !== previous?.paused || facts?.rate!==previous?.rate || facts?.duration!==previous?.duration ||
+        (facts && previous && Math.abs(facts.time-previous.time)>Math.max(8,elapsed*3))) {
+      if(win && !win.isDestroyed()) win.webContents.send('kadr:tab',tabState(tab));
+    }
     if (!testProfile && state.discordEnabled) discord.sample({id: discordId, enabled:true},tab,facts,delta);
     const item = state.history.find(m => m.id === tab.movie?.id);
     if (delta > 0 && tab.movie) {
@@ -697,6 +713,7 @@ async function pollPlayback() {
     }
     if(detected)tab.creditContext.matched=true;
     const played = season ? item.episodeWatch?.[season+':'+episode.episode] || 0 : 0;
+    if (season && played>=120 && delta>0) newEpisode(tab,season+":"+episode.episode);
     const nearEnd = facts.duration>600 && !facts.seeking && delta>0 &&
       (facts.ended || facts.credits || (delta>0 && facts.time>=facts.duration-3));
     if(season && nearEnd && (played>=120 || facts.credits) && state.autoNext!==false && !concealed){
@@ -897,7 +914,7 @@ function layout() {
 }
 
 function activate(id) {
-  if (active !== id) { autoNext.cancel(tabs.get(active)); discord.clear(); miniOwner=null; }
+  if (active !== id) { sleepTimer.cancel(tabs.get(active)); autoNext.cancel(tabs.get(active)); discord.clear(); miniOwner=null; }
   if (immersive() && tabs.get(id)?.kind !== 'player') exitFullscreen();
   if (active !== id) closeTrailerPreview();
   if (active !== id && tabs.get(active)?.kind === 'player') {
@@ -1165,6 +1182,7 @@ function attachRemoteView(t) {
 }
 
 function closeTab(id) {
+  sleepTimer.cancel(tabs.get(id));
   if (active === id) discord.clear();
   const t = tabs.get(id);
   if (!t) return;
@@ -1291,6 +1309,12 @@ function registerHandlers() {
     });
     languageWrite = write.catch(() => {});
     return write;
+  });
+  handle('short-films', async minutes => {
+    if (![30,60,90,120].includes(minutes)) return [];
+    const blocked=await restrictions();
+    const page=await vibixSnapshot({type:'films',page:1,minutes},blocked);
+    return page ? vibixResult(page.items,null,blocked,1).movies : [];
   });
   handle('catalog', async (type, page) => {
     if (!['films', 'series'].includes(type) || !Number.isSafeInteger(page) || page < 1) throw new Error('Некорректная страница каталога');
@@ -1545,6 +1569,13 @@ function registerHandlers() {
     return poster;
   });
   handle('navigate', (action, address) => {
+    if (typeof action === 'string' && /^sleep-(0|15|30|60)$/.test(action)) {
+      if (address !== active) return;
+      if (sleepTimer.set(tabs.get(active), Number(action.slice(6)), tab => {
+        if (active === tab.id && tabs.get(active) === tab) closeTab(tab.id);
+      })) emit();
+      return;
+    }
     if (action === 'external-url') return shell.openExternal(webUrl(address));
     const t = tabs.get(active); if (!t) return;
     const wc = t.view.webContents;
@@ -1592,14 +1623,14 @@ function registerHandlers() {
     let track = playbackChoice.preferredTrack(first, choice);
     let url = first.translations[track]?.url || first.url;
     if (episode) {
-      const resumed = librarySync.collapsEpisodeUrl(url, episode, old.resumePosition);
-      const base = librarySync.collapsEpisodeUrl(first.url, episode, old.resumePosition);
+      const resumed = librarySync.collapsEpisodeUrl(url, episode, resumeTime(old));
+      const base = librarySync.collapsEpisodeUrl(first.url, episode, resumeTime(old));
       if (!resumed && base) track = -1;
       url = resumed || base || url;
     }
     const id = remoteTab({ title: movie.title, url, kind: 'player', movie, providers: ordered, translation: track });
     if ((movie.type === 'film' || episode) && !old?.completed && old?.resumePosition > 5) {
-      tabs.get(id).resume = { episode:episode || undefined, time: old.resumePosition, expires: Date.now() + 45000 };
+      tabs.get(id).resume = { episode:episode || undefined, time: resumeTime(old), expires: Date.now() + 45000 };
     }
     state.lastPlayer = movie.id;
     state.history = [{ ...old, ...movie, resumeSource:first.name, watchedSeconds: old?.watchedSeconds || 0, openedAt: new Date().toISOString() }, ...state.history.filter(m => m.id !== movie.id)].slice(0, 80);
@@ -1671,10 +1702,9 @@ function registerHandlers() {
   handle('remove-site', async id => { state.sites = state.sites.filter(s => s.id !== id); await save(); emit(); });
   handle('clear-history', async () => { state.history = []; await save(); emit(); });
   handle('follow-release', async input => {
-    let movie = cleanMovie(input);
+    const movie = cleanMovie(input);
     if (state.releases.some(m => m.id === movie.id)) return;
     if (state.releases.length >= 50) throw new Error('В ожидании уже 50 названий');
-    try { movie = { ...movie, ...await resolveTitle(movie.id) }; } catch {}
     state.releases.unshift({ ...movie, addedAt: new Date().toISOString(), available: null, unread: false });
     await save(); emit(); feedback(movie,'Сообщим, когда появится плеер');checkReleases().catch(() => {});
   });
@@ -1815,9 +1845,8 @@ async function createWindow() {
   // request using navigator.userAgent, so these must match in every frame.
   app.userAgentFallback = browserUserAgent;
   session.defaultSession.setUserAgent(browserUserAgent);
-  // The user currently wants isolated tests on the primary monitor. Set the
-  // position before showing the first frame; never move their running app.
-  const testDisplay=testProfile&&screen.getPrimaryDisplay();
+  // Keep isolated Playwright windows off the user's main display.
+  const testDisplay=testProfile && (screen.getAllDisplays().find(d=>d.id!==screen.getPrimaryDisplay().id) || screen.getPrimaryDisplay());
   const testPosition=testDisplay?{x:testDisplay.workArea.x+Math.max(0,Math.floor((testDisplay.workArea.width-1440)/2)),y:testDisplay.workArea.y+Math.max(0,Math.floor((testDisplay.workArea.height-940)/2))}:{};
   win = new BrowserWindow({
     icon: windowIcon(),

@@ -137,6 +137,8 @@ export function NovaAccount() {
   const user = useAccount()
   const [busy,setBusy] = useState(false)
   const [message,setMessage] = useState('')
+  const [shareClues,setShareClues] = useState(false)
+  useEffect(()=>setShareClues(!!user && localStorage.getItem('nova.share.clues.v2.'+user.id)==='1'),[user?.id])
   const [sharing,setSharing] = useState(false)
   useEffect(() => setSharing(Boolean(user && localStorage.getItem(preference(user.id)) === '1')), [user?.id])
   if (!client) return null
@@ -157,6 +159,28 @@ export function NovaAccount() {
         else void run(() => pulse('withdraw'))
       }}/>{label('Учитывать мои просмотры в подборках','Include my views in trends')}</label>
       <p>{label('Администратор видит платформу и текущие просмотры без имён. За последние 7 дней учитывается один просмотр тайтла в день.', 'Admins see platform and current titles without names. Trends count one view per title per day for seven days.')}</p>
+      <label className="nova-option"><Switch disabled={busy} checked={shareClues} onCheckedChange={enabled=>{
+        void run(async () => {
+          if (enabled) {
+            const {error} = await client!.rpc('nova_clue_rating',{title_id:0,stars:null})
+            if (error) {
+              setMessage(label('Общий поиск пока недоступен. Личные подсказки работают на этом устройстве.', 'Shared search is unavailable. Personal suggestions work on this device.'))
+              return
+            }
+          }
+          if (!enabled) {
+            localStorage.setItem('nova.share.clues.v2.'+user!.id,'0')
+            localStorage.removeItem('nova.shared.movies.'+user!.id)
+            setShareClues(false)
+            const {error}=await client!.rpc('nova_clue_withdraw')
+            if(error)setMessage(label('Отправка остановлена. Не удалось удалить старые подсказки на сервере.', 'Sharing stopped. Could not delete previous contributions.'))
+            return
+          }
+          localStorage.setItem('nova.share.clues.v2.'+user!.id,enabled?'1':'0')
+          setShareClues(enabled)
+        })
+      }}/>{label('Улучшать поиск по сюжету','Improve plot search')}</label>
+      <p>{label('После 30 секунд просмотра или оценки NOVA связывает с аккаунтом коды сюжета, ID фильма и вашу оценку. Текст запроса не передаётся в общий словарь. При отключении удаляем эти данные.', 'After 30 seconds of watching or a rating, NOVA links plot codes, title ID and rating to your account. No search text goes to the shared index. Turning this off deletes your contributions.')}</p>
       <AccountSecurity client={client} user={user}/>
       <GlassButton className="nova-logout" type="button" disabled={busy} onClick={() => void run(async () => {
         if (sharing) await pulse(null).catch(() => {})

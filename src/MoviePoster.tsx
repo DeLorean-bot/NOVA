@@ -55,7 +55,7 @@ type Props = { movie: Movie; thumbnail?: boolean; lazy?: boolean; className?: st
 
 function PosterImage({ movie, lazy = true, className, decorative = false, initial, queries, previewWidth }: Props & { previewWidth: number; initial: string[]; queries: string[] }) {
   const [index, setIndex] = useState(0)
-  const [readySource, setReadySource] = useState('')
+  const stopWaiting = useRef<(() => void) | undefined>(undefined)
   const [resolved, setResolved] = useState<(Movie | undefined)[]>([])
   // An ID lookup can supply a previously missing IMDb ID even without a poster.
   const enriched = resolved.find(item => item?.imdbId && imdbQuery(item) === item.imdbId)
@@ -90,7 +90,7 @@ function PosterImage({ movie, lazy = true, className, decorative = false, initia
   }, [identity, lazy, lookup, pending, movie])
 
   useEffect(() => {
-    if (!source || source === readySource || !image.current) return
+    if (!source || !image.current || image.current.dataset.posterReady === 'true') return
     let timer: ReturnType<typeof setTimeout> | undefined
     const start = () => {
       timer = setTimeout(() => {
@@ -99,8 +99,10 @@ function PosterImage({ movie, lazy = true, className, decorative = false, initia
     }
     const stop = lazy ? whenNear(image.current, 0, start) : undefined
     if (!lazy) start()
-    return () => { stop?.(); clearTimeout(timer) }
-  }, [index, source, lazy, readySource])
+    const cancel = () => { stop?.(); clearTimeout(timer) }
+    stopWaiting.current = cancel
+    return () => { cancel(); stopWaiting.current = undefined }
+  }, [index, source, lazy])
 
   if (!source) return <span ref={placeholder} className="poster-unavailable" aria-hidden={decorative || pending || undefined}>
     <Film size={28}/>{!pending && <span className="poster-caption">{movie.title}</span>}
@@ -108,13 +110,18 @@ function PosterImage({ movie, lazy = true, className, decorative = false, initia
 
   const next = () => { if (active.current === source) setIndex(current => current === index ? current + 1 : current) }
   const backdrop = source === movie.cover || resolved.some(item => item?.cover === source)
-  return <img ref={image} key={source} className={className} src={source} data-poster-ready={readySource === source}
+  return <img ref={image} key={source} className={className} src={source} data-poster-ready="false"
     alt={decorative ? '' : t(backdrop ? "Кадр из «{0}»" : "Постер «{0}»", movie.title)}
     loading={lazy ? 'lazy' : 'eager'} decoding="async" onError={next} onLoad={event => {
       const img = event.currentTarget
       if (img.naturalWidth < 40) { next(); return }
       img.style.objectFit = backdrop ? 'cover' : img.naturalWidth / img.naturalHeight > .85 ? 'contain' : ''
-      const ready = () => { if (active.current === source) setReadySource(source) }
+      // Readiness belongs to this keyed image. Avoid a React commit for every decoded poster.
+      const ready = () => {
+        if (image.current !== img) return
+        img.dataset.posterReady = 'true'
+        stopWaiting.current?.()
+      }
       const kp = kinopoiskPoster(source)
       if (!kp) { ready(); return }
       // The Kinopoisk missing-poster PNG is a successful HTTP response.

@@ -163,7 +163,7 @@ internal class CatalogGateway {
             text != null && text.length in 2..550 && text.none(Char::isISOControl) && language in setOf("ru", "en") -> {
                 url.authority("$language.wikipedia.org")
                 mapOf("action" to "query", "generator" to "search", "gsrsearch" to text,
-                    "gsrwhat" to "text", "gsrlimit" to "12", "gsrnamespace" to "0", "prop" to "pageprops",
+                    "gsrwhat" to "text", "gsrinfo" to "suggestion", "gsrlimit" to "12", "gsrnamespace" to "0", "prop" to "pageprops",
                     "ppprop" to "wikibase_item|disambiguation").forEach(url::appendQueryParameter)
             }
             ids != null && entityIds.matches(ids) -> {

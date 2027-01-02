@@ -24,9 +24,10 @@ export type Movie = {
 }
 export type TomatoRating = { url: string; rating: null | { score: number; sentiment: string; source: string; checkedAt: string } }
 export type Release = Movie & { addedAt: string; available: boolean | null; checkedAt?: string; availableAt?: string; unread: boolean; noticeDismissed?: boolean; error?: string }
-export type Playback = { width: number; height: number; time: number; duration: number | null; paused: boolean; ready: number; error: number | null; frames: number; dropped: number; episode?: NonNullable<Movie['resumeEpisode']> }
+export type Playback = { rate?:number; width: number; height: number; time: number; duration: number | null; paused: boolean; ready: number; error: number | null; frames: number; dropped: number; episode?: NonNullable<Movie['resumeEpisode']> }
 export type Provider = { name: string; translations: { name: string; quality: string }[] }
 export type RemoteTab = {
+  sleepUntil?: number;
   id: string; title: string; url: string; loading: boolean; canBack: boolean; canForward: boolean;
   error: string; detected: { type: 'film' | 'series'; id: number } | null; kind: 'site' | 'player' | 'trailer';
   movie: Movie | null; providers: Provider[]; provider: number; translation: number;
@@ -76,6 +77,7 @@ export type API = {
   initialMotion: boolean;
   initialGlassBackground: boolean;
   initialSidebarCollapsed: boolean;
+  shortFilms(minutes:number): Promise<Movie[]>;
   state(): Promise<AppState>; catalog(type: 'films' | 'series', page: number): Promise<Catalog>;
   lanSyncStatus(): Promise<{ enabled: boolean; lastSync: number; addresses: string[]; host: string }>;
   lanSyncInvite(host: string): Promise<{ code: string; qr: string }>;
@@ -91,7 +93,7 @@ export type API = {
   onVoiceDownload(callback: (bytes: number) => void): () => void;
   recognizeVoice(samples: Float32Array, language: string): Promise<string>;
   search(query: string, page?: number, requestId?: number): Promise<{ movies: Movie[]; nextPage: number | null }>;
-  onSearchPhase(listener: (requestId: number, phase: SearchPhase) => void): () => void;
+  onSearchPhase(listener: (requestId: number, phase: SearchPhase, partial?: {query:string; movies:Movie[]}) => void): () => void;
   episodeEnded(): Promise<boolean>;
   castCredits(id: number): Promise<CastCredit[]>;
   rejectCredits(id:number):Promise<void>;

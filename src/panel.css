@@ -118,8 +118,8 @@
 .format-tabs { height: 40px; }
 .app .format-tabs > button { height: 32px; font-size: 13px; }
 .app .tabbar > :is(.app-tab,.remote-tab):hover { background: transparent; }
-.kadr-topnav .page-frame :is(.movie-detail-page,.settings-page,.taste-page,.help-page,.profile-page) { animation: panel-content-enter var(--duration-move) var(--ease-out); }
-@keyframes panel-content-enter { from { opacity: .18; transform: translateY(16px); } }
+.kadr-topnav .page-frame :is(.movie-detail-page,.settings-page,.taste-page,.help-page,.profile-page) { animation: panel-content-enter 185ms cubic-bezier(.2,.75,.2,1); }
+@keyframes panel-content-enter { from { opacity: .48; transform: translateY(8px); } }
 :root[data-input='keyboard'] .page-frame .profile-page { animation: none; }
 :root[data-input='keyboard'] :is(.nav-pill,.selection-highlight) { transition: none; }
 :root[data-input='keyboard'] .app .nav-pill { transform: none; }

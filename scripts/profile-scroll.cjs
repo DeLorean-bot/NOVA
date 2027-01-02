@@ -50,6 +50,33 @@ async function profileScroll(executablePath) {
     await page.waitForSelector('.movie-card')
     await page.waitForTimeout(1800)
     await page.mouse.move(740,530)
+    // A short reversal repeatedly crosses the same overscan boundary.
+    if (process.argv.includes('--reverse')) {
+      const reversal = await page.evaluate(async () => {
+        const scroller = document.querySelector('.catalog-content')
+        const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
+        scroller.scrollTop = 2200
+        await wait(650)
+        let mounted = 0, removed = 0
+        const changes = new MutationObserver(records => {
+          for (const record of records) {
+            for (const node of record.addedNodes) if (node.matches?.('img.poster')) mounted++
+            for (const node of record.removedNodes) if (node.matches?.('img.poster')) removed++
+          }
+        })
+        changes.observe(scroller, { childList:true, subtree:true })
+        for (let i = 0; i < 12; i++) {
+          scroller.scrollTop = i % 2 ? 2200 : 2600
+          await wait(110)
+        }
+        await wait(650)
+        changes.disconnect()
+        return { mounted, removed, retained:scroller.querySelectorAll('img.poster').length }
+      })
+      console.log({reversal})
+      assert.ok(reversal.retained > 0 && reversal.retained < 100)
+      return
+    }
     for (const direction of [1,1,1,-1]) {
       await page.evaluate(() => {
         const times = [], tasks = []

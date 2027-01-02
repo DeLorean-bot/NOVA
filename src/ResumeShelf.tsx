@@ -1,4 +1,6 @@
-import { useState } from 'react'
+import { finishAt } from './plan'
+import { accountKey } from './accountStorage'
+import { useEffect,useState } from 'react'
 import { getLanguage, t } from './i18n'
 import { MoviePoster } from './MoviePoster'
 import type { Movie } from './types'
@@ -39,13 +41,21 @@ function TimelineLine({ values }: { values: ReturnType<typeof timeline> }) {
   return <span className="resume-line" aria-hidden="true"><span style={{ width: time / duration * 100 + '%' }}/></span>
 }
 
-export function DetailProgress({ movie }: { movie?: Movie }) {
+export function DetailProgress({ movie,film }: { movie?: Movie;film?: Movie }) {
+  const [now,tick]=useState(Date.now)
+  useEffect(()=>{
+    if(!film?.runtime && !movie?.watchedDuration)return
+    const timer=setInterval(()=>{if(!document.hidden)tick(Date.now())},30000)
+    return ()=>clearInterval(timer)
+  },[film?.runtime,movie?.watchedDuration])
+  const endLabel=getLanguage()==='en'?'Ends around ':'Примерно до '
   const caption = resumeCaption(movie)
-  if (!movie || !caption) return null
+  if (!movie || !caption) return film?.type==='film' && film.runtime && film.runtime>0 ?
+    <small>{endLabel}{finishAt(film.runtime*60,0,now)}</small> : null
   const values = timeline(movie)
   return <div className="detail-progress">
     <div><span>{caption}</span>
-      {values && <span>{t('Осталось {0} мин', Math.ceil((values.duration - values.time) / 60))}</span>}
+      {values && <span>{endLabel}{finishAt(values.duration,values.time,now)}</span>}
     </div>
     <TimelineLine values={values}/>
   </div>
@@ -55,7 +65,7 @@ const hiddenKey = 'nova.hiddenResume'
 const stamp = (movie: Movie) => [movie.id, movie.lastWatchedAt || movie.openedAt, movie.resumeEpisode?.season, movie.resumeEpisode?.episode, movie.resumePosition].join('/')
 function readHidden(): string[] {
   try {
-    const ids = JSON.parse(localStorage.getItem(hiddenKey) || '[]')
+    const ids = JSON.parse(localStorage.getItem(accountKey(hiddenKey)) || '[]')
     if (Array.isArray(ids)) return ids.filter(id => typeof id === 'string').slice(0, 80)
   } catch { /* Local preferences may be unavailable. */ }
   return []
@@ -65,18 +75,44 @@ export function resumableMovies(history: Movie[], hidden = readHidden()) {
   return history.filter(movie => !hidden.includes(stamp(movie)) && resumeCaption(movie))
 }
 
-export function ResumeShelf({ history, watch, busy }: { history: Movie[]; watch: (movie: Movie) => void; busy?: number | null }) {
-  const [hidden, setHidden] = useState(readHidden)
-  const entries = resumableMovies(history, hidden)
-  if (!entries.length) return null
-  const heading = t('Продолжить просмотр')
-  const hide = (movie: Movie) => {
-    const next = [stamp(movie), ...hidden.filter(id => !id.startsWith(movie.id + '/'))].slice(0, 80)
+export function useContinue(history:Movie[]) {
+  const [hidden,setHidden]=useState(readHidden)
+  const [last,setLast]=useState('')
+  useEffect(()=>{
+    const sync=()=>setHidden(readHidden())
+    window.addEventListener('nova:resume',sync)
+    return ()=>window.removeEventListener('nova:resume',sync)
+  },[])
+  useEffect(()=>{
+    if(!last)return
+    const timer=setTimeout(()=>setLast(''),7000)
+    return ()=>clearTimeout(timer)
+  },[last])
+  const save=(next:string[])=>{
     setHidden(next)
-    try { localStorage.setItem(hiddenKey, JSON.stringify(next)) } catch { /* Still hidden until remount. */ }
+    try {
+      localStorage.setItem(accountKey(hiddenKey),JSON.stringify(next))
+      window.dispatchEvent(new Event('nova:resume'))
+    } catch { /* private mode */ }
   }
+  const hide=(movie:Movie)=>{
+    const id=stamp(movie)
+    save([id,...hidden.filter(k=>!k.startsWith(movie.id+'/'))].slice(0,80))
+    setLast(id)
+  }
+  const undo=last && <button className="resume-undo" type="button" onClick={()=>{
+    save(hidden.filter(k=>k!==last))
+    setLast('')
+  }}>{getLanguage()==='en'?'Hidden · Undo':'Скрыто · Вернуть'}</button>
+  return {watching:resumableMovies(history,hidden),hide,undo}
+}
+
+export function ResumeShelf({ history, watch, busy }: { history: Movie[]; watch: (movie: Movie) => void; busy?: number | null }) {
+  const {watching:entries,hide,undo}=useContinue(history)
+  if (!entries.length) return undo || null
+  const heading = t('Продолжить просмотр')
   return <section className="resume-shelf" aria-label={heading}>
-    <h2>{heading}</h2>
+    <h2>{heading}</h2>{undo}
     <div className="resume-strip">
       {entries.map(movie => {
         const name = getLanguage() === 'en' && movie.original ? movie.original : movie.title

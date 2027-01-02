@@ -25,6 +25,7 @@ export function useCatalogNavigation() {
   }, [navigate])
   return {
     section, group: navigationGroup(section), startSearch, navigate, navigateGroup, back, forward, canBack: history.index > 0, canForward: history.index < history.entries.length - 1, ...views[section] ?? DEFAULTS,
+    resetFilters: () => update({ filter: DEFAULTS.filter, year: DEFAULTS.year, genre: DEFAULTS.genre, regions: [] }),
     setQuery: (query: string) => update({ query }),
     setFilter: (filter: Filters['filter']) => update({ filter }),
     setGenre: (genre: string) => update({ genre }),

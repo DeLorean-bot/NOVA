@@ -1,0 +1,42 @@
+const {test}=require('node:test')
+const assert=require('node:assert/strict')
+const {resumeTime,newEpisode}=require('../electron/watch-assist.cjs')
+const {createVibixSnapshot}=require('../electron/vibix-snapshot.cjs')
+test('rewind only once on a new session after two days, keep original position',()=>{
+  const m={resumePosition:50,lastWatchedAt:new Date(0).toISOString()}
+  assert.equal(resumeTime(m,48*3600000-1),50)
+  assert.equal(resumeTime(m,48*3600000),35)
+  assert.equal(m.resumePosition,50)
+  assert.equal(resumeTime({...m,resumePosition:5},Date.now()),5)
+  assert.equal(resumeTime({...m,completed:true},Date.now()),50)
+})
+test('player samples within one episode do not inflate the marathon count',()=>{
+  const tab={}
+  for(const key of ['1:1','1:1','1:2','1:2','1:3'])newEpisode(tab,key)
+  assert.equal(tab.episodeCount,3)
+})
+test('duration lookup filters before pagination and respects exclusions',async()=>{
+  const data=Array.from({length:27},(_,i)=>({id:i+1,kp_id:i+1,duration:i<23?90:i===23?0:60}))
+  const query=createVibixSnapshot(async()=>{throw Error('offline')},async()=>data)
+  const page=await query({type:'films',page:1,minutes:60},new Set([25]))
+  assert.deepEqual(page.items.map(m=>m.id),[26,27])
+})
+test('local finish time handles midnight, playback speed and missing metadata',async()=>{
+  const {finishAt,fits}=await import('../src/plan.ts')
+  const now=new Date(2026,11,31,23,55).getTime()
+  assert.equal(finishAt(1200,300,now),'00:10')
+  assert.equal(finishAt(1200,0,now,2),'00:05')
+  assert.equal(finishAt(NaN,0,now),'')
+  assert.equal(finishAt(100,101,now),'')
+  for(const runtime of [null,0,-2,61])assert.equal(fits({type:'film',runtime},60),false)
+  assert.equal(fits({type:'film',runtime:60},60),true)
+  assert.equal(fits({type:'series',runtime:44},60),false)
+})
+test('calendar ignores past and invalid airings and strips markup',async()=>{
+  const {upcoming}=await import('../src/plan.ts')
+  const make=(number,date)=>({season:1,number,airstamp:date,summary:'<p>Plot</p>',image:{medium:'https://untrusted.invalid/test'}})
+  const rows=upcoming([null,make(2,'2028-01-02'),make(3,'invalid'),make(1,'2028-01-01'),make(4,'2025-01-01')],Date.parse('2027-01-01'))
+  assert.deepEqual(rows.map(x=>x.number),[1,2])
+  assert.equal(rows[0].plot,'Plot')
+  assert.equal(rows[0].image,'')
+})

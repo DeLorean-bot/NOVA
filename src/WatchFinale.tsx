@@ -7,8 +7,8 @@ import { MoviePoster } from './MoviePoster'
 import type { Movie } from './types'
 import './watch-finale.css'
 
-export function WatchFinale({ reject, season, final, mini, showMini, movie, next, still, score, saved, busy, suspended, rate, favorite, watch, close }: {
-  reject?:()=>void; season?:number; final?:boolean; mini:boolean; showMini:(show:boolean)=>void; movie: Movie; next?: Movie; still?: string | null; score?: number; saved: boolean; busy: boolean; suspended: boolean;
+export function WatchFinale({ more, reject, season, final, mini, showMini, movie, next, still, score, saved, busy, suspended, rate, favorite, watch, close }: {
+  more?:React.ReactNode; reject?:()=>void; season?:number; final?:boolean; mini:boolean; showMini:(show:boolean)=>void; movie: Movie; next?: Movie; still?: string | null; score?: number; saved: boolean; busy: boolean; suspended: boolean;
   rate: (value: number) => void; favorite: (movie: Movie) => void; watch: (movie: Movie) => void; close: () => void;
 }) {
   const slot = useRef<HTMLDivElement>(null)
@@ -89,6 +89,7 @@ export function WatchFinale({ reject, season, final, mini, showMini, movie, next
     <div className="finale-stage" inert={ratingOpen}>
       <button type="button" className="finale-control finale-dismiss" title={t('Вернуться к плееру')} aria-label={t('Вернуться к плееру')} onClick={close}><X size={20}/></button>
       {next && <div className="finale-trailer" data-preview={Boolean(preview || loading)} ref={slot} aria-label={t('Трейлер')} />}
+      {!ratingOpen && !preview && !loading && more}
       <div className="finale-dock">
         <div className="finale-next">
           {next && <p className="finale-kicker">{[t('Смотреть дальше'), next.year].filter(Boolean).join(' · ')}</p>}

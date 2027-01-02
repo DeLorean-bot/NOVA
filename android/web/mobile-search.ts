@@ -1,7 +1,7 @@
 import { imdbArtwork, matchPoster } from '../../src/poster-sources'
 import { externalTitle, metadataPage } from '../../electron/library-source.cjs'
 import { findPlotMovies, plotWords } from '../../electron/plot-lookup.cjs'
-import { getContent, searchMovies } from '../../src/search'
+import { catalogQuery, getContent, searchMovies } from '../../src/search'
 import type { Movie, SearchPhase } from '../../src/types'
 import { mergeWithVibix, request, vibixPage } from './catalog'
 import { VIBIX_ID_BASE } from '../../electron/core.cjs'
@@ -40,6 +40,7 @@ const titleKey = (text?: string) => (text || '').toLocaleLowerCase('ru').replace
 
 export async function findMovies(text: string, page: number, signal: AbortSignal,
   showTitles: (movies: Movie[]) => void, report: (phase: SearchPhase) => void) {
+  text=catalogQuery(text)
   const content = getContent(text)
   const external = externalTitle(text)
   const kp = content?.id ?? (/^[1-9]\d{0,11}$/.test(text) ? Number(text) : undefined)
@@ -61,12 +62,17 @@ export async function findMovies(text: string, page: number, signal: AbortSignal
   showTitles(titles.movies)
   const words = plotWords(text)
   if (titles.movies.some(movie => [movie.title, movie.original].some(name => titleKey(name) === titleKey(text)))) return titles
-  if (words.length < 2) {
-    if (titles.movies.length || !/^[\p{L}]{7,40}$/u.test(text)) return titles
-    const abbreviated = await getMetadata({ name: text.slice(0, -2) }, 1, signal)
-    return { movies: searchMovies(abbreviated.movies, text), nextPage: null }
+  if (words.length===1 && /\p{L}/u.test(words[0])) {
+    titles.movies = titles.movies.map(movie=>({...movie,nameCandidate:true}))
   }
-  if (titles.movies.length && words.length < 4) return titles
+  showTitles(titles.movies)
+  if (!words.length || (words.length===1 && !/\p{L}/u.test(words[0]))) return titles
+  if (titles.movies.length && words.length > 1 && words.length < 4) return titles
+  if (!titles.movies.length && page===1 && /^[\p{L}]{7,40}$/u.test(text)) {
+    const abbreviated = await getMetadata({ name: text.slice(0,-2) },1,signal).catch(()=>empty)
+    titles.movies = searchMovies(abbreviated.movies,text)
+    if (titles.movies.length) showTitles(titles.movies)
+  }
 
   const described = await findPlotMovies(text, async address => {
     const url = new URL(address)
@@ -95,5 +101,5 @@ export async function findMovies(text: string, page: number, signal: AbortSignal
     if (titles.movies.length) return []
     throw error
   })
-  return { movies: [...new Map([...described, ...titles.movies].map(movie => [movie.id, movie])).values()], nextPage: titles.nextPage }
+  return { movies: [...new Map([...titles.movies, ...described].map(movie => [movie.id, movie])).values()], nextPage: titles.nextPage }
 }

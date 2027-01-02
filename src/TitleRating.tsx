@@ -1,6 +1,6 @@
 import {saveSeason,seasonVotes} from './useRatingProfile'
 import { useState } from 'react'
-import { Star, X } from 'lucide-react'
+import { Star, X, ChevronDown } from 'lucide-react'
 import { useLanguage } from './i18n'
 import { accountKey } from './accountStorage'
 import { episodeCount } from './taste'
@@ -63,14 +63,26 @@ export function SeasonRating({movie,season,overall,final=false,large=false,rate,
   const options=season ? [season] : [...new Set([
     ...Object.keys(votes).map(Number), ...Object.keys(movie.episodeWatch||{}).map(key=>Number(key.split(':')[0])),
     ...Array.from({length:Math.min(100,movie.seasons||movie.resumeEpisode?.season||0)},(_,i)=>i+1)
-  ])].sort((a,b)=>a-b)
+  ])].filter(n=>Number.isSafeInteger(n)&&n>0).sort((a,b)=>a-b)
+  const [expanded,setExpanded]=useState(false)
+  const choose=(n:number)=>{select(n);setFailed(false);setExpanded(false)}
   const title=(n:number)=>n ? (en?'Season ':'Сезон ')+n : (en?'Entire series':'Весь сериал')
+  const multiple=options.length>1
   return <div className="season-score">
-    {options.length>0 && (!season || final) && <select aria-label={en?'Rate':'Что оценить'} value={selected}
-      onChange={e=>{select(Number(e.target.value));setFailed(false)}}>
-      <option value={0}>{title(0)}</option>
-      {options.map(n=><option key={n} value={n}>{title(n)}{votes[n]?' · '+votes[n]+'/10':''}</option>)}
-    </select>}
+    {options.length>0 && (!season || final) && <>
+      <div className="score-scope" role="group" aria-label={en?'Rate':'Что оценить'}>
+        <button type="button" aria-pressed={!selected} onClick={()=>choose(0)}>{title(0)}</button>
+        <button type="button" aria-pressed={!!selected} aria-expanded={multiple?expanded:undefined}
+          onClick={()=>multiple?setExpanded(!expanded):choose(options[0])}>
+          {selected || !multiple ? title(selected || options[0]) : (en?'Season':'Сезон')}
+          {multiple && <ChevronDown size={14} aria-hidden="true"/>}
+        </button>
+      </div>
+      {multiple && expanded && <div className="score-seasons" role="group" aria-label={en?'Choose season':'Выберите сезон'}>
+        {options.map(n=><button type="button" key={n} aria-pressed={selected===n}
+          onClick={()=>choose(n)}>{title(n)}{votes[n] && <small>{votes[n]}/10</small>}</button>)}
+      </div>}
+    </>}
     <Stars key={selected} large={large} value={selected?votes[selected]:overall} rate={value=>{
       if(!selected){rate(value);return}
       try {setVotes(saveSeason(movie,selected,value))}

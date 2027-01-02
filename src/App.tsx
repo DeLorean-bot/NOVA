@@ -1,3 +1,7 @@
+import { similarPicks, likedSource } from './similar'
+import { SimilarShelf } from './SimilarShelf'
+import { moodCandidates, moodIntent, viewerSearch } from './mood'
+import { useAssociations } from './useAssociations'
 import { useRatingProfile } from './useRatingProfile'
 import { FilmMenu, showFilmMenu } from './FilmMenu'
 import { RateLater, seasonVotes } from './TitleRating'
@@ -10,6 +14,8 @@ import { Audience, goal } from './Audience'
 import { AmbientArtwork } from './AmbientArtwork'
 import { appendCatalogPage, refreshCatalogHead } from './appendCatalogPage'
 import { HomeGenres, HomeLibrary, ALL_GENRES } from './HomeBrowse'
+import { WatchPlan } from './WatchPlan'
+import { finishAt } from './plan'
 import { ResumeShelf } from './ResumeShelf'
 import { quickAccess } from './quickAccess'
 import { useViewingHistory, ViewingHistory } from './ViewingHistory'
@@ -20,7 +26,7 @@ import { excludesCountry, matchesRegions } from './catalog-regions'
 import { CountryFilter } from './CountryFilter'
 import { PosterHover } from './PosterHover'
 import { lazy, Suspense, startTransition, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type CSSProperties } from 'react'
-import { Bell, ArrowDown, ArrowLeft, ArrowRight, Bookmark, Collection, Check, ChevronRight, Clapperboard, Clock3, ExternalLink, Film, Globe2, House, Info, Maximize2, Play, Plus, RotateCw, Search, Settings2, Settings, Trash2, Tv, X, CalendarDays } from './icons'
+import { Bell, ArrowDown, ArrowLeft, ArrowRight, Bookmark, Collection, Check, ChevronRight, Clapperboard, Clock3, ExternalLink, Film, Globe2, House, Info, Maximize2, Play, Plus, RotateCw, Search, Settings2, Settings, Tv, X, CalendarDays } from './icons'
 import type { AppState, CommunityRating, Movie, RemoteTab, SearchPhase } from './types'
 import { useCatalogNavigation, type Section } from './useCatalogNavigation'
 import { AppNavigation, CatalogLayoutToggle, SectionNavigation, PremiereNavigation, FormatTabs, PageFrame, type CatalogLayout } from './AppNavigation'
@@ -32,7 +38,8 @@ import type { CatalogPosition } from './CatalogScene'
 import { useAppearance } from './useAppearance'
 import { version } from '../package.json'
 import { Select } from './Select'
-import { getContent, isExternalTitleQuery, mergeSearchResults } from './search'
+import {LibraryRail,FindInLibrary,RecentList} from './LibraryView'
+import { getContent, isExternalTitleQuery, searchMovies, catalogQuery } from './search'
 import { recommendations } from './recommendations'
 import { useRecommendations } from './useRecommendations'
 import { allowedSuggestion, EMPTY_TASTE } from './taste'
@@ -49,12 +56,15 @@ import './playback.css'
 import { Lists, Suggestion, dockPlayer } from './LibraryTools'
 const SettingsDialog = lazy(() => import('./SettingsDialog'))
 const TasteDialog = lazy(() => import('./TasteDialog'))
-import MovieDetails from './MovieDetails'
+import MovieDetails, { PlaybackInfo } from './MovieDetails'
 import ProfilePage from './ProfilePage'
 import CatalogScene from './CatalogScene'
 
 const EMPTY: AppState = { profile: {name: 'Моя NOVA', avatar: ''}, favorites: [], history: [], releases: [], sites: [], tabs: [], active: null, source: 'https://brogiro.top', theme: window.kadr?.initialTheme || 'light', motion: window.kadr?.initialMotion !== false, glassBackground: window.kadr?.initialGlassBackground !== false, taste:EMPTY_TASTE, scores:{}, sidebarCollapsed: Boolean(window.kadr?.initialSidebarCollapsed), immersive: false, fullscreen: false }
 const api = window.kadr
+async function lookupAssociation(id:number) {
+  return (await api?.search(String(id),1))?.movies.find(movie=>movie.id===id)
+}
 const INITIAL_APPEARANCE = { theme: EMPTY.theme, motion: EMPTY.motion, glassBackground: EMPTY.glassBackground }
 const names: Record<Section, string> = { home: 'Обзор', search: 'Поиск', trending: 'В тренде', new: 'Новинки', films: 'Фильмы', series: 'Сериалы', favorites: 'Моя коллекция', history: 'Недавнее', releases: 'Скоро выйдет' }
 type BrowseState = { movies: Movie[]; nextPage: number | null; loading: boolean; error: string }
@@ -84,7 +94,7 @@ export default function App() {
   const [dismissedUpdate, setDismissedUpdate] = useState('')
   const [updateFocus, setUpdateFocus] = useState(0)
   const [communityFocus, setCommunityFocus] = useState(0)
-  const { section, group, startSearch, navigate: setSection, navigateGroup, back, forward, query, filter, genre, sort, year, regions, setFilter, setGenre, setSort, setYear, setRegions } = useCatalogNavigation()
+  const { section, group, startSearch, navigate: setSection, navigateGroup, back, forward, query, filter, genre, sort, year, regions, resetFilters, setFilter, setGenre, setSort, setYear, setRegions } = useCatalogNavigation()
   const [excludedCountries, setExcludedCountries] = useState<string[]>([])
   const [catalogLayout, setCatalogLayout] = useState<CatalogLayout>(() => localStorage.getItem('nova.catalog-layout') === 'list' ? 'list' : 'grid')
   const catalogPositions = useRef(new Map<string, CatalogPosition>())
@@ -105,6 +115,7 @@ export default function App() {
   useEffect(()=>{ if(!searchOpen)return; const id='search-overlay';window.dispatchEvent(new CustomEvent('kadr:select-open',{detail:{id,open:true,nativeSafe:false}}));return()=>{window.dispatchEvent(new CustomEvent('kadr:select-open',{detail:{id,open:false}}))} },[searchOpen])
   const [searchDraft, setSearchDraft] = useState('')
   const activeQuery = searchOpen ? searchDraft : query
+  const associations = useAssociations(moodIntent(activeQuery) ? '' : activeQuery,lookupAssociation,snapshot.history,snapshot.scores)
   const queryRef = useRef(query); queryRef.current = query
   const [heroIndex, setHeroIndex] = useState(() => Math.floor(Math.random() * 8))
   const [heroPaused, setHeroPaused] = useState(false)
@@ -115,6 +126,8 @@ export default function App() {
   const profileOpen = panel === 'profile', settingsOpen = panel === 'settings', tasteOpen = panel === 'taste'
   const openPanel = (next: PanelPage) => { setDetail(null); setCompanion(null); setPanelHistory(old => visitPanel(old, next)) }
   const backPanel = () => setPanelHistory(old => old.slice(0, -1))
+  const [libraryTerm,setLibraryTerm]=useState('')
+  const [planTab,setPlanTab]=useState<''|'time'|'calendar'>('')
   const [releaseTab, setReleaseTab] = useState<'calendar' | 'following'>('calendar')
   const [detail, setDetail] = useState<Movie | null>(null)
   const [notification, setNotification] = useState<{ id: number; message?: string; feedback?: import('./types').FeedbackNotice; action?: { label: string; run: () => Promise<void> } } | null>(null)
@@ -215,8 +228,10 @@ export default function App() {
     })
     const reconnect = () => { void api.checkUpdate(true).catch(() => {}); void api.reconnectCommunity().catch(() => {}) }
     window.addEventListener('online', reconnect)
-    const stopSearchPhase = api.onSearchPhase((id, phase) => {
-      if (id === searchRevision.current && id === searchInFlight.current) setSearchPhase(phase)
+    const stopSearchPhase = api.onSearchPhase((id, phase, partial) => {
+      if (id !== searchRevision.current || id !== searchInFlight.current) return
+      setSearchPhase(phase)
+      if (partial) setRemoteResults({...partial,nextPage:null})
     })
     void api.updateStatus().then(status => { if (active && !receivedStatus) acceptUpdate(status) }).catch(() => {})
     api.state().then(initial => { if (active && !receivedUpdate) setState(initial) })
@@ -247,7 +262,10 @@ export default function App() {
     searchInFlight.current = revision
     setIndexing(true); setIndexError(''); setSearchPhase('catalog')
     try {
-      const result = await api.search(text, page, revision)
+      const mood = moodIntent(text)
+      const result = mood
+        ? await moodCandidates(mood, title=>api.search(title,1), type=>api.catalog(type,2))
+        : await api.search(catalogQuery(text), page, revision)
       if (revision !== searchRevision.current) return
       const previous = searchCache.current.get(text)
       const movies = appendCatalogPage(page > 1 ? previous?.movies ?? [] : [], result.movies)
@@ -292,7 +310,10 @@ export default function App() {
   const preview = parkedPlayer || (savedPlayer ? {movie:savedPlayer,title:savedPlayer.title,id:''} : undefined)
   const picks = useRecommendations(state.history, state.favorites, profileReady && (Boolean(companion) || (!remote && section === 'home' && !query.trim())),state.taste, state.scores)
   const pageActive = Boolean(detail || companion || settingsOpen || tasteOpen || profileOpen)
-  const overlay = pageActive || searchOpen || supportOpen || suggesting
+  const [infoTab,setInfoTab] = useState<string|null>(null)
+  const infoMovie = infoTab===remote?.id && !pageActive && !searchOpen && !supportOpen && !suggesting ? remote.movie : null
+  useEffect(()=>{ if(!infoMovie && infoTab) setInfoTab(null) },[infoMovie,infoTab])
+  const overlay = pageActive || searchOpen || supportOpen || suggesting || !!infoMovie
   const miniVisible=companion?.finished && miniRating && remote?.kind==='player' && remote.movie?.id===companion.movie.id && !searchOpen && !unsafeMenu && !supportOpen && !suggesting
   useEffect(()=>{ if(!companion?.finished) setMiniRating(true) },[companion?.finished])
   useEffect(() => { let current = true; api?.conceal(miniVisible?'finale':overlay || unsafeMenu).then(image => { if (current) setRemoteStill(image) }).catch(() => {}); return () => { current = false } }, [overlay, unsafeMenu, miniVisible])
@@ -328,7 +349,7 @@ export default function App() {
   }, [suggesting,supportOpen,remote?.kind,overlay,selectOpen,detail,companion,settingsOpen,tasteOpen,profileOpen,back,forward,state.active,query])
 
   const go = (next: Section, instant = false) => {
-    clearPages(); setNavigationInstant(instant); setSection(next)
+    setPlanTab(''); setLibraryTerm(''); clearPages(); setNavigationInstant(instant); setSection(next)
     if (state.active) perform(() => api!.home())
   }
   const all = useMemo(() => {
@@ -348,6 +369,7 @@ export default function App() {
     setWatching(movie); setSearchOpen(false)
     try {
       await api.watch(movie)
+      associations.played(movie)
       setCompanion(previous => previous?.finished ? null : previous)
       setDetail(previous => previous?.id === movie.id ? null : previous)
       setPanelHistory(previous => previous === panelHistory ? [] : previous)
@@ -365,7 +387,6 @@ export default function App() {
     if (/^https?:\/\//i.test(value)) { setSearchOpen(false); perform(() => api!.open(value)); return }
     beginSearch(value)
   }
-  const searchKP = () => perform(() => api!.open(`https://www.kinopoisk.ru/index.php?kp_query=${encodeURIComponent(query.trim())}`))
   const overview = useMemo(() => mixFeeds(movies.films, movies.series), [movies])
   const newReleases = section === 'new'
   const minimumYear = year === 'all' ? undefined : Number(year)
@@ -380,9 +401,11 @@ export default function App() {
   const browseFeeds = selectedFeeds.map(type => ({ type, ...(browse[browseKey(type, browseOptions)] ?? BROWSE_EMPTY) }))
   const firstFeed = browseFeeds[0].movies, secondFeed = browseFeeds[1]?.movies
   const feedMovies = useMemo(() => secondFeed ? mixFeeds(firstFeed, secondFeed) : firstFeed, [firstFeed, secondFeed])
+  const viewer = useMemo(()=>({history:state.history,favorites:state.favorites,taste:state.taste,scores:state.scores}),
+    [state.history,state.favorites,state.taste,state.scores])
   const queryResults = useMemo(() => query.trim()
-    ? mergeSearchResults(all, remoteResults.query === query.trim() ? remoteResults.movies : [], query) : [],
-  [all, query, remoteResults])
+    ? viewerSearch(all, [...(remoteResults.query === query.trim() ? remoteResults.movies : []), ...(searchOpen ? [] : associations.movies)], query, searchOpen ? [] : associations.learned, viewer) : [],
+  [all, viewer, query, remoteResults, searchOpen, associations.movies, associations.learned])
   const collection = useMemo(()=>{
     const list=state.lists?.find(l=>l.name===selectedList)
     return list ? state.favorites.filter(m=>list.ids.includes(m.id)) : state.favorites
@@ -390,10 +413,12 @@ export default function App() {
   const sourceMovies = query.trim()
     ? queryResults
     : section === 'search' ? [] : section === 'favorites' ? collection : section === 'history' ? state.history : section === 'home' || section === 'trending' ? overview : feedMovies
+  const inLibrary=group==='library'&&!query.trim()
+  const localTerm=inLibrary && !planTab ? libraryTerm.trim() : ''
   const unfilteredCount = sourceMovies.length
   const viewing = useViewingHistory(state.history)
   const { filtered, genres } = useMemo(() => {
-    let visible = sourceMovies
+    let visible = localTerm ? searchMovies(sourceMovies,localTerm) : sourceMovies
     if (viewing.hidden && !query.trim() && ['home','trending','new','films','series'].includes(section)) {
       visible = visible.filter(movie => !viewing.excluded.has(movie.id))
     }
@@ -411,21 +436,26 @@ export default function App() {
     if (sort === 'rating') visible = [...visible].sort((a, b) => (b.rating || 0) - (a.rating || 0))
     if (sort === 'year' && !['films', 'series'].includes(section)) visible = [...visible].sort((a, b) => (b.year || 0) - (a.year || 0))
     return { filtered: visible, genres }
-  }, [sourceMovies, all, viewing.hidden, viewing.excluded, section, query, regions, excludedCountries, minimumYear, filter, genre, sort, uiLanguage])
+  }, [localTerm,sourceMovies, all, viewing.hidden, viewing.excluded, section, query, regions, excludedCountries, minimumYear, filter, genre, sort, uiLanguage])
   const {data: audience} = useLive(true)
   const trending = useMemo(() => audience?.trending ?? [], [audience?.trending])
   const ranked = useMemo(() => !query.trim() && (section === 'home' || section === 'trending') && sort !== 'rating' && sort !== 'year'
     ? byTrend(filtered,trending) : filtered, [filtered, trending, query, section, sort])
+  const homeBrowse = section === 'home' && !query.trim()
+  const showHero = homeBrowse && forYou && genre === ALL_GENRES && filter === 'all'
   const feedback = useRecommendationFeedback(section==='home' && forYou && !query.trim() && !overlay && !remote && genre===ALL_GENRES && filter==='all')
   const ratingSources=useMemo(()=>[state.history,state.favorites,movies.series,picks.movies],[state.history,state.favorites,movies.series,picks.movies])
   const learned=useRatingProfile(state.scores,state.taste,feedback.savedVotes,ratingSources,profileReady && snapshot!==EMPTY)
+  const finalePicks = Boolean(companion?.finished && !miniRating)
   const recommended = useMemo(() => {
-    const pool = companion ? picks.movies : [...picks.movies, ...movies.films.slice(0, 30), ...movies.series.slice(0, 30)]
+    if (!showHero && !finalePicks) return []
+    const pool = finalePicks ? picks.movies : [...picks.movies, ...movies.films.slice(0, 30), ...movies.series.slice(0, 30)]
     return recommendations(pool.filter(movie => !viewing.excluded.has(movie.id) && movie.poster && !excludesCountry(movie.country, excludedCountries)), state.history, state.favorites, picks.seed, picks.seen, state.taste, learned, feedback.profile)
-  }, [companion, viewing.excluded, picks.movies, movies.films, movies.series, state.history, state.favorites, picks.seed, picks.seen, state.taste, learned, excludedCountries, feedback.profile])
+  }, [showHero, finalePicks, viewing.excluded, picks.movies, movies.films, movies.series, state.history, state.favorites, picks.seed, picks.seen, state.taste, learned, excludedCountries, feedback.profile])
   const rejected = useMemo(()=>new Set(feedback.profile.filter(v=>v.value<0).map(v=>v.id)),[feedback.profile])
   // A backdrop must be a backdrop, never a portrait poster enlarged to 1100px.
   const {heroMovies, heroIds, shelfMovies} = useMemo(() => {
+    if (!showHero) return { heroMovies: [], heroIds: new Set<number>(), shelfMovies: [] }
     const reservedForShelf = new Set(recommended.slice(-12).map(movie => movie.id))
     const heroMovies = [...new Map([...recommended, ...movies.films.slice(0, 30)]
       .filter(movie => movie.cover && !viewing.excluded.has(movie.id) && !reservedForShelf.has(movie.id) && !badCovers.has(movie.id) &&
@@ -433,27 +463,26 @@ export default function App() {
       .map(movie => [movie.id, movie])).values()].slice(0, 8)
     const heroIds = new Set(heroMovies.map(movie => movie.id))
     return { heroMovies, heroIds, shelfMovies:recommended.filter(movie => !heroIds.has(movie.id)).slice(0, 12) }
-  }, [recommended, rejected, movies.films, viewing.excluded, badCovers, learned, state.taste, excludedCountries])
+  }, [showHero, recommended, rejected, movies.films, viewing.excluded, badCovers, learned, state.taste, excludedCountries])
   const hero = heroMovies[heroIndex % Math.max(1, heroMovies.length)]
-  const homeBrowse = section === 'home' && !query.trim()
   const ambientMovies = useMemo(() => detail
     ? [detail]
     : homeBrowse && forYou
       ? [hero, ...recommended.slice(0, 7), ...ranked.slice(0, 7)]
       : ranked.length ? ranked.slice(0, 12) : recommended.slice(0, 8),
     [detail, homeBrowse, forYou, hero, recommended, ranked])
-  const communityMovies = useMemo(() => communityPicks(all, community.titles.map(item => item.movie), trending).filter(movie =>
+  const communityMovies = useMemo(() => !showHero ? [] : communityPicks(all, community.titles.map(item => item.movie), trending).filter(movie =>
     !viewing.excluded.has(movie.id) && allowedSuggestion(movie, state.taste, false) && !excludesCountry(movie.country, excludedCountries)).slice(0,12),
-    [all, community.titles, trending, viewing.excluded, state.taste, excludedCountries])
+    [showHero, all, community.titles, trending, viewing.excluded, state.taste, excludedCountries])
   const hasPersonalScores = Boolean(Object.keys(state.scores).length || state.taste.liked.length || state.taste.disliked.length)
   const exposure=JSON.stringify([...(hero?[hero.id]:[]),...shelfMovies.map(m=>m.id)])
   useEffect(()=>{
-    if(!startupDone||remote||section!=='home'||query||overlay||picks.loading||!picks.movies.length)return
+    if(!showHero||!startupDone||remote||query||overlay||picks.loading||!picks.movies.length)return
     let timer:ReturnType<typeof setTimeout>|undefined
     const mark=()=>{clearTimeout(timer);if(!document.hidden)timer=setTimeout(()=>{if(!document.hidden)api?.recommendationsSeen(JSON.parse(exposure)).catch(()=>{})},800)}
     document.addEventListener('visibilitychange',mark);window.addEventListener('focus',mark);mark()
     return()=>{clearTimeout(timer);document.removeEventListener('visibilitychange',mark);window.removeEventListener('focus',mark)}
-  },[startupDone,exposure,remote?.id,section,query,overlay,picks.loading,picks.movies.length])
+  },[showHero,startupDone,exposure,remote?.id,section,query,overlay,picks.loading,picks.movies.length])
   useEffect(() => {
     if (!forYou || filter !== 'all' || genre !== ALL_GENRES || !startupDone || !state.motion || heroPaused || searchOpen || pageActive || remote || section !== 'home' || query || heroMovies.length < 2 || matchMedia('(prefers-reduced-motion: reduce)').matches) return
     const timer = setInterval(() => { if (!document.hidden && (document.querySelector('.hero-image')?.getBoundingClientRect().bottom ?? 0) > 100) setHeroIndex(i => i + 1) }, 10000)
@@ -461,6 +490,8 @@ export default function App() {
   }, [startupDone, state.motion, heroPaused, searchOpen, pageActive, remote?.id, section, query, genre, forYou, filter, heroMovies.length])
   const popularSection = section === 'home' || section === 'trending'
   const isCatalog = ['home', 'trending', 'new', 'films', 'series'].includes(section) || Boolean(query.trim())
+  const filtersActive = filter !== 'all' || year !== 'all' || genre !== ALL_GENRES || regions.length > 0
+  const enUI = getLanguage() === 'en'
   const searchingCatalog = section === 'search' && Boolean(query.trim())
   const browseError = browseFeeds.map(feed => feed.error).filter(Boolean).join(' ')
   const catalogError = !isCatalog ? '' : searchingCatalog ? indexError : popularSection
@@ -537,7 +568,6 @@ export default function App() {
       document.removeEventListener('visibilitychange', resume)
     }
   }, [startupDone, homeBrowse, remote, overlay])
-  const showHero = homeBrowse && forYou && genre === ALL_GENRES && filter === 'all'
   const visible = useMemo(() => {
     if (!showHero) return ranked
     const displayed = new Set([...heroIds, ...shelfMovies.map(movie => movie.id), ...communityMovies.map(movie => movie.id)])
@@ -550,11 +580,11 @@ export default function App() {
     if (!searchOpen) return []
     const term = searchDraft.trim()
     const suggestions = term
-      ? mergeSearchResults(all, remoteResults.query === term ? remoteResults.movies : [], searchDraft)
+      ? viewerSearch(all, [...(remoteResults.query === term ? remoteResults.movies : []), ...associations.movies], searchDraft, associations.learned, viewer)
       : quickAccess([state.history, state.favorites], viewing.excluded, Infinity)
     return suggestions.filter(movie => !excludesCountry(movie.country, excludedCountries))
-  }, [all, searchDraft, searchOpen, remoteResults, excludedCountries, state.history, state.favorites, viewing.excluded])
-  const chooseSearch = (movie: Movie) => { if (searchDraft.trim()) beginSearch(searchDraft); else if (state.active) void api?.home(); showDetails(movie) }
+  }, [all, viewer, searchDraft, searchOpen, remoteResults, associations.movies, associations.learned, excludedCountries, state.history, state.favorites, viewing.excluded])
+  const chooseSearch = (movie: Movie) => { associations.select(movie); if (searchDraft.trim()) beginSearch(searchDraft); else if (state.active) void api?.home(); showDetails(movie) }
 
 
   const clearPages = () => { setPanelHistory([]); setDetail(null); setCompanion(null) }
@@ -568,7 +598,7 @@ export default function App() {
   const openProfile = () => openPanel('profile')
   const openSettings = () => { setUpdateFocus(0); setCommunityFocus(0); openPanel('settings') }
   const openTaste = () => openPanel('taste')
-  const goGroup = (next: NavigationGroup, instant = false) => { clearPages(); setNavigationInstant(instant); navigateGroup(next); if (state.active) perform(() => api!.home()) }
+  const goGroup = (next: NavigationGroup, instant = false) => { setPlanTab(''); setLibraryTerm(''); clearPages(); setNavigationInstant(instant); navigateGroup(next); if (state.active) perform(() => api!.home()) }
   const closePlayer = (tab:RemoteTab) => perform(()=>tab.kind==='player'
     ? dockPlayer(tab,()=>{clearPages();setSection('home')},state.motion)
     : api!.closeTab(tab.id))
@@ -584,7 +614,7 @@ export default function App() {
   const filterCount = Number(year !== 'all') + Number(filter !== 'all') + Number(genre !== 'Все жанры') + Number(regions.length > 0 || excludedCountries.length > 0)
   const filterActions = <div className="catalog-filter-actions">
             {section === 'history' && !query.trim() && state.history.length > 0
-              ? <GlassButton className="quiet-button" onClick={() => perform(() => api!.clearHistory())}><Trash2 size={15}/>{t("Очистить")}</GlassButton>
+              ? null
               : !newReleases && (unfilteredCount > 0 || section === 'films' || section === 'series') && <div className="catalog-tools">
                 <Select label={t("Сортировка")} value={chronologicalFeed && sort === 'popular' ? 'year' : sort} onChange={setSort} options={[
                   ...(!chronologicalFeed ? [{ value: 'popular', label: query.trim() ? t("По соответствию") : section === 'favorites' ? t("По добавлению") : section === 'films' || section === 'series' ? t("По обновлению") : t("По популярности") }] : []),
@@ -594,10 +624,15 @@ export default function App() {
               </div>}
             {isCatalog && <CatalogLayoutToggle value={catalogLayout} change={value => { setCatalogLayout(value); localStorage.setItem('nova.catalog-layout', value) }}/>}
           </div>
-  const sectionLinks = section === 'releases' ? <PremiereNavigation value={releaseTab} change={(value, instant)=>{setNavigationInstant(instant);setReleaseTab(value)}} count={state.releases.length} instant={navigationInstant}/> : group === 'catalog' || group === 'library' ? <SectionNavigation section={section} navigate={go} taste={openTaste} instant={navigationInstant}/> : null
-  const localNavigation = sectionLinks ? <div className="library-bar">
+  const plan=group==='library'&&!query.trim()?planTab:''
+  const sectionLinks = section === 'releases' ? <PremiereNavigation value={releaseTab} change={(value, instant)=>{setNavigationInstant(instant);setReleaseTab(value)}} count={state.releases.length} instant={navigationInstant}/> : group === 'catalog' ? <SectionNavigation section={section} navigate={go} instant={navigationInstant}/> : null
+  const rail=inLibrary?<LibraryRail active={plan||(section==='history'?'history':'favorites')} saved={state.favorites.length} recent={state.history.length} taste={openTaste}
+    change={value=>{if(value==='history'||value==='favorites')go(value);else {go('favorites');setPlanTab(value)}}}/>:undefined
+  const libraryTitle=plan==='time'?(enUI?'By duration':'По времени'):plan==='calendar'?(enUI?'Episode calendar':'Календарь серий'):section==='history'?t('Недавнее'):t('Коллекция')
+  const localNavigation = (sectionLinks || (inLibrary&&!plan&&hasTools)) ? <div className="library-bar">
     {sectionLinks}
-    {hasTools && <div className="library-tools">
+    {inLibrary && <FindInLibrary value={libraryTerm} change={setLibraryTerm} recent={section==='history'}/>}
+    {hasTools && !plan && <div className="library-tools">
       <button type="button" className="library-toggle quiet-button" aria-expanded={filtersOpen}
         onClick={() => setFilterPanel(filtersOpen ? null : section)}>
         <Settings2 size={16}/>{getLanguage() === 'en' ? 'Filters' : 'Фильтры'}{filterCount > 0 && <span className="filter-count">{filterCount}</span>}
@@ -605,22 +640,35 @@ export default function App() {
       {filterActions}
     </div>}
   </div> : sectionLinks
-  const related = companion && (!companion.finished || !miniRating) ? similarTitles(companion.movie, picks.movies.filter(movie => !rejected.has(movie.id) && !learned[movie.id] && allowedSuggestion(movie, state.taste) && !excludesCountry(movie.country, excludedCountries))) : []
-  const next = companion?.finished && !miniRating ? (recommended.find(movie=>related.some(match=>match.id===movie.id) && !state.history.some(m=>m.id===movie.id&&m.completed))
-    ?? related.find(movie => !state.history.some(item => item.id === movie.id && item.completed))
-    ?? recommended.find(movie => movie.id !== companion.movie.id)) : undefined
-  const scoreMovie = (movie:Movie,value:number)=>perform(()=>api!.scoreTitle(movie,value).then(()=>goal('rate')))
-  const pageView = companion?.finished ? <WatchFinale reject={companion.detected ? ()=>{perform(()=>api!.rejectCredits(companion.movie.id));setCompanion(null)} : undefined} season={companion.season} final={companion.final} mini={!!miniVisible} showMini={setMiniRating} key={companion.movie.id} movie={companion.movie} next={next} still={remoteStill}
+  const [lastRated,setLastRated] = useState<Movie|null>(null)
+  const source = useMemo(()=>{
+    if(companion) return !companion.finished || !miniRating ? companion.movie : undefined
+    if(detail) return state.scores[detail.id]?.value>=7 ? state.scores[detail.id].movie : undefined
+    return showHero && !remote && !pageActive ? likedSource(viewer,lastRated) : undefined
+  },[companion,miniRating,detail,viewer,lastRated,showHero,!!remote,pageActive])
+  const similar = useMemo(()=>source ? similarPicks(source,
+    all.filter(m=>!excludesCountry(m.country,excludedCountries) && !learned[m.id]),
+    {...viewer,skip:rejected}) : [],[source,all,excludedCountries,learned,viewer,rejected])
+  const similarShelf = source && <SimilarShelf key={source.id} source={source} items={similar} open={showDetails}/>
+  const likedFinale = !!companion && state.scores[companion.movie.id]?.value>=7
+  const next = companion?.finished && !miniRating ? (likedFinale ? similar[0]?.movie : undefined)
+    ?? recommended.find(movie => movie.id !== companion.movie.id && !movie.completed) : undefined
+  const scoreMovie = (movie:Movie,value:number)=>perform(()=>api!.scoreTitle(movie,value).then(()=>{
+    if(value>=7)setLastRated(movie)
+    goal('rate')
+  }))
+  const pageView = companion?.finished ? <WatchFinale more={likedFinale && source && similar.length>1 ?
+    <SimilarShelf source={source} items={similar.slice(1)} open={showDetails}/> : null} reject={companion.detected ? ()=>{perform(()=>api!.rejectCredits(companion.movie.id));setCompanion(null)} : undefined} season={companion.season} final={companion.final} mini={!!miniVisible} showMini={setMiniRating} key={companion.movie.id} movie={companion.movie} next={next} still={remoteStill}
     score={state.scores?.[companion.movie.id]?.value} saved={Boolean(next && favoriteIds.has(next.id))} busy={watching !== null} suspended={searchOpen || unsafeMenu}
-    rate={value => perform(() => api!.scoreTitle(companion.movie, value).then(() => goal('rate')))} favorite={toggleFavorite} watch={requestWatch} close={() => setCompanion(null)}/>
+    rate={value => scoreMovie(companion.movie,value)} favorite={toggleFavorite} watch={requestWatch} close={() => setCompanion(null)}/>
     : companion ? <PageFrame title={companion.movie.title} parent={t('Плеер')} back={()=>setCompanion(null)}>
     <h1 data-page-heading className="watch-extras-title" tabIndex={-1}>{companion.movie.title}</h1>
     <WatchExtras key={companion.movie.id} {...companion} pool={all}
       finish={() => perform(async () => { await api!.finishSeries(companion.movie.id); setCompanion(current => current?.movie.id === companion.movie.id ? { ...current, finished: true } : current) })}
       open={(id,title)=>showDetails(findMovie(id, 'film', title))}>
-      {related.length > 0 && <section><h2>{t('Похожие фильмы и сериалы')}</h2><MovieGrid movies={related} favorites={favoriteIds} favorite={toggleFavorite} detail={showDetails}/></section>}
+      {similarShelf}
     </WatchExtras>
-  </PageFrame> : detail ? <PageFrame title={detail.title} parent={tasteOpen ? t("Мои оценки") : t(names[section])} back={()=>setDetail(null)}><MovieDetails score={state.scores[detail.id]?.value} scoreMovie={scoreMovie} key={detail.id} initial={detail} progress={state.history.find(movie => movie.id === detail.id)} saved={favoriteIds.has(detail.id)} followed={state.releases.some(m=>m.id===detail.id)} busy={watching!==null} close={()=>setDetail(null)} watch={requestWatch} favorite={toggleFavorite} follow={m=>perform(()=>api!.followRelease(m))} notify={notify} taste={state.taste} rate={(m,a)=>perform(()=>api!.rateMovie(m,a))} shareConfigured={Boolean(state.community?.configured)} sharePending={Boolean(state.community?.pending)}/></PageFrame>
+  </PageFrame> : detail ? <PageFrame title={detail.title} parent={tasteOpen ? t("Мои оценки") : t(names[section])} back={()=>setDetail(null)}><MovieDetails score={state.scores[detail.id]?.value} scoreMovie={scoreMovie} key={detail.id} initial={detail} progress={state.history.find(movie => movie.id === detail.id)} saved={favoriteIds.has(detail.id)} followed={state.releases.some(m=>m.id===detail.id)} busy={watching!==null} close={()=>setDetail(null)} watch={requestWatch} favorite={toggleFavorite} follow={m=>perform(()=>api!.followRelease(m))} notify={notify} taste={state.taste} rate={(m,a)=>perform(()=>api!.rateMovie(m,a))} shareConfigured={Boolean(state.community?.configured)} sharePending={Boolean(state.community?.pending)}/>{similarShelf}</PageFrame>
     : tasteOpen ? <PageFrame title={t("Мои оценки")} parent={t('Моя NOVA')} back={backPanel}><TasteDialog taste={state.taste} scores={state.scores} scoreTitle={(id,value)=>api!.scoreTitle(id,value)} detail={setDetail} rate={(m,a)=>api!.rateMovie(m,a)} clearGenre={g=>api!.tasteGenres(state.taste.genres,state.taste.blockedGenres.filter(genre=>genre!==g))}/></PageFrame>
     : settingsOpen ? <PageFrame title={t("Настройки")} parent={t('Моя NOVA')} back={backPanel}><SettingsDialog navStyle={navStyle} changeNavStyle={value=>{setNavStyle(value);localStorage.setItem("nova.nav-style",value)}} state={state} update={update} updateFocus={updateFocus} communityFocus={communityFocus} changeCommunity={async value => {
       const enabled = await api!.setCommunityConsent(value)
@@ -681,10 +729,10 @@ export default function App() {
       {hasOpenTabs && remote && <OpenTabs tabs={state.tabs} active={remote.id} select={activateTab} close={id=>{const tab=state.tabs.find(item=>item.id===id); if(tab)closePlayer(tab)}}/>}
 
       {pageView ? <Suspense fallback={<div role="status" aria-busy="true">{t("Загрузка…")}</div>}>{pageView}</Suspense> : remote ? <div className="remote-container" data-kind={remote.kind}>
-        {remote.kind === 'site' ? <BrowserToolbar tab={remote} onNavigate={(action, address) => perform(() => api!.navigate(action, address))} onWatch={() => remote.detected && showDetails(findMovie(remote.detected.id, remote.detected.type, remote.title))} watching={watching !== null} /> : <PlaybackToolbar tab={remote} onDetails={() => remote.kind==='player' ? go('home') : remote.movie ? showDetails(remote.movie) : perform(() => api!.home())} onRelated={() => remote.movie && openCompanion(remote.movie)} onProvider={provider => perform(() => api!.provider(provider, -1))} onNavigate={action => perform(() => api!.navigate(action))} onClose={state.tabs.length === 1 ? () => closePlayer(remote) : undefined}/>}
+        {remote.kind === 'site' ? <BrowserToolbar tab={remote} onNavigate={(action, address) => perform(() => api!.navigate(action, address))} onWatch={() => remote.detected && showDetails(findMovie(remote.detected.id, remote.detected.type, remote.title))} watching={watching !== null} /> : <PlaybackToolbar tab={remote} onInfo={()=>setInfoTab(remote.id)} onDetails={() => remote.kind==='player' ? go('home') : remote.movie ? showDetails(remote.movie) : perform(() => api!.home())} onRelated={() => remote.movie && openCompanion(remote.movie)} onProvider={provider => perform(() => api!.provider(provider, -1))} onNavigate={action => perform(() => api!.navigate(action))} onClose={state.tabs.length === 1 ? () => closePlayer(remote) : undefined}/>}
         {remote.error && <div className="remote-error" role="status"><Info size={16} /><span>{t(remote.error)}</span><button onClick={() => perform(() => api!.navigate('reload'))}>{t("Повторить")}</button></div>}
         <div className="remote-slot" ref={remoteSlot}>{remoteStill && <img className="remote-still" src={remoteStill} alt="" />}</div>
-      </div> : <CatalogScene title={section === 'home' ? undefined : section === 'search' ? t("Результаты поиска") : newReleases ? t("Новинки") : group === 'catalog' ? t("Каталог") : group === 'library' ? t("Медиатека") : t("Скоро в NOVA")} anchorVersion={isCatalog ? visible.length : undefined} pageCursor={startupDone && !overlay && !unsafeMenu ? nextCatalogPage : undefined} loadNext={loadMore} subtitle={section === 'history' ? t("Фильмы и сериалы, для которых вы открывали плеер") : undefined} sectionKey={section === 'releases' ? section + releaseTab : section} instant={navigationInstant} viewKey={catalogViewKey + (section === 'releases' ? releaseTab : '')} positions={catalogPositions.current} navigation={localNavigation}
+      </div> : <CatalogScene rail={rail} title={section === 'home' ? undefined : section === 'search' ? t("Результаты поиска") : newReleases ? t("Новинки") : group === 'catalog' ? t("Каталог") : group === 'library' ? libraryTitle : t("Скоро в NOVA")} anchorVersion={isCatalog ? visible.length : undefined} pageCursor={startupDone && !overlay && !unsafeMenu ? nextCatalogPage : undefined} loadNext={loadMore} subtitle={undefined} sectionKey={section === 'releases' ? section + releaseTab : plan||section} instant={navigationInstant} viewKey={catalogViewKey + (section === 'releases' ? releaseTab : plan)} positions={catalogPositions.current} navigation={localNavigation}
         homeTools={homeBrowse ? <>
           <GlassButton type="button" className="home-tool" aria-controls={homeLibraryId}
             aria-expanded={!state.sidebarCollapsed} aria-label={t(state.sidebarCollapsed ? 'Показать боковую панель' : 'Свернуть боковую панель')}
@@ -704,8 +752,8 @@ export default function App() {
         homeLibrary={homeBrowse ? <HomeLibrary reminder={<RateLater history={state.history} scores={state.scores} rate={scoreMovie}/>} id={homeLibraryId} compact={state.sidebarCollapsed}
           expand={() => api && perform(() => api.sidebar(false))} favorites={state.favorites} details={showDetails}
           history={state.history} choices={state.playbackChoices} watch={requestWatch} busy={watching}/> : undefined}>
-        {section === 'releases' && !query.trim() ? <UpcomingPage scores={learned} votes={feedback.profile} selectedTab={releaseTab} onTabChange={setReleaseTab} hideNavigation taste={state.taste} history={state.history} favorites={state.favorites} items={state.releases} follow={m => api!.followRelease(m)} remove={id => api!.unfollowRelease(id)} check={() => api!.checkReleases()} detail={showDetails} /> : <>
-        {section === 'favorites' && !query.trim() && <ResumeShelf history={state.history} watch={requestWatch} busy={watching}/>}
+        {section === 'releases' && !query.trim() ? <UpcomingPage scores={learned} votes={feedback.profile} selectedTab={releaseTab} onTabChange={setReleaseTab} hideNavigation taste={state.taste} history={state.history} favorites={state.favorites} items={state.releases} follow={m => api!.followRelease(m)} remove={id => api!.unfollowRelease(id)} check={() => api!.checkReleases()} detail={showDetails} /> : plan && api ? <WatchPlan selected={plan} pool={all} history={state.history} saved={state.favorites} scores={learned} taste={state.taste} votes={feedback.profile} open={showDetails} load={api.shortFilms}/> : <>
+        {section === 'favorites' && !localTerm && !query.trim() && <ResumeShelf history={state.history} watch={requestWatch} busy={watching}/>}
         {showHero && <>
           <h1 className="visually-hidden home-title">{t("Обзор")}</h1>
           {hero ? <div className="home-promos" data-secondary={heroMovies.length > 1}><section className="hero" aria-label={hero.title} onMouseEnter={() => setHeroPaused(true)} onMouseLeave={() => setHeroPaused(false)} onFocusCapture={() => setHeroPaused(true)} onBlurCapture={e => { if (!e.currentTarget.contains(e.relatedTarget)) setHeroPaused(false) }}>
@@ -733,6 +781,7 @@ export default function App() {
           })()}</div> : loading.films ? <div className="hero-loading" aria-busy="true"><Clapperboard size={36} /><span>{t("Загружаем каталог")}</span></div> : null}
         </>}
 
+        {showHero && !detail && !companion && similarShelf}
         {showHero && <RecommendationShelf loading={picks.loading} error={picks.error}
           description={hasPersonalScores ? t('По вашим просмотрам и оценкам') : state.history.some(movie => (movie.watchedSeconds || 0) >= 120) ? t('По тому, что вы смотрите') : t('Фильмы и сериалы для знакомства')}
           empty={t('Пока нет похожих фильмов и сериалов.')}
@@ -750,7 +799,7 @@ export default function App() {
         </RecommendationShelf>}
 
         {section==='favorites' && !query.trim() && !!state.favorites.length && <Lists lists={state.lists||[]} selected={selectedList} select={setSelectedList} movies={state.favorites}/>}
-        {hasTools && (!sectionLinks || filtersOpen) && <div className="filterbar">
+        {hasTools && !plan && ((!sectionLinks && !inLibrary) || filtersOpen) && <div className="filterbar">
           {(query.trim() || newReleases || section === 'favorites' || section === 'history') && <FormatTabs value={filter} instant={navigationInstant} change={(value, instant) => { setNavigationInstant(instant); setFilter(value); setGenre('Все жанры') }}/>}
           {(newReleases || section === 'films' || section === 'series' || searchingCatalog) && <Select
             label={t("Год выпуска")} className="genre-select year-select" value={year}
@@ -764,11 +813,36 @@ export default function App() {
             options={[{ value: 'Все жанры', label: 'Все жанры' }, ...genres.map(g => ({ value: g, label: genreLabel(g) }))]}/>
           {(filter !== 'all' || genre !== 'Все жанры' || sort !== 'popular' || year !== 'all' || regions.length > 0 || excludedCountries.length > 0) &&
             <GlassButton className="quiet-button" onClick={() => { setFilter('all'); setGenre('Все жанры'); setSort('popular'); setYear('all'); setRegions([]); setExcludedCountries([]) }}>{t("Сбросить фильтры")}</GlassButton>}
-          {!sectionLinks && filterActions}
+          {!sectionLinks && !inLibrary && filterActions}
         </div>}
         {homeBrowse && visible.length > 0 && <div className="catalog-heading"><h2>{genre !== ALL_GENRES ? genreLabel(genre) : filter !== 'all' ? t(filter === 'films' ? 'Фильмы' : 'Сериалы') : t('В тренде')}</h2></div>}
-        <MovieGrid eager={showHero && !startupDone} layout={section !== 'home' && isCatalog ? catalogLayout : 'grid'} showType={filter === 'all' && (Boolean(query.trim()) || !['films', 'series'].includes(section))} movies={visible} favorites={favoriteIds} favorite={toggleFavorite} detail={showDetails} />
-        {!visible.length && !catalogLoading && !nextCatalogPage && !catalogError && <div className="empty-state">{section === 'favorites' ? <Bookmark size={32} /> : section === 'history' ? <Clock3 size={32} /> : <Search size={32} />}<h3>{query.trim() ? t("Ничего не найдено") : section === 'favorites' ? selectedList ? "В списке пока пусто" : t("В коллекции пока пусто") : section === 'history' ? t("История пустая") : t("В этой подборке ничего нет")}</h3><p>{query.trim() ? t("Попробуйте другое название или откройте поиск Кинопоиска") : section === 'favorites' ? selectedList ? "Нажмите «Изменить», чтобы добавить фильмы." : t("Нажмите на закладку у любого фильма.") : t("Выберите фильм в каталоге и откройте плеер.")}</p>{query.trim() && <GlassButton variant="filled" className="primary-button button-sm" onClick={searchKP}>{t("Искать на Кинопоиске")}<ArrowRight size={16} /></GlassButton>}</div>}
+        {inLibrary&&section==='history' ? (visible.length>0&&<RecentList movies={visible} open={showDetails} play={requestWatch} busy={watching} searching={!!localTerm} clear={()=>perform(()=>api!.clearHistory())}/>) :
+        <MovieGrid eager={showHero && !startupDone} layout={section !== 'home' && isCatalog ? catalogLayout : 'grid'} showType={filter === 'all' && (Boolean(query.trim()) || !['films', 'series'].includes(section))} movies={visible} favorites={favoriteIds} favorite={toggleFavorite} detail={query.trim() ? movie => { associations.select(movie); showDetails(movie) } : showDetails} />}
+        {!visible.length && !catalogLoading && !nextCatalogPage && !catalogError && <div className="empty-state">
+          {section === 'favorites' ? <Bookmark size={32}/> : section === 'history' ? <Clock3 size={32}/> : <Search size={32}/>}
+          {localTerm ? <>
+            <h3>{enUI?'No matches':'Ничего не найдено'}</h3>
+            <GlassButton className="quiet-button" onClick={()=>setLibraryTerm('')}>{enUI?'Clear search':'Сбросить поиск'}</GlassButton>
+          </> : filtersActive ? <>
+            <h3>{enUI ? 'No matches with these filters' : 'По этим фильтрам ничего нет'}</h3>
+            {!!excludedCountries.length && <p>{enUI ? 'Your country exclusions will stay in place.' : 'Исключённые страны останутся скрыты.'}</p>}
+            <GlassButton className="primary-button button-sm" onClick={resetFilters}>{enUI ? 'Reset filters' : 'Сбросить фильтры'}</GlassButton>
+          </> : query.trim() ? <>
+            <h3>{t('Ничего не найдено')}</h3>
+            <p>{enUI ? 'Try a character, a scene or a different title.' : 'Попробуйте описать сцену или вспомнить имя персонажа.'}</p>
+            <GlassButton className="primary-button button-sm" onClick={() => { setVoiceOnOpen(false); setSearchDraft(query); setSearchOpen(true) }}>{enUI ? 'Edit search' : 'Изменить запрос'}</GlassButton>
+          </> : section === 'favorites' && selectedList ? <>
+            <h3>{enUI ? 'This list is empty' : 'В списке пока пусто'}</h3>
+            <p>{enUI ? 'Choose Edit to add movies.' : 'Нажмите «Изменить», чтобы добавить фильмы.'}</p>
+            <GlassButton className="primary-button button-sm" onClick={() => setSelectedList('')}>{enUI ? 'All saved titles' : 'Вся коллекция'}</GlassButton>
+          </> : <>
+            <h3>{section === 'favorites' ? t('В коллекции пока пусто') : section === 'history' ? t('История пустая') : t('В этой подборке ничего нет')}</h3>
+            <p>{section === 'favorites' ? t('Нажмите на закладку у любого фильма.') : t('Выберите фильм в каталоге и откройте плеер.')}</p>
+            <GlassButton className="primary-button button-sm" onClick={() => go(section === 'trending' ? 'home' : 'trending')}>
+              {section === 'trending' ? t('Главная') : t('В тренде')}<ArrowRight size={16}/>
+            </GlassButton>
+          </>}
+        </div>}
         {isCatalog && catalogError && <div className="catalog-error" role="alert">{catalogError}<button onClick={() => loadMore(true)}>{t("Повторить")}</button></div>}
         {catalogLoading && (searchingCatalog ? <SearchProgress phase={searchPhase} /> : <div className="catalog-autoload" role="status"><RotateCw className="spin" size={16}/>{t("Загружаем каталог…")}</div>)}
       </>}
@@ -794,8 +868,10 @@ export default function App() {
         action={{ label: t('Открыть релиз'), run: () => api!.applyUpdate() }}
         close={() => setDismissedUpdate(updateKey)}/>}
     {suggesting && <Suggestion close={()=>setSuggesting(false)}/>}
+    {infoMovie && <PlaybackInfo key={infoMovie.id} initial={infoMovie} close={()=>setInfoTab(null)}
+      community={!!state.community?.configured} score={state.scores[infoMovie.id]?.value}/>}
     {supportOpen && <SupportDialog close={() => { setSupportOpen(false); document.querySelector<HTMLButtonElement>('.header-profile')?.focus({ preventScroll: true }) }} />}
-    {startupDone && searchOpen && <SearchDialog anchor={searchAnchor} voiceOnOpen={voiceOnOpen} query={searchDraft} change={setSearchDraft} movies={searchSuggestions} busy={indexing} phase={searchPhase} error={indexError} close={closeSearch} choose={chooseSearch} submit={search} allResults={format=>beginSearch(searchDraft,format)} />}
+    {startupDone && searchOpen && <SearchDialog anchor={searchAnchor} voiceOnOpen={voiceOnOpen} query={searchDraft} change={setSearchDraft} movies={searchSuggestions} history={state.history} busy={indexing} phase={searchPhase} error={indexError} close={closeSearch} choose={chooseSearch} submit={search} allResults={format=>beginSearch(searchDraft,format)} />}
   </div>
 }
 
@@ -817,21 +893,25 @@ function BrowserToolbar({ tab, onNavigate, onWatch, watching }: { tab: RemoteTab
   </div>
 }
 
-function PlaybackToolbar({ tab, onDetails, onRelated, onProvider, onNavigate, onClose }: {
-  tab: RemoteTab; onDetails: () => void; onRelated: () => void; onProvider: (provider: number) => void;
+function PlaybackToolbar({ tab, onInfo, onDetails, onRelated, onProvider, onNavigate, onClose }: {
+  tab: RemoteTab; onInfo: () => void; onDetails: () => void; onRelated: () => void; onProvider: (provider: number) => void;
   onNavigate: (action: 'external' | 'reload') => void; onClose?: () => void;
 }) {
   const trailer = tab.kind === 'trailer'
   const episode = tab.playback?.episode
   const providers = tab.providers.map((provider, i) => ({ value: String(i), label: provider.name }))
+  const endTime=!trailer && tab.playback && !tab.playback.paused && finishAt(tab.playback.duration,tab.playback.time,Date.now(),tab.playback.rate)
   const metadata = trailer ? t('Трейлер') : episode ? t('Сезон {0} · Серия {1}', episode.season, episode.episode) : null
   return <div className="remote-toolbar playback-toolbar">
     <div className="playback-heading">
       <GlassButton type="button" className="icon-button playback-back" aria-label={trailer?t('К описанию фильма'):'Свернуть в «Продолжить просмотр»'} title={trailer?t('К описанию фильма'):'Свернуть в «Продолжить просмотр»'} onClick={onDetails}><ArrowLeft size={20}/></GlassButton>
-      {tab.movie && <span className="playback-art"><MoviePoster movie={tab.movie} decorative lazy={false}/></span>}
+      {tab.movie && <button type="button" className="playback-art" aria-haspopup="dialog"
+        aria-label={t('Подробнее о «{0}»',tab.movie.title)} title={t('Подробнее о «{0}»',tab.movie.title)} onClick={onInfo}>
+        <MoviePoster movie={tab.movie} decorative lazy={false}/>
+      </button>}
       <div className="playback-heading-copy">
         <div className="playback-title"><h1>{tab.movie?.title || tab.title}</h1>{!!tab.movie?.year && <small>{tab.movie.year}</small>}</div>
-        {metadata && <p>{metadata}</p>}
+        {(metadata||endTime) && <p>{[metadata,endTime && (getLanguage()==='en'?'Ends at ':'До ')+endTime].filter(Boolean).join(' · ')}</p>}
       </div>
     </div>
     {!trailer && providers.length > 0 && <div className="playback-choices">
@@ -842,7 +922,7 @@ function PlaybackToolbar({ tab, onDetails, onRelated, onProvider, onNavigate, on
       {tab.introAction && <button className="quiet-button playback-intro" type="button" onClick={()=>tab.introAction && api?.intro(tab.id,tab.introAction)}>
         {t(({start:'Начало заставки',end:'Конец заставки',skip:'Пропустить заставку'})[tab.introAction])}
       </button>}
-      <PlayerMenu related={!trailer ? onRelated : undefined} reload={() => onNavigate('reload')}/>
+      <PlayerMenu player={trailer ? undefined : tab} related={!trailer ? onRelated : undefined} reload={() => onNavigate('reload')}/>
       <GlassButton type="button" className="icon-button playback-external" aria-label={t('Открыть в браузере')} onClick={() => onNavigate('external')}><ExternalLink size={17}/></GlassButton>
       <GlassButton type="button" className="icon-button playback-fullscreen" aria-label={t('Полный экран (F11)')} onClick={() => api?.window('fullscreen')}>
         <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
@@ -860,17 +940,6 @@ function mixFeeds(films: Movie[], series: Movie[]) {
     for (const movie of [films[index], series[index]]) if (movie && !merged.has(movie.id)) merged.set(movie.id, movie)
   }
   return [...merged.values()]
-}
-
-function similarTitles(movie: Movie, pool: Movie[]) {
-  const genres = new Set(movie.genres.map(genre => genre.toLowerCase()))
-  const cast = new Set((movie.actors ?? '').toLowerCase().split(',').map(name => name.trim()).filter(Boolean))
-  return pool.filter(candidate => candidate.id !== movie.id && !candidate.completed).map(candidate => ({
-    candidate, score: candidate.genres.filter(genre => genres.has(genre.toLowerCase())).length * 2 +
-      (candidate.actors ?? '').toLowerCase().split(',').filter(name => cast.has(name.trim())).length * 3,
-  })).filter(result => result.score > 0)
-    .sort((a, b) => b.score - a.score || (b.candidate.rating ?? 0) - (a.candidate.rating ?? 0))
-    .slice(0, 6).map(result => result.candidate)
 }
 
 function formatSeasons(count: number) {
@@ -917,7 +986,7 @@ const MovieCard = memo(function MovieCard({ icons,movie, saved, showType, favori
     }}>
     <div ref={element} className="poster-wrap">
       <button className="poster-button" aria-label={t("Подробнее о «{0}»", movie.title)} onClick={() => detail(movie)}>
-        {near && <MoviePoster key={movie.poster} movie={movie} className="poster" lazy={!eager} thumbnail decorative/>}
+        {near && <MoviePoster key={movie.poster} movie={movie} className="poster" lazy={false} thumbnail decorative/>}
         {near && !list && showType && movie.type === 'series' && <span className="series-label" aria-hidden="true">{t("Сериал")}</span>}
         {near && !list && <PosterHover/>}
       </button>

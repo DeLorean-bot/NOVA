@@ -49,6 +49,7 @@ contextBridge.exposeInMainWorld('kadr', {
     ipcRenderer.on('kadr:show-updates', show);
     return () => ipcRenderer.removeListener('kadr:show-updates', show);
   },
+  shortFilms: minutes => invoke('short-films', minutes),
   catalog: (type, page) => invoke('catalog', type, page),
   prepareVoice: language => invoke('prepare-voice',language),
   onVoiceDownload: callback => {
@@ -59,7 +60,7 @@ contextBridge.exposeInMainWorld('kadr', {
   recognizeVoice: (samples, language) => invoke('recognize-voice', samples, language),
   search: (query, page = 1, requestId) => invoke('search', query, page, requestId),
   onSearchPhase: listener => {
-    const progress = (_, requestId, phase) => listener(requestId, phase);
+    const progress = (_, requestId, phase, partial) => listener(requestId, phase, partial);
     ipcRenderer.on('kadr:search-phase', progress);
     return () => ipcRenderer.removeListener('kadr:search-phase', progress);
   },

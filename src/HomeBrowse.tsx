@@ -3,7 +3,7 @@ import { Fragment, useId, useLayoutEffect, useRef, useState, type KeyboardEvent,
 import { Check, Bookmark, ChevronDown, ChevronLeft, ChevronRight, Play, X, type LucideIcon } from 'lucide-react'
 import { genreLabel, getLanguage, t } from './i18n'
 import { MoviePoster } from './MoviePoster'
-import { ResumeLine, resumableMovies, resumeCaption, remainingCaption } from './ResumeShelf'
+import { ResumeLine, useContinue, resumeCaption, remainingCaption } from './ResumeShelf'
 import { useReducedMotion } from './kit/reduced-motion'
 import type { Movie, SavedPlaybackChoice } from './types'
 import './home-browse.css'
@@ -188,7 +188,7 @@ function LibraryList({ movies, render }: { movies: Movie[]; render: (movie: Movi
 }
 
 export function HomeLibrary({ reminder, id, compact = false, expand, favorites, details, history, choices, watch, busy }: HomeLibraryProps) {
-  const watching = resumableMovies(history)
+  const {watching,hide,undo}=useContinue(history)
   const watchedIds = new Set(watching.map(movie => movie.id))
   const series = favorites.filter(movie => movie.type === 'series' && !watchedIds.has(movie.id))
   const tracks = new Map(choices?.map(choice => [choice.id, choice]))
@@ -203,6 +203,7 @@ export function HomeLibrary({ reminder, id, compact = false, expand, favorites, 
       row.style.setProperty('--press-x', (event.clientX - rect.left) + 'px')
       row.style.setProperty('--press-y', (event.clientY - rect.top) + 'px')
     }}>
+    {!compact && undo}
     <LibraryGroup hasItems={watching.length > 0 || !expand} label={resumeHeading} icon={Play} compact={compact} expand={expand}>
       {watching.length ? <LibraryList movies={watching} render={movie => {
         const { quality, progress, episodeLabel, episodeShort } = resumeInfo(movie, tracks.get(movie.id))
@@ -218,6 +219,8 @@ export function HomeLibrary({ reminder, id, compact = false, expand, favorites, 
             <ResumeLine movie={movie}/>
           </span>
         </button>
+        {!compact && <button className="resume-done remove-resume" type="button" title={getLanguage()==='en'?'Hide from Continue watching':'Убрать из «Продолжить»'}
+          aria-label={(getLanguage()==='en'?'Hide · ':'Убрать из «Продолжить» · ')+title(movie)} onClick={()=>hide(movie)}><X size={15}/></button>}
         {window.kadr && <button className="resume-done" type="button" title={getLanguage()==='en'?'Mark as watched':'Уже просмотрено'}
           aria-label={(getLanguage()==='en'?'Mark as watched · ':'Уже просмотрено · ')+title(movie)}
           onClick={()=>void window.kadr?.markWatched(movie.id,true)}><Check size={15}/></button>}
@@ -239,12 +242,12 @@ export function HomeLibrary({ reminder, id, compact = false, expand, favorites, 
 export function HomeResumeShelf({ history, choices, watch, more, busy }: ResumeProps & { more: () => void }) {
   const track = useRef<HTMLDivElement>(null)
   const reduced = useReducedMotion()
-  const watching = resumableMovies(history)
-  if (!watching.length) return null
+  const {watching,hide,undo}=useContinue(history)
+  if (!watching.length) return undo || null
   const tracks = new Map(choices?.map(choice => [choice.id, choice]))
   const heading = t('Продолжить просмотр')
   return <section className="home-resume-shelf" id="home-resume" aria-labelledby="home-resume-title" tabIndex={-1}>
-    <div className="home-resume-heading">
+    <div className="home-resume-heading">{undo}
       <h2 id="home-resume-title"><button type="button" onClick={more}>{heading}<ChevronRight size={17} aria-hidden="true"/></button></h2>
       {watching.length > 3 && <div className="home-resume-directions">
         {[-1, 1].map(direction => <button key={direction} type="button" aria-label={t(direction < 0 ? 'Прокрутить влево' : 'Прокрутить вправо')}
@@ -256,7 +259,7 @@ export function HomeResumeShelf({ history, choices, watch, more, busy }: ResumeP
     <div className="home-resume-track-list" ref={track}>
       {watching.slice(0, 10).map(movie => {
         const { quality, progress, episodeLabel, episodeShort } = resumeInfo(movie, tracks.get(movie.id))
-        return <button className="home-resume-card" key={movie.id} type="button" disabled={busy != null}
+        return <div className="resume-wrap" key={movie.id}><button className="home-resume-card" type="button" disabled={busy != null}
           aria-busy={busy === movie.id} onClick={() => watch(movie)}>
           <span className="home-resume-cover"><MoviePoster movie={movie} decorative/>{quality && <small className="home-resume-quality">{quality}</small>}</span>
           <span className="home-resume-copy">
@@ -265,8 +268,8 @@ export function HomeResumeShelf({ history, choices, watch, more, busy }: ResumeP
             <ResumeLine movie={movie}/>
             <small>{progress}</small>
           </span>
-          <span className="home-resume-play"><Play size={14} fill="currentColor" aria-hidden="true"/></span>
-        </button>
+          </button>
+        <button type="button" className="remove-resume" aria-label={(getLanguage()==='en'?'Hide · ':'Убрать из «Продолжить» · ')+title(movie)} onClick={()=>hide(movie)}><X size={16}/></button></div>
       })}
     </div>
   </section>
